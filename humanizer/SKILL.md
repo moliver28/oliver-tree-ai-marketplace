@@ -25,6 +25,7 @@ where `<target>` is the text, file, or draft slot to process. Behavior:
 - Rewrite the target in that profile's register and structure within the source boundary (generation pass; the one model stage).
 - Run the delivery gate: `python3 $CLAUDE_PLUGIN_ROOT/hooks/gate.py --surface public` (stdin = the generated text). When the source text exists as a file or saved draft, add `--source <original file>`: the gate then reports source fidelity (source-context-only rule, mechanical; costs zero tokens; the source embedding is disk-cached so a repeated run on the same draft does not re-embed it).
 - Return final copy plus a one-line gate status: `voice: pass` / `voice: pass (fidelity 0.91)` (when `--source` produced a fidelity number from the gate JSON) / `voice: 2 fixes applied` / `voice: 2 fixes applied (voice-fit 0.72)` (when the gate JSON carried voice_fit). One line, the numbers come straight from the gate's JSON, never narrate the pattern list.
+- The gate's fail JSON also carries a `findings` array: one `{"hit", "domain"}` object per pattern finding, the `domain` key last, with the class `code` (code spans and fenced blocks), `quote` (block quotes), `syntax` (URLs, paths, identifiers), or `prose` (issue #163). The class is reported, never skipped: a tell inside a code span still fails the gate. Pattern fix lines carry the same class as a trailing `[domain: X]` tag, and `hooks/voice_check.py --json` prints the same objects one per line.
 
 ## Voice-correction authority (2026-11-22)
 

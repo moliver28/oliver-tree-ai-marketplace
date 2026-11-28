@@ -434,6 +434,52 @@ for p in data["plugins"]:
             r2 = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r2.returncode == 0 and "PASS" in r2.stdout, "voice_check passes clean text and writes marker")
 
+            # --- issue #163: the additive per-finding domain field (flag-only) ---
+            # Pure-prose byte identity in-process: the structured findings keep
+            # the exact string-layer hits, "domain" appended last as prose.
+            _prose_probe = ("In order to move the audit forward, the team unlocked seamless "
+                            "value during the review.")
+            _prose_hits = vt.find_regex_hits(_prose_probe)
+            _prose_fnd = vt.scan_findings(_prose_probe)
+            ck(bool(_prose_hits) and [f["hit"] for f in _prose_fnd] == _prose_hits
+               and all(list(f) == ["hit", "domain"] and f["domain"] == "prose" for f in _prose_fnd),
+               f"domain field: pure-prose findings keep the exact string-layer hits with the "
+               f"domain key last ({len(_prose_hits)} prose hits)")
+            _mixed_probe = ("Keep the `leverage` helper, open config/app/seamless.py, and then:\n"
+                            "> In order to audit, read the note\nplain unlock prose after the review.")
+            _mixed_doms = {f["domain"] for f in vt.scan_findings(_mixed_probe)}
+            ck({"code", "syntax", "quote", "prose"} <= _mixed_doms,
+               f"domain field: a mixed document classifies code, syntax, quote, and prose ({sorted(_mixed_doms)})")
+            # gate fail JSON: findings array with the domain key last + [domain: X] tag
+            vf.write_text("Use `leverage` in the build script before the audit reads the seamless stack.")
+            r_dom = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), "--json", str(vf)],
+                                   capture_output=True, text=True, env=env)
+            try:
+                _rows = [json.loads(line) for line in r_dom.stdout.strip().splitlines()]
+                ck(r_dom.returncode == 1 and _rows
+                   and all(list(f)[-1] == "domain" and f["domain"] in ("code", "quote", "syntax", "prose")
+                           for f in _rows),
+                   "domain field: voice_check --json emits one finding object per line, domain key last")
+            except Exception as e:
+                ck(False, f"domain field: voice_check --json parse: {e!r}")
+            r_dom2 = subprocess.run([sys.executable, "-I", str(hooks_dir / "gate.py"), "--surface", "public"],
+                                    input="Run `leverage` now in the build script before the review.",
+                                    capture_output=True, text=True,
+                                    env={**os.environ, "VOICE_GATE_VECTOR": "off"})
+            try:
+                jd = json.loads(r_dom2.stdout)
+                dom_f = jd.get("findings")
+                ck(r_dom2.returncode == 4 and isinstance(dom_f, list) and dom_f
+                   and all(list(f) == ["hit", "domain"]
+                           and f["domain"] in ("code", "quote", "syntax", "prose") for f in dom_f)
+                   and any(f["domain"] == "code" for f in dom_f)
+                   and "[domain: code]" in jd.get("instruction", "")
+                   and list(jd)[-1] == "findings",
+                   "domain field: the gate fail JSON carries the additive findings array "
+                   "(objects end with the domain key) and pattern fix lines carry the [domain: X] tag")
+            except Exception as e:
+                ck(False, f"domain field: gate findings JSON parse: {e!r}")
+
 skills = list(ROOT.glob("**/SKILL.md"))
 for s in skills:
     text = s.read_text()
