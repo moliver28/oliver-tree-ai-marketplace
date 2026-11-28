@@ -205,6 +205,11 @@ def _markdown_to_html(markdown: str) -> str:
             index += 1
             continue
         paragraph: list[str] = []
+        # No branch above claimed this line, so consume it here even when it
+        # starts with a stop prefix ("#tag", "|not a table"); the outer loop
+        # must always advance (issue 122).
+        paragraph.append(_inline(lines[index].strip()))
+        index += 1
         while index < len(lines) and lines[index].strip() and not re.match(
             r"^(?:[-*+]\s|\d+[.)]\s|>|\||#|```)", lines[index].strip()
         ):
