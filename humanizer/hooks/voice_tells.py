@@ -38,6 +38,10 @@ Runtime gate and published plugin share this ONE loading contract.
 
 Public API:
     find_regex_hits(text) -> list[str]
+    regex_hits_with_pos(text) -> [(hit, start)]
+    scan_findings(text) -> [{"hit": str, "domain": code|quote|syntax|prose}]  (issue #163)
+    domain_intervals(text) -> {"code"|"quote"|"syntax": [(start, end), ...]}  (one pass per doc)
+    domain_class(pos, domains) -> str (bisect lookup; precedence code > quote > syntax > prose)
     find_vector_hits(text) -> list[str]
     voice_fit(text) -> float | None
     vector_scores(text) -> {"tell_hits": [...], "voice_fit": float | None}
@@ -49,6 +53,7 @@ Public API:
     state_path() -> Path
     effective_rules() -> dict (patterns/exemplars/thresholds/bands + provenance)
 """
+import bisect
 import hashlib
 import http.client
 import ipaddress
@@ -254,7 +259,10 @@ def _load_voice_rules():
     except Exception:
         return []
 
-def voice_rules_hits(text):
+def voice_rules_hits_with_pos(text):
+    """Voice-rules layer with match offsets: [(hit, start)], one report per
+    rule (first match wins); the hit strings are byte-identical to
+    voice_rules_hits output (same helper)."""
     hits = []
     for rid, pattern, message, allowlist in _load_voice_rules():
         # Compile semantics mirror daneel_style_lint.make_flexible exactly, so the
@@ -272,9 +280,13 @@ def voice_rules_hits(text):
             if allowlist and any(token.strip() == a for a in allowlist):
                 continue
             near = text[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")
-            hits.append(f"daneel {rid}: {message} (near: {near!r})")
+            hits.append((f"daneel {rid}: {message} (near: {near!r})", m.start()))
             break  # one report per rule per scan; density is the scanner's job
     return hits
+
+
+def voice_rules_hits(text):
+    return [hit for hit, _pos in voice_rules_hits_with_pos(text)]
 
 # ---------------- VECTOR LAYER ----------------
 # One or more exemplar strings per tell family; paraphrases of these should hit.
@@ -813,14 +825,22 @@ def _chunks(text, size=1200, cap=12):
     return out[:cap]
 
 
-def find_regex_hits(text):
+def regex_hits_with_pos(text):
+    """Regex layer with match offsets: [(hit, start)], one entry per compiled
+    pattern in register order (first match wins). The hit strings are
+    byte-identical to find_regex_hits output (same helper); callers classify
+    the offset with domain_class (issue #163)."""
     hits = []
     for rx, label in _effective()["compiled"]:
         m = rx.search(text)
         if m:
             near = text[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")
-            hits.append(f"{label} (near: {near!r})")
+            hits.append((f"{label} (near: {near!r})", m.start()))
     return hits
+
+
+def find_regex_hits(text):
+    return [hit for hit, _pos in regex_hits_with_pos(text)]
 
 
 def vector_pass(text):
@@ -964,12 +984,14 @@ def scan(text, use_vector=True):
     """Full deterministic scan: embedded regex register + optional vector layer
     + host voice-rules YAML layer (DANEEL_RULES_YAML; skip when unset,
     fail-open). All rules ride every caller that uses scan(): the plugin gate,
-    the Hermes pre-delivery hook, and voice_check.py."""
-    hits = find_regex_hits(text)
+    the Hermes pre-delivery hook, and voice_check.py. String findings are
+    byte-identical to the pre-#163 output; scan_findings() adds the domain
+    class per finding."""
+    hits = [hit for hit, _pos in regex_hits_with_pos(text)]
     if use_vector and len(text) > 40:
         hits.extend(find_vector_hits(text))
     try:
-        hits.extend(voice_rules_hits(text))
+        hits.extend(hit for hit, _pos in voice_rules_hits_with_pos(text))
     except Exception:
         pass
     return hits
@@ -1029,4 +1051,168 @@ def situation_filter(hits, situation="public"):
         return list(hits)
     on = set(spec["on"])
     return [h for h in hits if _family(h) in on]
+
+
+# ---------------- DOMAIN PRE-SCAN (issue #163; additive, flag-only) ----------------
+# One linear pass per document builds three interval sets (code, quote,
+# syntax); each pattern finding is then classified by one bisect lookup of
+# its match-START offset against those sets. Flag-only default (owner pick):
+# the class is REPORTED as an additive JSON field per finding; nothing is
+# skipped, dropped, or re-weighted by class, and no auto-skip exists.
+# Mechanical rules (each pinned in tests/humanizer/test_domain_tags.py):
+#   code:   fenced backtick blocks (an opener line holds a backtick run of
+#           three or more; the closer is a later line that holds only a run
+#           at least as long; an unclosed fence runs to the end of the
+#           document) and inline spans (a backtick run closes at the next
+#           run of the same length; an unmatched opener stays literal text);
+#   quote:  maximal runs of consecutive lines whose first non-space
+#           character is '>'; any other line ends the run;
+#   syntax: URLs (non-space runs that start with http://, https://, or
+#           www.), filesystem paths (non-space runs that hold '/' or '\'),
+#           and identifier shapes (snake_case: a word run with an interior
+#           underscore; dotted.path: two or more dot-separated word
+#           segments; CamelCase: two or more upper-initial humps with a
+#           lowercase tail on the first hump);
+#   prose:  every offset outside all three sets.
+# Overlap precedence: code > quote > syntax > prose. The scanner receives
+# raw markdown (voice_check reads the file text; the gate reads stdin), so
+# fenced blocks are visible and classify as code. Vector-layer hits are NOT
+# tagged: they are per-chunk similarity hits with no document offset, so a
+# class would be invented, not measured; they ride the string layer
+# unchanged.
+
+_INF = float("inf")
+_FENCE_OPEN_RX = re.compile(r"^\s*(`{3,})")
+_FENCE_CLOSE_RX = re.compile(r"^\s*(`{3,})\s*$")
+_BACKTICK_RUN_RX = re.compile(r"`+")
+_DOMAIN_URL_RX = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_DOMAIN_TOKEN_RX = re.compile(r"\S+")
+_SNAKE_RX = re.compile(r"\b\w+_\w+\b")
+_DOTTED_RX = re.compile(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b")
+_CAMEL_RX = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+\b")
+DOMAIN_CLASSES = ("code", "quote", "syntax", "prose")
+
+
+def _merge_intervals(ivs):
+    """Sort and merge overlapping or touching intervals into a list of
+    (start, end) tuples ordered by start with no overlaps."""
+    out = []
+    for start, end in sorted(ivs):
+        if out and start <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    return out
+
+
+def _covers(intervals, pos):
+    """True when pos sits inside one merged interval: one bisect over the
+    sorted (start, end) list, O(log n)."""
+    i = bisect.bisect_right(intervals, (pos, _INF)) - 1
+    return i >= 0 and pos < intervals[i][1]
+
+
+def _code_intervals(text):
+    fenced = []
+    fence_start = None
+    fence_len = 0
+    off = 0
+    for line in text.split("\n"):
+        if fence_start is None:
+            m = _FENCE_OPEN_RX.match(line)
+            if m:
+                fence_start, fence_len = off, len(m.group(1))
+        else:
+            m = _FENCE_CLOSE_RX.match(line)
+            if m and len(m.group(1)) >= fence_len:
+                fenced.append((fence_start, off + len(line)))
+                fence_start = None
+        off += len(line) + 1
+    if fence_start is not None:  # unclosed fence runs to the end
+        fenced.append((fence_start, len(text)))
+    fenced = _merge_intervals(fenced)
+    runs = [(m.start(), m.end(), len(m.group(0)))
+            for m in _BACKTICK_RUN_RX.finditer(text)
+            if not _covers(fenced, m.start())]
+    inline = []
+    k = 0
+    while k < len(runs) - 1:
+        n = runs[k][2]
+        close = next((t for t in range(k + 1, len(runs)) if runs[t][2] == n), None)
+        if close is None:  # unmatched opener stays literal text
+            k += 1
+        else:
+            inline.append((runs[k][0], runs[close][1]))
+            k = close + 1
+    return _merge_intervals(fenced + inline)
+
+
+def _quote_intervals(text):
+    quotes = []
+    run_start = None
+    run_end = 0
+    off = 0
+    for line in text.split("\n"):
+        if line.lstrip().startswith(">"):
+            if run_start is None:
+                run_start = off
+            run_end = off + len(line)
+        elif run_start is not None:
+            quotes.append((run_start, run_end))
+            run_start = None
+        off += len(line) + 1
+    if run_start is not None:
+        quotes.append((run_start, run_end))
+    return _merge_intervals(quotes)
+
+
+def _syntax_intervals(text):
+    syntax = [(m.start(), m.end()) for m in _DOMAIN_URL_RX.finditer(text)]
+    for m in _DOMAIN_TOKEN_RX.finditer(text):
+        token = m.group(0)
+        if "/" in token or "\\" in token:
+            syntax.append((m.start(), m.end()))
+    for rx in (_SNAKE_RX, _DOTTED_RX, _CAMEL_RX):
+        syntax.extend((m.start(), m.end()) for m in rx.finditer(text))
+    return _merge_intervals(syntax)
+
+
+def domain_intervals(text):
+    """One pre-scan pass per document (issue #163): returns the three merged,
+    sorted interval sets {"code": [...], "quote": [...], "syntax": [...]} as
+    lists of (start, end) tuples. Build ONCE per document; classify every
+    finding of that document with domain_class against the same structure."""
+    return {"code": _code_intervals(text), "quote": _quote_intervals(text),
+            "syntax": _syntax_intervals(text)}
+
+
+def domain_class(pos, domains):
+    """Class of one offset against a domain_intervals() structure: the
+    covering set wins in precedence order code > quote > syntax; an offset
+    outside all three sets is prose. O(log n): one bisect per class."""
+    for name in ("code", "quote", "syntax"):
+        ivs = domains.get(name)
+        if ivs and _covers(ivs, pos):
+            return name
+    return "prose"
+
+
+def scan_findings(text):
+    """Structured scan (issue #163; additive, flag-only): one dict per
+    position-bearing pattern finding - the register (embedded + state-file
+    patterns) and the voice-rules YAML layer. Shape: {"hit": <the exact
+    string-layer finding>, "domain": "code" | "quote" | "syntax" | "prose"},
+    with "domain" appended LAST so json.dumps serializes it as the final
+    key; the "hit" value is byte-identical to the string layer. Nothing is
+    suppressed, dropped, or re-weighted by class (flag-only default: no
+    auto-skip is built)."""
+    domains = domain_intervals(text)
+    try:
+        daneel = voice_rules_hits_with_pos(text)
+    except Exception:
+        daneel = []
+    return ([{"hit": hit, "domain": domain_class(pos, domains)}
+             for hit, pos in regex_hits_with_pos(text)]
+            + [{"hit": hit, "domain": domain_class(pos, domains)}
+               for hit, pos in daneel])
 

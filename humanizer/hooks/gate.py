@@ -7,6 +7,10 @@ Contract (token economy):
 - PASS: emit {"status": "pass", "tokens_to_model": 0} and stop. The model is never re-engaged.
 - FAIL: emit the violated pattern labels (one line each, max 5) with nearby context, plus one instruction
   block: patch in place, do not regenerate, do not re-emit the full text. One fix line per distinct pattern.
+- DOMAIN CLASSES (issue #163; additive, flag-only): one pre-scan pass tags every pattern finding with a
+  domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
+  the fail JSON gains a "findings" array of {"hit", "domain"} objects (the domain key last), and each
+  pattern fix line carries a trailing "[domain: X]" tag. String findings stay byte-identical otherwise.
 - ERROR (scan unavailable): fail-open: every layer degrades, the gate emits the normal pass line and exits 0 (deliver); a usage problem exits 2 with a stderr line.
 
 Advisory signals (v1.1.0, issue #127 Tiers 1+2; zero model tokens; both
@@ -140,12 +144,13 @@ def ste_hits(text):
                             + s[:50] + "...')")
     return hits
 
-def fix_line(hit):
+def fix_line(hit, domain=None):
     line = f"- {hit} -> "
+    suffix = f" [domain: {domain}]" if domain else ""
     low = hit.lower()
     for needle, hint in FIX_HINT:
         if needle in low:
-            return line + hint
+            return line + hint + suffix
     for prefix, hint in (
         ("s1", "Split the sentence at the natural clause; keep both halves under 20 words."),
         ("s2", "Split the paragraph into one sentence per idea."),
@@ -155,8 +160,8 @@ def fix_line(hit):
         ("s6", "Delete the intensifier, or attach a noun to this/these."),
     ):
         if low.startswith(prefix):
-            return line + hint
-    return line + "Rewrite that phrase plainly, in the profile's voice, same length intent."
+            return line + hint + suffix
+    return line + "Rewrite that phrase plainly, in the profile's voice, same length intent." + suffix
 
 def _log_gate(event, detail):
     """Gate-side JSONL event via the shared sink (no-op when the scanner
@@ -314,12 +319,23 @@ def main():
     raw = sys.stdin.read()
     if not raw.strip():
         print("usage: pipe text to stdin", file=sys.stderr); return 2
+    # One scan pass per layer. The domain intervals build once per document
+    # (issue #163); a classification miss degrades to untagged findings, so
+    # the scan itself never fails on its own tagging.
+    domains = None
+    try:
+        domains = tells.domain_intervals(raw)
+    except Exception:
+        domains = None
     try:
         # --situation runs the full register then filters per the situational
         # table (chat/email keep conduct families, drop formatting/marketing).
-        hits = [] if (surface == "chat" and situation == "public") else tells.find_regex_hits(raw)
+        pat_hits = [] if (surface == "chat" and situation == "public") else tells.regex_hits_with_pos(raw)
     except Exception:
-        hits = []
+        pat_hits = []
+    hits = [h for h, _pos in pat_hits]
+    dom = ({h: tells.domain_class(pos, domains) for h, pos in pat_hits}
+           if domains else {})
     if profile == "resume":
         # ATS profile (humanizer skill, document-type condition logic): labeled
         # category lines (pattern 16) and Title Case sections/titles (pattern 17)
@@ -341,7 +357,10 @@ def main():
     # Voice-rules layer (daneel_style_rules.yaml adapter): the local voice rules
     # and anti-patterns ride on top of the humanizer scan, one source of truth.
     try:
-        hits = list(hits) + tells.voice_rules_hits(raw)
+        daneel = tells.voice_rules_hits_with_pos(raw)
+        hits = list(hits) + [h for h, _pos in daneel]
+        if domains is not None:
+            dom.update({h: tells.domain_class(pos, domains) for h, pos in daneel})
     except Exception:
         pass
     advisory = {}
@@ -360,7 +379,7 @@ def main():
         key = " ".join(h.split("(")[0].split()[:2])
         family.setdefault(key, h)
     reported = list(family.values())[:MAX_PATTERNS]
-    lines = [fix_line(h) for h in reported]
+    lines = [fix_line(h, dom.get(h)) for h in reported]
     instruction = (
         "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. "
         "Patch that phrase in place; keep voice, length, and all other text identical. "
@@ -368,7 +387,8 @@ def main():
         + "\n".join(lines))
     print(json.dumps({
         "status": "fail", "surface": surface, "hit_count": len(hits), "reported": len(reported),
-        "instruction_char_budget": 900, "instruction": instruction, **advisory}))
+        "instruction_char_budget": 900, "instruction": instruction, **advisory,
+        "findings": [{"hit": h, "domain": d} for h, d in dom.items()]}))
     return 4
 
 if __name__ == "__main__":
