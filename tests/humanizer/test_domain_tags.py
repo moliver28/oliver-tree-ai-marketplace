@@ -234,8 +234,11 @@ with tempfile.TemporaryDirectory() as td:
 # E. Surfaces ------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as td:
     tdp = pathlib.Path(td)
+    learned = tdp / "learned-state"
+    learned.mkdir()
     env = {**os.environ, "VOICE_GATE_VECTOR": "off", "HERMES_HOME": str(tdp),
-           "VOICE_GATE_LOG": str(tdp / "gate.log")}
+           "VOICE_GATE_LOG": str(tdp / "gate.log"),
+           "VOICE_LEARNED_DIR": str(learned)}
     probe = tdp / "probe.md"
     probe.write_text("In order to move forward, the team unlocked seamless value "
                      "during the audit, and the review reads it.")
@@ -251,15 +254,24 @@ with tempfile.TemporaryDirectory() as td:
        "surface: voice_check human lines carry the additive [domain: prose] tag, "
        "prefix byte-identical",
        repr(lines[:2]))
-    # clean text: exit 0 + marker (unchanged contract)
+    # clean text: exit 0 + marker in the learned-state dir (issue #171 moved it
+    # out of the user content folders; exit code and PASS line unchanged)
     clean_f = tdp / "clean.md"
     clean_f.write_text("The scanner loads the rules from the shared module, "
                        "so the hook and the checker cannot drift.")
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "voice_check.py"),
                          str(clean_f)], capture_output=True, text=True, errors="replace", env=env)
+    _saved_learned = vt.LEARNED_DIR
+    vt.LEARNED_DIR = learned
+    try:
+        _marker = vt.voice_pass_marker(clean_f)
+    finally:
+        vt.LEARNED_DIR = _saved_learned
     ck(r2.returncode == 0 and "PASS" in r2.stdout
-       and clean_f.with_name("clean.voice-pass").is_file(),
-       "surface: voice_check clean pass writes the marker, exit 0 (unchanged)")
+       and _marker.is_file() and _marker.parent == learned
+       and not list(tdp.glob("*.voice-pass")),
+       "surface: voice_check clean pass writes the marker into the learned-state "
+       "dir, exit 0 (location moved by #171, exit + PASS line unchanged)")
     # --json: one finding object per line, domain last, exit codes unchanged
     r3 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "voice_check.py"),
                          "--json", str(probe)], capture_output=True, text=True, errors="replace", env=env)

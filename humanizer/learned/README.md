@@ -36,6 +36,17 @@ Everything in this directory is built at runtime by the learn tools or the /voic
   max 64 entries, oldest dropped on overflow, atomic write; key `<backend>:<sha256(text)[:16]>`). The
   no-recompute rule: a repeated /voice run on the same draft reuses the cached source embedding instead
   of re-embedding it.
+- `<name>-<sha256(resolved source path)[:16]>.voice-pass`: the clean-scan markers written by
+  `hooks/voice_check.py` (issue #171, one per scanned file; content stays one UTC ISO timestamp line).
+  They live here, never beside the scanned documents: no plugin artifacts land in user content folders.
+  `hooks/voice_tells.py voice_pass_marker(source)` computes the same path for the render-marker gate
+  consumer; a failing scan removes the marker it owns.
+- `state/model-approvals.json`: pending no-digest rows written by `hooks/voice_tells.py` when the lazy
+  ONNX fallback is asked for a hosted artifact with no committed sha256 digest (issue #171). The row
+  carries the artifact name, `digest: null`, a UTC timestamp, and a plain note; the download stays
+  refused (fail closed) until a digest lands in the committed record `hooks/model-digests.json`. A
+  digest mismatch refuses the same way and leaves no partial install. Files already on disk are never
+  re-fetched, so offline installs behave exactly as before.
 - `voice-classifier.json`: written by `learn/train_voice_classifier.py` (hashed char 3-5-gram logistic
   regression: buckets, hash algo, sparse weights, bias, `voice_baseline`, advisory `thresholds`,
   `corpus_hash`, `seeder_version`, plain-number train stats). Hash-keyed/no-recompute rule: the corpus

@@ -57,7 +57,7 @@ Checks:
     fail lines only when present in the learned state, and absent bands
     keep the byte-identical embedded lines; no harvested pool text and no
     band-approval payload is tracked anywhere in the repository; version
-    parity at 1.5.0.
+    parity at 1.5.1.
 13. Researcher instruction gate (W4, issue #120): when the current
     EOL-normalized sha256 of any researcher instruction asset
     (agents/hcd-researcher.md, prompts/hcd-gate/prompt.md and its fragments,
@@ -80,7 +80,13 @@ Checks:
     tests/humanizer/test_voice_battery.py exits 0 (79-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 85 total,
     closed-list size pins, tokenizer sync, goldens on the synthetic
     corpus, the profile battery section, the gate fast core, the report
-    shape, stdlib-only); version parity moves with the wave (1.5.0, rule 15).
+    shape, stdlib-only); version parity moves with the wave (1.5.1, rule 15).
+    The issue #171 trust hardening joins rule 12's scanner checks: the
+    clean-scan marker lands in the learned-state dir (never beside the
+    source), and the ONNX fallback download verifies the committed sha256
+    record (hooks/model-digests.json), failing closed on mismatch or on a
+    missing digest (the honest pending row lands in the learned-state
+    model-approvals.json).
 16. Coverage contract (issue #162): humanizer/COVERAGE.md is the versioned
     per-pattern coverage contract. The deterministic check (stdlib only,
     no network, no LLM) requires the file to match the compiled state
@@ -186,7 +192,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.5.0", f"humanizer-voice is at 1.5.0 (battery + gap register + situational rules + passive harvest): got {mj.get('version')}")
+        ck(mj.get("version") == "1.5.1", f"humanizer-voice is at 1.5.1 (battery + gap register + situational rules + passive harvest + trust hardening): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -238,9 +244,11 @@ for p in data["plugins"]:
                "(centroid, embed cache, classifier, deliveries.log, corpus index, edit-delta)")
             ck(all(hasattr(vt, name) for name in
                    ("voice_fit", "vector_scores", "vector_pass", "embed_cached",
-                    "embed_source_cached", "learned_dir")),
-               "voice_tells exposes the v1.1.0 API (voice_fit/vector_scores/vector_pass/"
-               "embed_cached/embed_source_cached/learned_dir)")
+                    "embed_source_cached", "learned_dir", "voice_pass_marker",
+                    "_ensure_model_files", "_digest_for", "_record_unpinned")),
+               "voice_tells exposes the v1.1.0 API plus the issue #171 trust surface "
+               "(voice_fit/vector_scores/vector_pass/embed_cached/embed_source_cached/"
+               "learned_dir/voice_pass_marker/_ensure_model_files/_digest_for/_record_unpinned)")
             # learn tools importable (same importlib pattern as the voice-tells check above)
             for tool_name in ("build_voice_profile", "distill_phrases", "calibrate", "voice_vector_build",
                               "train_voice_classifier", "edit_learning", "acceptance_check", "voice_fit",
@@ -426,13 +434,29 @@ for p in data["plugins"]:
             vf = pathlib.Path(td) / "probe.md"
             vf.write_text("The tool serves as a foundation for innovation, and that is okay. "
                           "It is not just about speed, it is about unlocking value at the end of the day.")
-            env = {**os.environ, "VOICE_GATE_VECTOR": "off"}
+            env = {**os.environ, "VOICE_GATE_VECTOR": "off",
+                   "VOICE_LEARNED_DIR": str(pathlib.Path(td) / "learned-state")}
+            pathlib.Path(env["VOICE_LEARNED_DIR"]).mkdir()
             r = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r.returncode == 1, "voice_check regex layer fails tell-laden text (exit 1)")
-            ck(not (pathlib.Path(td) / "probe.voice-pass").exists(), "voice_check writes no marker on failure")
+            ck(not list(pathlib.Path(td).glob("*.voice-pass"))
+               and not list(pathlib.Path(env["VOICE_LEARNED_DIR"]).glob("*.voice-pass")),
+               "voice_check writes no marker on failure (beside the source or in the state dir)")
             vf.write_text("The scanner loads the rules from the shared module, so the hook and the checker cannot drift.")
             r2 = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r2.returncode == 0 and "PASS" in r2.stdout, "voice_check passes clean text and writes marker")
+            # the subprocess learned dir, resolved through the shared function
+            # (the in-process vt keeps its own LEARNED_DIR, so pin it here)
+            _saved_learned = vt.LEARNED_DIR
+            vt.LEARNED_DIR = pathlib.Path(env["VOICE_LEARNED_DIR"])
+            try:
+                _marker = vt.voice_pass_marker(vf)
+            finally:
+                vt.LEARNED_DIR = _saved_learned
+            ck(_marker.is_file()
+               and not list(pathlib.Path(td).glob("*.voice-pass")),
+               "voice_check writes the marker into the learned-state dir, never beside "
+               "the source (issue #171)")
 
             # --- issue #163: the additive per-finding domain field (flag-only) ---
             # Pure-prose byte identity in-process: the structured findings keep
