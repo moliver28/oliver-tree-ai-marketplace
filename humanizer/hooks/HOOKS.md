@@ -23,6 +23,18 @@ The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three v
 
 The key belongs to `gate.py` only. `voice_check.py` ignores it: with the key set to `skip` it still fails a telling file and still writes the clean-scan marker for a clean file, so a skipped pass can never mint the render marker and the render-gate contract cannot be defeated by the mode. The /voice command flow carries the loop protocol (`hooks/revise.py --start` / `--next` / `--status` / `--clear`; state at `<learned-dir>/state/revise-loop.json`, moved by the `VOICE_LEARNED_DIR` chain).
 
+## Preservation checks (issue #165)
+
+`hooks/preserve.py` compares two file states (before / after a revision) and prints one preservation report. It is deterministic and stateless: stdlib only (`difflib` + `re`), zero model tokens, no state file, and zero gate-path involvement (the gate hook is untouched, so the comparison adds no gate latency by construction).
+
+What it records (plain shapes, one regex each, documented in the module docstring and pinned by `tests/humanizer/test_preserve.py`): markdown links `[text](target)`, bold spans `**text**`, inline code spans (backtick spans), headings (`#` through `######`, level included), numbers (`42`, `3.5`, `1,000`), numbers with units (`5 ms`, `3 GB`, `34%`; a fixed case-sensitive unit list), and citations (`[1]` and `(Author 2020)` shapes). Fenced code blocks are out of scope. The before state's items are diffed against the after state's; every lost or changed item draws one plain-words line, the preserved counts print in plain words, and added material draws no line.
+
+Exit codes: `0` = every protected item preserved; `5` = protected material lost or changed (a distinct failing exit the flow can act on; the gate's fail is `4`, so a pipeline can tell the two apart); `2` = usage (a missing or unreadable file, one progress flag without the other, or a `--fail` JSON that is not a gate fail JSON).
+
+Lack of progress: with `--fail-before <gate fail JSON> --fail-after <gate fail JSON>` the tool compares the two findings sets mechanically (the findings arrays; a fail that carries no findings array falls back to its instruction fix lines, the same fallback `revise.py` uses). Identical sets print `progress: none (the findings are identical; the revisions did not move the findings)`. Without the flags the report states progress as `not-assessable`. The progress line never changes the exit code; only lost or changed protected material does. Two runs on the same inputs print byte-identical reports.
+
+Flow law (improve mode): the /voice flow runs the check after each repair pass, before the next gate run (`preserve.py <pre-repair copy> <repaired copy>`), and once more with the two fail JSONs when a later fail arrives. Exit 5 is a hard stop: the report prints verbatim, the copy is not delivered as a pass, the status line is `voice: stopped (protected material changed)`, and no assessment step can waive it — it is never a judgment call.
+
 Conditional design rules:
 
 - The hook decides what the model sees. Pass = silence; fail = the minimum repair contract. There is no standing instruction blob in context; pattern knowledge lives in the scan code, not in prompts.
