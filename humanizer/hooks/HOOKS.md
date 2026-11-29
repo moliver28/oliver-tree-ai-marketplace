@@ -23,6 +23,23 @@ The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three v
 
 The key belongs to `gate.py` only. `voice_check.py` ignores it: with the key set to `skip` it still fails a telling file and still writes the clean-scan marker for a clean file, so a skipped pass can never mint the render marker and the render-gate contract cannot be defeated by the mode. The /voice command flow carries the loop protocol (`hooks/revise.py --start` / `--next` / `--status` / `--clear`; state at `<learned-dir>/state/revise-loop.json`, moved by the `VOICE_LEARNED_DIR` chain).
 
+## File exceptions (issue #169)
+
+The gate reads one more env key: `VOICE_GATE_EXCEPTIONS`. It names a small JSON file that maps family ids (or the `all` catch-all) to glob patterns:
+
+    {"resume-slop": ["site/drafts/*.md", "**/legacy/**"],
+     "humanizer 18": ["**/archive/*.md"],
+     "all": ["vendor/**/*.md"]}
+
+When the scanned path matches a glob, the named families' findings are suppressed FOR THAT FILE. The scan itself is untouched (`voice_tells.py` is not modified): the suppression is a gate-side filter on the findings list, deterministic, microseconds.
+
+- Family ids are the register's own ids: the situational-table families (`humanizer N`, `daneel`, `banned`, `resume-slop`, `signpost`, `filler`, `persuasive`, `negative parallelism`, `copula`, `reassurance`, `slop`, `voice ban`, `blog cliché`, `chatbot`), the ASD-STE100 row ids (`S1` through `S6`), the battery marker family (`battery marker`), and the budget family (`humanizer 35`). A family name that names no registered family is a config error: one stderr line, exit 2.
+- Path matching uses stdlib `fnmatch` on the OS-native path form: both the path and the glob go through `os.path.normcase`, so matching is case-insensitive on Windows and case-sensitive elsewhere, and either slash separator works on Windows. `*` crosses separators, so subtree globs read `**/dir/*.md`. The matched path is the resolved absolute scanned path.
+- The scanned path arrives with `gate.py --file FILE` (the CLI file mode; the file is also the text source when stdin carries nothing). A hook adapter that knows the target path passes it through the same flag. In stdin mode (no path), suppression does not apply: the gate runs byte-identical.
+- Suppressed findings NEVER vanish. They appear in the fail JSON's findings array with `"suppressed": true` and their family id; `hit_count` and the fail decision count only unsuppressed hits; a `suppressed_count` field joins the JSON. In the human instruction the suppressed lines stay, tagged ` [suppressed]`. A fail whose every finding is suppressed is a PASS that visibly carries the suppressed rows and the `suppressed_count` (never a fake clean pass); the count note lives in the JSON only, so no human pass line changes.
+- Config posture: with the key unset or empty the gate is byte-identical to the pre-exceptions gate. No default exceptions ship: the mechanism only. A missing, unreadable, or wrong-shaped file fails open: one stderr warn line, then the default posture. The config is read once per run and never cached; there is no state file (learned state is untouched).
+- The render-marker contract stays intact: `voice_check.py` ignores the exceptions file. Suppressed findings at the render-check path still fail the scan and still withhold the marker, so a per-file exception can never waive the render gate (the same shape as the gate-mode key: mode and exceptions live in the delivery gate only).
+
 ## Preservation checks (issue #165)
 
 `hooks/preserve.py` compares two file states (before / after a revision) and prints one preservation report. It is deterministic and stateless: stdlib only (`difflib` + `re`), zero model tokens, no state file, and zero gate-path involvement (the gate hook is untouched, so the comparison adds no gate latency by construction).
