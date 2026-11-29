@@ -12,6 +12,17 @@ The gate runs between generation and delivery. It is deterministic code; it neve
 
 Surfaces: `--surface chat` = STE layer only, always on (Discord/Slack/agent replies); `--surface public` = tell scan + STE (or the onboarding STE-mode choice). Same token economy per outcome below.
 
+## Gate modes (issue #164)
+
+The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three values, one documented default.
+
+- `warn` (default) — findings raised once. The pre-mode behavior, byte-identical: same pass line, same fail JSON, same exit codes.
+- `improve` — the /voice revise-loop mode. At the hook it resolves to `warn`: the findings are raised once per scan. The loop (at most two revision opportunities, then a stop report) lives in the command flow with `hooks/revise.py`, never here; the gate path stays zero-model-token.
+- `skip` — findings suppressed for that pass. The scan still runs; the gate answers exit 0 with `{"status": "skip", "surface": ..., "hit_count": N, "tokens_to_model": 0}` (advisory fields ride along as usual). A skipped pass is visibly a skipped pass — never a fake clean pass — so no downstream contract can read it as a pass. Suppression is a pass-level posture, not a content decision: the domain-class flag-only law (issue #163) is unchanged.
+- Any other value (unset, empty, unknown) reads `warn`.
+
+The key belongs to `gate.py` only. `voice_check.py` ignores it: with the key set to `skip` it still fails a telling file and still writes the clean-scan marker for a clean file, so a skipped pass can never mint the render marker and the render-gate contract cannot be defeated by the mode. The /voice command flow carries the loop protocol (`hooks/revise.py --start` / `--next` / `--status` / `--clear`; state at `<learned-dir>/state/revise-loop.json`, moved by the `VOICE_LEARNED_DIR` chain).
+
 Conditional design rules:
 
 - The hook decides what the model sees. Pass = silence; fail = the minimum repair contract. There is no standing instruction blob in context; pattern knowledge lives in the scan code, not in prompts.

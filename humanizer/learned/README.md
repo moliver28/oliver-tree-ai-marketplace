@@ -129,6 +129,14 @@ Two more files join the state files above when the loop runs:
   rows into the runtime state file under the source name
   `harvest-bands`. Until then the old budget stays active.
 
+One transient state file joins them (issue #164): `state/revise-loop.json`
+is the improve-mode revise-loop counter (`hooks/revise.py`; at most two
+revision opportunities per /voice run, then a stop report). It holds two
+numbers (`cap`, `used`), exists only while a loop is armed, and the
+`--clear` step removes it after a pass, a stop, or the delivery. It moves
+with the same `VOICE_LEARNED_DIR` chain as the files above and never
+carries document text.
+
 `--remeasure` refreshes: any stored vector whose measure set is stale, or
 that lacks rows the current battery carries, is recomputed from the stored
 text, and the bands and factors rebuild from the refreshed vectors even

@@ -11,6 +11,17 @@ Contract (token economy):
   domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
   the fail JSON gains a "findings" array of {"hit", "domain"} objects (the domain key last), and each
   pattern fix line carries a trailing "[domain: X]" tag. String findings stay byte-identical otherwise.
+- MODE (issue #164): the VOICE_GATE_MODE env key sets the findings posture for this pass. Exactly
+  three values, default warn:
+    warn    findings raised once. The default; byte-identical to the pre-mode gate.
+    improve the /voice revise-loop mode. It resolves to warn HERE (findings raised once per scan);
+            the loop and its two-revision cap live in the command flow with hooks/revise.py,
+            never in this hook. Zero model tokens on the gate path either way.
+    skip    findings suppressed for this pass. The scan still runs; the gate answers exit 0 with
+            {"status": "skip", "hit_count": N, ...}: a skipped pass is visibly a skipped pass,
+            never a fake clean pass. This hook only; voice_check.py ignores the key, so a skipped
+            pass can never mint the clean-scan render marker.
+  Any other value (unset, empty, unknown) reads warn.
 - ERROR (scan unavailable): fail-open: every layer degrades, the gate emits the normal pass line and exits 0 (deliver); a usage problem exits 2 with a stderr line.
 
 Advisory signals (v1.1.0, issue #127 Tiers 1+2; zero model tokens; both
@@ -53,6 +64,25 @@ except Exception:
     _TELLS_OK = False
 
 MAX_PATTERNS = 5
+
+# Gate mode (issue #164): the findings posture for this pass. One env key,
+# exactly three values, default warn. improve resolves to warn here (the
+# revise loop lives in the command flow with hooks/revise.py, never in this
+# hook); skip suppresses the findings for the pass and answers honestly
+# (status skip with the suppressed count, never a fake clean pass).
+GATE_MODE_ENV = "VOICE_GATE_MODE"
+GATE_MODES = ("warn", "improve", "skip")
+DEFAULT_GATE_MODE = "warn"
+
+
+def gate_mode():
+    """The findings posture for this pass (VOICE_GATE_MODE, issue #164).
+    warn = findings raised once (default, byte-identical). improve = the
+    command flow's revise-loop mode; it resolves to warn here. skip =
+    findings suppressed for this pass; the output says so (status skip).
+    Unset, empty, or unknown values read warn."""
+    value = os.environ.get(GATE_MODE_ENV, "").strip().lower()
+    return value if value in GATE_MODES else DEFAULT_GATE_MODE
 
 FIX_HINT = (
     ("em dash", "Replace with comma, period, colon, or parentheses in place."),
@@ -372,6 +402,14 @@ def main():
             return 2
         advisory["situation"] = situation
     advisory.update(_advisory_signals(raw, source_path, battery_mod))
+    # Mode branch (issue #164): skip suppresses the findings for this pass.
+    # The scan still ran; the count rides the honest skip JSON (never a fake
+    # clean pass, no instruction, no findings). warn and improve fall through
+    # to the unchanged pass/fail path below, byte-identical.
+    if gate_mode() == "skip":
+        print(json.dumps({"status": "skip", "surface": surface,
+                          "hit_count": len(hits), "tokens_to_model": 0, **advisory}))
+        return 0
     if not hits:
         print(json.dumps({"status": "pass", "surface": surface, "tokens_to_model": 0, **advisory})); return 0
     family = {}
