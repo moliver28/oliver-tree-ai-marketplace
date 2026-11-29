@@ -72,6 +72,16 @@ Everything in this directory is built at runtime by the learn tools or the /voic
   interpreter spawn, gate command, and battery costs), the chosen measurement level and budget, and
   the per-situation voice bands with the layer-2 factors (pooled source-blind bands + shrunk
   situation factors, k / (k + 5)). Samples and bands stay user-local; never committed; never shipped.
+- `contextual/<situation-key>.md`: written by `learn/contextual_notes.py` (1.6.3, the opt-in
+  `/voice --contextual-review` notes store, issue #166; once-then-remember/apply). One plain-markdown
+  artifact per situation/profile pair: the header (situation, profile, stored UTC stamp, the
+  disclosure stamp) plus the five advisory sections (meaning, evidence, coherence, narrative, voice
+  dimensions; 3-6 bullets each). First use for a pair distills the sections in the command flow's own
+  model pass (the disclosure line prints before it); every later run for the same pair applies the
+  stored notes mechanically as rewrite instruction context, with no review pass. Advisory forever:
+  the notes never gate, never block, and the delivery gate never reads this directory. Removed only
+  by the helper's `--forget` (or `/voice --contextual-review --refresh`, forget + distill again
+  under the same disclosure); the notes never expire silently.
 
 ## The private reference store (voice-setup, 1.3.0)
 
