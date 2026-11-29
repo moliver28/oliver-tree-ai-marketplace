@@ -57,7 +57,7 @@ Checks:
     fail lines only when present in the learned state, and absent bands
     keep the byte-identical embedded lines; no harvested pool text and no
     band-approval payload is tracked anywhere in the repository; version
-    parity at 1.5.1.
+    parity moves with the wave (1.6.0).
 13. Researcher instruction gate (W4, issue #120): when the current
     EOL-normalized sha256 of any researcher instruction asset
     (agents/hcd-researcher.md, prompts/hcd-gate/prompt.md and its fragments,
@@ -80,7 +80,7 @@ Checks:
     tests/humanizer/test_voice_battery.py exits 0 (79-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 85 total,
     closed-list size pins, tokenizer sync, goldens on the synthetic
     corpus, the profile battery section, the gate fast core, the report
-    shape, stdlib-only); version parity moves with the wave (1.5.1, rule 15).
+    shape, stdlib-only); version parity moves with the wave (1.6.0, rule 15).
     The issue #171 trust hardening joins rule 12's scanner checks: the
     clean-scan marker lands in the learned-state dir (never beside the
     source), and the ONNX fallback download verifies the committed sha256
@@ -192,7 +192,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.5.1", f"humanizer-voice is at 1.5.1 (battery + gap register + situational rules + passive harvest + trust hardening): got {mj.get('version')}")
+        ck(mj.get("version") == "1.6.0", f"humanizer-voice is at 1.6.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
