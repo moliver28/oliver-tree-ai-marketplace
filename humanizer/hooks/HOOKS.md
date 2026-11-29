@@ -38,8 +38,14 @@ the installing user's learned profile, not by anything hard-coded here:
   comes from the user's onboarding profile (template section 6) or their learned
   rules; the adapter carries no built-in path regexes.
 - **Render marker gate**: a deterministic render step (PDF export and similar)
-  may require a `<source>.voice-pass` marker written by `voice_check.py` on a
-  clean scan; no marker, no render.
+  may require the voice-pass marker written by `voice_check.py` on a clean
+  scan; no marker, no render. The marker lives in the learned-state
+  directory, never beside the scanned file (issue #171): its path is
+  `voice_tells.voice_pass_marker(source)` = `<learned-dir>/<file name>-<sha256
+  of the resolved source path, first 16 hex>.voice-pass` (the `VOICE_LEARNED_DIR`
+  chain moves the learned dir; the marker content stays one UTC ISO timestamp
+  line). The same function computes the path for the consumer; a failing scan
+  removes the marker it owns.
 - **Delegation briefs**: when a task touches public prose, the adapter appends
   the enforcement contract (scan before writing or rendering) to the brief.
 

@@ -15,7 +15,12 @@ Two layers, both importable by gate.py (hook) and voice_check.py:
    vec_skip) and the regex layer still stands. Embedder: local Ollama
    nomic-embed-text as the fast path (warm ~13-64 ms); lazy in-process ONNX
    fallback (bge-small-en-v1.5 int8, ~35 MB, downloaded + cached on first
-   use) when the daemon is absent.
+   use) when the daemon is absent. The download carries a sha256 digest
+   pin (issue #171): every hosted artifact is verified against the
+   committed record hooks/model-digests.json at download time and the
+   fetch fails closed on mismatch or on a missing digest (the honest
+   pending row lands in <learned>/state/model-approvals.json); files
+   already on disk are never re-fetched (offline behavior unchanged).
 3. VOICE-FIT layer (v1.1.0, issue #127 Tier 1, attraction side): the same
    chunk embeddings are also compared to the user's clean-corpus centroid
    (learned/voice-centroid.json, built by voice_vector_build.py, backend-keyed
@@ -50,6 +55,7 @@ Public API:
     embed_cached(text, backend=None) -> (vector, backend)  # per-process memo
     embed_source_cached(text, backend) -> vector | None    # disk-cached source embed
     learned_dir() -> Path
+    voice_pass_marker(src) -> Path   # clean-scan marker inside the learned-state dir
     state_path() -> Path
     effective_rules() -> dict (patterns/exemplars/thresholds/bands + provenance)
 """
@@ -81,6 +87,18 @@ def learned_dir():
     return LEARNED_DIR
 
 
+def voice_pass_marker(src):
+    """The clean-scan marker path for a scanned source file (issue #171):
+    inside the learned-state dir, never beside the user's content. Keyed by
+    the file name plus a short sha256 of the resolved path, so same-named
+    files in different folders cannot collide (the embed-cache keying shape).
+    The marker's content stays the UTC ISO timestamp line voice_check writes.
+    """
+    s = Path(src).expanduser().resolve()
+    key = hashlib.sha256(str(s).encode("utf-8", "replace")).hexdigest()[:16]
+    return learned_dir() / ("%s-%s.voice-pass" % (s.name, key))
+
+
 CACHE_PATH = LEARNED_DIR / "voice-tells-vectors.json"    # exemplar vectors, backend-keyed
 CAL_PATH = LEARNED_DIR / "voice-tells-calibration.json"  # per-class thresholds, backend-keyed
 CENTROID_PATH = LEARNED_DIR / "voice-centroid.json"      # clean-corpus centroid, backend-keyed
@@ -94,6 +112,11 @@ MODEL = "nomic-embed-text"        # Ollama tag: fast path
 ONNX_MODEL = "bge-small-en-v1.5"  # availability path: int8 quantized, CLS pooling
 ONNX_BASE = f"https://huggingface.co/Xenova/{ONNX_MODEL}/resolve/main"
 ONNX_DIR = HOME / "state" / "models" / ONNX_MODEL
+# Digest pin (issue #171): the committed sha256 record for every hosted
+# artifact the fallback downloads. An artifact missing from the record is
+# never fetched; the honest pending row lands in <learned>/state/.
+DIGESTS_PATH = HERE / "model-digests.json"
+MODEL_APPROVALS = "model-approvals.json"
 CAL_MARGIN = 0.03                 # per-class threshold = background p99 + margin
 EMBED_TIMEOUT_S = 2.0
 MAX_EMBED_CHARS = 4000            # truncate embedded prose; long docs scan per chunk below
@@ -689,7 +712,58 @@ def _embed_ollama(text, timeout=EMBED_TIMEOUT_S):
                       timeout)["embedding"]
 
 
-def _download(url, dest):
+def _digest_for(artifact):
+    """The committed sha256 for a hosted artifact, or None when the record
+    carries no usable digest for it (the artifact stays unfetched)."""
+    try:
+        rec = json.loads(DIGESTS_PATH.read_text(encoding="utf-8"))
+        row = rec.get("artifacts", {}).get(artifact)
+    except Exception:
+        row = None
+    if isinstance(row, dict):
+        want = row.get("sha256")
+        if isinstance(want, str) and len(want) == 64:
+            return want.lower()
+    return None
+
+
+def _record_unpinned(artifact):
+    """The honest pending row for a hosted artifact with no committed
+    digest (issue #171): the fetch stays refused until a digest lands in
+    model-digests.json. Bookkeeping never turns the refusal into a fetch."""
+    p = learned_dir() / "state" / MODEL_APPROVALS
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        data = {}
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                data = {}
+        rows = data.get("pending") if isinstance(data.get("pending"), list) else []
+        rows = [r for r in rows if isinstance(r, dict) and r.get("artifact") != artifact]
+        rows.append({"artifact": artifact, "digest": None,
+                     "recorded": datetime.now(timezone.utc).isoformat(),
+                     "note": "no sha256 digest committed for this hosted artifact; "
+                             "the download stays refused until a digest lands in "
+                             "model-digests.json"})
+        p.write_text(json.dumps({"pending": rows}, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _download(url, dest, artifact=None):
+    """Fetch url to dest through the redirect cap. With an artifact key the
+    committed digest is checked BEFORE any request (an unpinned artifact is
+    never fetched) and the received bytes are verified BEFORE anything is
+    written: fail closed, no partial file (issue #171)."""
+    want = None
+    if artifact is not None:
+        want = _digest_for(artifact)
+        if want is None:
+            _record_unpinned(artifact)
+            raise ValueError("no committed sha256 digest for %s; download refused (fail closed)"
+                             % artifact)
     tmp = dest.with_suffix(dest.suffix + ".part")
     for _hop in range(4):
         parts = urllib.parse.urlsplit(url)
@@ -720,20 +794,44 @@ def _download(url, dest):
         break
     else:
         raise ValueError("too many redirects")
+    if want is not None:
+        got = hashlib.sha256(body).hexdigest()
+        if got != want:
+            raise ValueError("sha256 mismatch for %s: expected %s, got %s"
+                             % (artifact, want, got))
     with tmp.open("wb") as f:
         f.write(body)
     tmp.replace(dest)
+
+
+def _ensure_model_files():
+    """The fallback model pair, downloaded + digest-verified when absent
+    (issue #171). The pair is the install unit: any failed fetch removes
+    both files so no partial install is left behind. Files already on
+    disk are never re-fetched (offline behavior unchanged). Returns the
+    (model, tokenizer) paths."""
+    model, tokf = ONNX_DIR / "model_quantized.onnx", ONNX_DIR / "tokenizer.json"
+    if model.is_file() and tokf.is_file():
+        return model, tokf
+    ONNX_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        _download(f"{ONNX_BASE}/onnx/model_quantized.onnx", model, "onnx/model_quantized.onnx")
+        _download(f"{ONNX_BASE}/tokenizer.json", tokf, "tokenizer.json")
+    except Exception:
+        for f in (model, tokf):
+            try:
+                f.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+    return model, tokf
 
 
 def _onnx_session():
     global _onnx
     if _onnx is None:
         import onnxruntime  # optional runtime dep: fallback path only, never module scope
-        model, tokf = ONNX_DIR / "model_quantized.onnx", ONNX_DIR / "tokenizer.json"
-        if not (model.is_file() and tokf.is_file()):
-            ONNX_DIR.mkdir(parents=True, exist_ok=True)
-            _download(f"{ONNX_BASE}/onnx/model_quantized.onnx", model)
-            _download(f"{ONNX_BASE}/tokenizer.json", tokf)
+        model, tokf = _ensure_model_files()
         vocab = json.loads(tokf.read_text(encoding="utf-8"))["model"]["vocab"]
         sess = onnxruntime.InferenceSession(str(model), providers=["CPUExecutionProvider"])
         _onnx = (sess, vocab)

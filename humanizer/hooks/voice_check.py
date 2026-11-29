@@ -2,7 +2,9 @@
 """voice-check.py: standalone zero-AI-tells scanner feeding the render gate.
 
 Usage: python3 voice-check.py [--json] <file> [more files...]
-- Exits 0 clean: writes <stem>.voice-pass marker next to the source.
+- Exits 0 clean: writes the voice-pass marker into the learned-state dir
+  (voice_tells.voice_pass_marker; VOICE_LEARNED_DIR relocates it; issue #171
+  moved it out of the user content folders).
 - Exits 1 with the offending lines when banned patterns hit.
 - --json: one JSON object per position-bearing pattern finding instead of the
   human lines, shaped {"hit": ..., "domain": code|quote|syntax|prose} with
@@ -60,7 +62,7 @@ def main():
         if len(text) > 40:
             hits.extend(_m.find_vector_hits(text))
         hits.extend(h for h, _pos in daneel)
-        marker = p.with_name(p.stem + ".voice-pass")
+        marker = _m.voice_pass_marker(p)
         if hits:
             total_bad += len(hits)
             if as_json:
@@ -76,6 +78,7 @@ def main():
             except FileNotFoundError:
                 pass
         else:
+            marker.parent.mkdir(parents=True, exist_ok=True)
             marker.write_text(datetime.now(timezone.utc).isoformat() + "\n")
             print(f"PASS {p} (marker {marker.name})")
     return 1 if total_bad else 0
