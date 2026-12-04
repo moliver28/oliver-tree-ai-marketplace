@@ -2,6 +2,12 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.8.2] - 2026-12-03
+
+### Fixed
+
+- The analytics events buffer takes its month from the event's own timestamp (issue #185): `record_event` names the monthly file from the `now=` timestamp when one is given, so the envelope `ts` and the buffer month always match; an event without a timestamp keeps the wall-clock month, and an unparseable timestamp falls back to the wall clock, so no event is lost. Before the fix, an event carrying a pinned or replayed timestamp landed in the wall-clock month's buffer, and the pinned selftest failed with FileNotFoundError after the November rollover. The new `event_month` helper parses the ISO timestamp; `buffer_path` keeps its `month=None` signature, so every existing caller is unchanged. The selftest reader in `tests/uxr_selftests/analytics.py` reads every monthly buffer, so no selftest pins the buffer month.
+
 ## [0.8.1] - 2026-11-25
 
 ### Changed
