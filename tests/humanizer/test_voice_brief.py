@@ -107,6 +107,9 @@ SKIP_BANDS = ("voice-brief: no voice bands are stored (skipping the numeric "
               "targets); run /voice-setup to learn them.")
 SKIP_POOL = ("voice-brief: no usable reference pool (skipping the contrastive "
              "pairs); store samples with /voice-setup.")
+SKIP_RETRIEVAL = ("voice-brief: no retrieval index beside the reference pool "
+                  "(skipping the reference passages); build it with "
+                  "learn/voice_retrieval.py --index.")
 
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (3aeee20, the #184 merge).
@@ -434,9 +437,9 @@ with tempfile.TemporaryDirectory() as td:
     tdp = pathlib.Path(td)
     r = run_builder([], learned=tdp / "learned")
     lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
-    ck(r.returncode == 3 and lines == [SKIP_BANDS, SKIP_POOL],
-       "fail-open: absent bands and absent pool answer exit 3 with exactly "
-       "the two skip lines",
+    ck(r.returncode == 3 and lines == [SKIP_BANDS, SKIP_RETRIEVAL, SKIP_POOL],
+       "fail-open: absent bands, index, and pool answer exit 3 with exactly "
+       "the three skip lines (section order)",
        f"exit={r.returncode} lines={lines!r}")
     ck(not titles_in(r.stdout) and not bullet_lines(r.stdout),
        "fail-open: exit 3 carries no section titles and no bullets")
@@ -550,13 +553,13 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.8.0"},
-   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.8.0",
+ck(versions == {"1.9.0"},
+   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.9.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.7.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.7.0 entry")
-ck('"1.8.0"' in verify_src,
-   "parity: the verify.py pin moves to 1.8.0")
+ck('"1.9.0"' in verify_src,
+   "parity: the verify.py pin moves to 1.9.0")
 
 # G. usage + imports -------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as td:
@@ -579,8 +582,8 @@ if BUILDER.is_file():
             top_imports |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             top_imports.add(node.module)
-    ck(top_imports <= {"argparse", "json", "math", "os", "re", "sys",
-                       "pathlib"},
+    ck(top_imports <= {"argparse", "importlib.util", "json", "math", "os",
+                       "re", "sys", "pathlib"},
        "imports: the builder imports stdlib only (no network, no model "
        "path)", str(sorted(top_imports)))
     ck(any(isinstance(n, ast.FunctionDef) and n.name == "main"
