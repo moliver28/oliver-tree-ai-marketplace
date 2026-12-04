@@ -93,6 +93,27 @@ Everything in this directory is built at runtime by the learn tools or the /voic
   classifier delta + paragraph fit drop; every component fails open with one plain note), and prints
   the ordered contract to stdout. Zero model tokens, zero network; it never touches the gate path
   (gate.py, voice_check.py, and voice_tells.py stay byte-identical to develop).
+- `retrieval/chunks.jsonl` in the reference store: written by `learn/voice_retrieval.py --index`
+  (1.9.0, issue #173 wave 3, item 3). Append-shaped JSONL, one row per pool paragraph (chunk),
+  keyed by the chunk's sha256: each row carries the source document id, the situation tag when the
+  pool vector carries one, the battery measures, the measured-on UTC date, and the format version.
+  Measured-once law: a row whose key exists is recomputed only by the explicit
+  `--index --remeasure`; a plain `--index` keeps every stored row byte for byte and adds only the
+  missing keys, so the same pool indexes to a byte-identical cache. Privacy law: the cache stores
+  sha256 keys + measures, NEVER text; the chunk text lives in the pool's own store and is quoted
+  read-only at query time only (runtime-only stdout; never in the repo, the payload, CI, or a
+  test). `learn/voice_brief.py` reads the cache read-only for the brief's third section
+  (Reference passages); no index means that section skips with one plain line, and the builder
+  still writes nothing.
+- The best-of-n reranker (`learn/voice_rerank.py`, 1.9.0, issue #173 wave 3, item 5) is
+  stateless: it writes nothing anywhere. One run reads n candidate drafts (2 to 5) and three
+  learned artifacts when present (`state/voice-bands.json`, `profile.json`,
+  `voice-classifier.json`), scores each draft by the documented three-component composite (battery
+  z-distance + Burrows' Delta + classifier swing; every component fails open with one plain note),
+  and prints the winner (rank 1) plus the score table to stdout. The /voice flow's opt-in
+  `--best-of-n` flag feeds only the rank-1 winner to the gate. Zero model tokens, zero network; it
+  never touches the gate path (gate.py, voice_check.py, and voice_tells.py stay byte-identical to
+  develop).
 
 ## The private reference store (voice-setup, 1.3.0)
 
