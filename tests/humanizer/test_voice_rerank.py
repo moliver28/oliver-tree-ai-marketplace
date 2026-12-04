@@ -66,7 +66,7 @@ E. the flow law pins (the docs carry the law)
    3. learned/README.md: the stateless law on the reranker; plugin.yaml
       lists the tool; README.md and PROVENANCE.md carry the rows (the
       OWNED CONVENTION markers on the composite weights).
-   4. Version parity 1.9.0: SKILL.md frontmatter == plugin.json ==
+   4. Version parity 1.10.0: SKILL.md frontmatter == plugin.json ==
       marketplace.json, the changelog entry, and the verify.py pin.
    5. The default-flow pin: both #166 fixtures carry the new flag
       block, and each flow doc adds exactly one contiguous best-of-n
@@ -527,13 +527,13 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.9.0"},
-   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.9.0",
+ck(versions == {"1.10.0"},
+   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.10.0",
    str(versions))
-ck(CHANGELOG.is_file() and "[1.9.0]" in CHANGELOG.read_text(encoding="utf-8"),
-   "parity: the changelog carries the 1.9.0 entry")
-ck('"1.9.0"' in verify_src,
-   "parity: the verify.py pin moves to 1.9.0")
+ck(CHANGELOG.is_file() and "[1.10.0]" in CHANGELOG.read_text(encoding="utf-8"),
+   "parity: the changelog carries the 1.10.0 entry")
+ck('"1.10.0"' in verify_src,
+   "parity: the verify.py pin moves to 1.10.0")
 
 # the default-flow pin: the refreshed #166 fixtures carry the new flag block,
 # and each flow doc adds exactly one contiguous best-of-n block (the #166 shape)

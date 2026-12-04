@@ -35,6 +35,10 @@ re-implements the pool append):
 
 Append (Unit 2): one pool record per accepted draft, exactly the existing
 pool layout: <sha256(text)[:16]>.txt beside <same-id>.json (the vector).
+Every pool read, write, and duplicate check routes through the one store
+client (learn/voice_store.py, issue #172): the files default writes the
+same layout byte for byte; a store backend (VOICE_STORE_BACKEND=store)
+writes the row store instead, with the scan path untouched either way.
 An exact sha256 duplicate is skipped silently (idempotent append). An
 accepted draft under the battery's 500-word document floor is skipped
 with one line: the band math owns that floor. Every appended vector
@@ -208,8 +212,18 @@ def dedupe_pass(cfg, files, settings=None):
     """The cheap pre-filter (wave G6 latency pass): sha256 each accepted
     draft against the pool BEFORE any heavy import, so unchanged documents
     cost one file read and one hash each. Returns (new_paths, skipped).
-    Fail-open: an unreadable file skips silently."""
+    The duplicate check routes through the one store client
+    (learn/voice_store.py, issue #172): the files default checks the same
+    <id>.txt presence as before; a store backend answers from the store's
+    known ids. Fail-open: an unreadable file skips silently, and an
+    unloadable client falls back to the file check."""
     pd = pool_root(settings) / "pool"
+    try:
+        store = _load_plugin(os.path.join("learn", "voice_store.py"),
+                             "harvest_voice_store")
+        ids = store.known_ids() if store is not None else None
+    except Exception:
+        ids = None
     new = []
     skipped = 0
     for f in files:
@@ -221,7 +235,10 @@ def dedupe_pass(cfg, files, settings=None):
         if not text:
             skipped += 1
             continue
-        if (pd / (doc_id(text) + ".txt")).is_file():
+        if ids is not None:
+            if store.doc_id(text) in ids:
+                continue
+        elif (pd / (doc_id(text) + ".txt")).is_file():
             continue
         new.append(f)
     return new, skipped
@@ -236,7 +253,6 @@ def append_pool(vs, cfg, files):
     number of appended documents; the context step fails open (a pool
     holding under-floor documents from an older install skips the append
     with a notice, never an error)."""
-    pd = None                             # resolved lazily: a short-only run creates no pool dir
     new = []
     short = 0
     for f in files:
@@ -249,9 +265,7 @@ def append_pool(vs, cfg, files):
         if len(vs.WORD_RE.findall(text)) < BATTERY_FLOOR_WORDS:
             short += 1
             continue
-        if pd is None:
-            pd = vs.pool_dir()            # one pool-dir resolution per run
-        if (pd / (doc_id(text) + ".txt")).is_file():
+        if vs.pool_has(text):
             continue
         new.append(text)
     if short:
