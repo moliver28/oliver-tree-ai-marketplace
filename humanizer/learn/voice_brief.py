@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """voice_brief.py: the /voice numeric brief builder (issue #173, wave 1,
-items 1+2).
+items 1+2; wave 3 adds the third section, item 3).
 
 At the /voice rewrite step the command flow runs this builder once and
-feeds its two stdout sections to the rewrite pass as drafting
+feeds its three stdout sections to the rewrite pass as drafting
 instructions. The builder is deterministic file work: zero model
-tokens, zero network, zero state (one run = one brief section pair,
+tokens, zero network, zero state (one run = one brief section triple,
 stdout only; it writes nothing anywhere). It never touches the gate
 path; the gate files never read it.
 
@@ -54,22 +54,40 @@ The layer-2 factor application mirrors the report renderer
 rows); the brief shifts the row's mean, min, and max by the stored
 factor, so the quoted plain-words interval keeps the pooled width.
 
+Section 3 - reference passages (issue #173 wave 3, item 3). At most
+MAX_PASSAGES (3) chunk-level passages from the pool's retrieval cache
+(voice_retrieval.py), scored against the same applied band the pairs
+use, nearest the band center first (the pair_score shape, paragraph
+grain). The cache is read read-only: it stores sha256 keys + battery
+measures, never text; the passage text is recovered from the pool's
+own store at print time and quoted up to 80 words on a word boundary
+(the pairs quote law). The retrieval module's functions are imported
+as a library, never subprocess; the query path never writes (the cache
+is built only by the explicit voice_retrieval.py --index run). No
+index, no pool, or no scoreable rows: the section skips with one plain
+line.
+
 Fail-open everywhere: absent bands skip the numeric-target section
 with one plain line; an absent or empty (or unscoreable) pool skips
-the contrastive-pairs section with one plain line. No crash paths; the
-brief is never broken by missing data.
+the contrastive-pairs section with one plain line; a missing (or
+unreadable) retrieval cache skips the reference-passages section with
+one plain line. No crash paths; the brief is never broken by missing
+data.
 
-Output: two plain-words sections, byte-identical for identical inputs
-(no timestamps, no wall clock). Exit codes: 0 = at least one section
-built (a skipped section prints its one skip line in place); 2 = usage
-(bad flags; a whitespace-only --situation); 3 = no usable measurements
-(both sections skipped; exactly the two skip lines print). The command
-flow treats exit 3 as "no brief sections this pass" and proceeds.
+Output: three plain-words sections, byte-identical for identical
+inputs (no timestamps, no wall clock). Exit codes: 0 = at least one
+section built (a skipped section prints its one skip line in place);
+2 = usage (bad flags; a whitespace-only --situation); 3 = no usable
+measurements (all three sections skipped; exactly the three skip lines
+print). The command flow treats exit 3 as "no brief sections this
+pass" and proceeds.
 
-Stdlib only (argparse, json, math, os, sys, pathlib). The U+2014
-character is banned in this repository's output; this module is ASCII.
+Stdlib only (argparse, importlib.util, json, math, os, sys, pathlib).
+The U+2014 character is banned in this repository's output; this
+module is ASCII.
 """
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -109,6 +127,7 @@ TABLE = (
 )
 
 MAX_PAIRS = 2                                   # bounded pairs per brief
+MAX_PASSAGES = 3                                # bounded passages per brief
 QUOTE_WORDS = 80                                # the quoted passage bound
 
 # The fixed synthetic AI-register counterexample list (closed; shipped in
@@ -126,9 +145,13 @@ SKIP_BANDS = ("voice-brief: no voice bands are stored (skipping the numeric "
               "targets); run /voice-setup to learn them.")
 SKIP_POOL = ("voice-brief: no usable reference pool (skipping the contrastive "
              "pairs); store samples with /voice-setup.")
+SKIP_RETRIEVAL = ("voice-brief: no retrieval index beside the reference pool "
+                  "(skipping the reference passages); build it with "
+                  "learn/voice_retrieval.py --index.")
 TARGETS_TITLE_POOLED = "Numeric targets (your own measured bands, pooled):"
 TARGETS_TITLE_SIT = ("Numeric targets (your own measured bands, "
                      "situation: %s):")
+PASSAGES_TITLE = "Reference passages (nearest passages from your pool):"
 PAIRS_TITLE = ("Contrastive pairs (good shape from your pool vs a synthetic "
                "AI-register example):")
 
@@ -193,6 +216,20 @@ def pool_read():
         if isinstance(vector, dict):
             out.append((j.stem, text, vector))
     return out
+
+
+def _load_retrieval():
+    """The passage-retrieval module as a library (the sibling learn tool,
+    loaded by path; the plugin's importlib convention), fail-open None
+    (the section then skips with its one line)."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "voice_brief_retrieval", HERE / "voice_retrieval.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:
+        return None
 
 
 def _num(x, places):
@@ -365,6 +402,37 @@ def render_targets(applied, note, situation):
     return "\n".join(block)
 
 
+def render_passages(records, band):
+    """The third brief section: at most MAX_PASSAGES chunk-grain passages
+    from the pool's retrieval cache, nearest the applied band center
+    (the pair_score shape the brief already uses), each quoted up to 80
+    words on a word boundary. Read-only library path: no cache, no pool,
+    or no scoreable rows answers None (the caller prints the one skip
+    line); the retrieval module never writes here."""
+    vr = _load_retrieval()
+    if vr is None or not records or not band:
+        return None
+    try:
+        passages = vr.retrieve_passages(reference_dir(), band, MAX_PASSAGES)
+    except Exception:
+        return None
+    if not passages:
+        return None
+    block = [PASSAGES_TITLE]
+    for p in passages:
+        sit = p.get("situation")
+        tag = ("situation %s" % sit) if isinstance(sit, str) and sit \
+            else "no situation tag"
+        head = "- distance %.3f | document %s (%s)" % (
+            p.get("distance", 0.0), p.get("doc_id"), tag)
+        text = p.get("text")
+        if text:
+            block.append('%s: "%s"' % (head, vr.excerpt(text)))
+        else:
+            block.append(head + " (text not recovered from the pool)")
+    return "\n".join(block)
+
+
 def render_pairs(pairs, tagged_filter_used, pool_note, situation):
     if not pairs:
         return None
@@ -404,7 +472,7 @@ def main(argv=None):
             return 2
 
     blocks = []
-    targets_built = pairs_built = False
+    targets_built = retrieval_built = pairs_built = False
 
     bands = load_bands()
     applied, note = apply_band(bands, situation)
@@ -422,6 +490,14 @@ def main(argv=None):
         score_band = band_from_pool(records)
         pool_note = ("note: no stored bands; the pairs score against the "
                      "pool's own vectors.")
+
+    passages_block = render_passages(records, score_band)
+    if passages_block is not None:
+        blocks.append(passages_block)
+        retrieval_built = True
+    else:
+        blocks.append(SKIP_RETRIEVAL)
+
     pairs, used_filter = ([], False)
     if records and score_band:
         pairs, used_filter = select_pairs(records, score_band, situation)
@@ -433,7 +509,7 @@ def main(argv=None):
         blocks.append(SKIP_POOL)
 
     sys.stdout.write("\n\n".join(blocks) + "\n")
-    return 0 if (targets_built or pairs_built) else 3
+    return 0 if (targets_built or retrieval_built or pairs_built) else 3
 
 
 if __name__ == "__main__":
