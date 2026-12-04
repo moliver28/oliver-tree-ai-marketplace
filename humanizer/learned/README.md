@@ -86,6 +86,13 @@ Everything in this directory is built at runtime by the learn tools or the /voic
   the notes never gate, never block, and the delivery gate never reads this directory. Removed only
   by the helper's `--forget` (or `/voice --contextual-review --refresh`, forget + distill again
   under the same disclosure); the notes never expire silently.
+- The repair-priority ranker (`learn/repair_rank.py`, 1.8.0, issue #173 wave 2, item 4) is
+  stateless: it writes nothing anywhere. One run reads the gate's fail JSON, the draft text, and two
+  learned artifacts when present (`voice-classifier.json`, `state/voice-bands.json`), orders the
+  gate's unsuppressed repair-contract lines by the documented composite severity (family tier +
+  classifier delta + paragraph fit drop; every component fails open with one plain note), and prints
+  the ordered contract to stdout. Zero model tokens, zero network; it never touches the gate path
+  (gate.py, voice_check.py, and voice_tells.py stay byte-identical to develop).
 
 ## The private reference store (voice-setup, 1.3.0)
 
