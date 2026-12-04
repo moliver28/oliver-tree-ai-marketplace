@@ -515,6 +515,40 @@ else:
            and "measure rows" in rv.stdout,
            "store: --verify answers the counted lines, result ok",
            f"exit={rv.returncode} out={rv.stdout[:240]!r}")
+        # dual-read (phase 3): a store read with a file-pool-only document
+        # falls back with one plain line; the record rides along
+        extra_text = _TEXT_B + "\n\nAn afterword paragraph that lives "
+        extra_text += "only in the file pool for this pin, so the store "
+        extra_text += "misses it and the fallback answers for it."
+        write_vector_pool(ref, [(_TEXT_A, VECTOR_A), (_TEXT_B, VECTOR_B),
+                                (extra_text, VECTOR_B)])
+        env_save = {k: os.environ.get(k) for k in
+                    ("VOICE_STORE_BACKEND", "VOICE_STORE_DIR",
+                     "VOICE_LEARNED_DIR", "VOICE_REFERENCE_DIR")}
+        try:
+            for k in env_save:
+                os.environ.pop(k, None)
+            os.environ["VOICE_LEARNED_DIR"] = str(learned)
+            os.environ["VOICE_REFERENCE_DIR"] = str(ref)
+            os.environ["VOICE_STORE_BACKEND"] = "store"
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                recs = store.read_all()
+            keys = {store.doc_key(t) for t, _v in recs}
+            ck(len(recs) == 3 and store.doc_key(extra_text) in keys,
+               "dual-read: the file-pool-only document rides the read "
+               "(store rows + the file fallback, union by key)",
+               f"{len(recs)} records")
+            ck("dual-read" in buf.getvalue()
+               and buf.getvalue().count("served from the file pool") == 1,
+               "dual-read: one plain mismatch line per read",
+               buf.getvalue()[:160])
+        finally:
+            for k, v in env_save.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
         # export round trip
         target = tdp / "backout"
         rexp = run_tool(["--export", str(target)], learned=learned, ref=ref)
