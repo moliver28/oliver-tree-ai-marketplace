@@ -40,6 +40,15 @@ When the scanned path matches a glob, the named families' findings are suppresse
 - Config posture: with the key unset or empty the gate is byte-identical to the pre-exceptions gate. No default exceptions ship: the mechanism only. A missing, unreadable, or wrong-shaped file fails open: one stderr warn line, then the default posture. The config is read once per run and never cached; there is no state file (learned state is untouched).
 - The render-marker contract stays intact: `voice_check.py` ignores the exceptions file. Suppressed findings at the render-check path still fail the scan and still withhold the marker, so a per-file exception can never waive the render gate (the same shape as the gate-mode key: mode and exceptions live in the delivery gate only).
 
+## Reference store keys (issue #172)
+
+Two more env keys select where the private reference pool lives. Neither is read by any scan hook: the gate, `voice_check.py`, and `voice_tells.py` never open a store path, mount, socket, or URL (the zero-network law; all store traffic lives in the learn/setup/harvest commands, and the gate makes zero network calls).
+
+- `VOICE_STORE_BACKEND` (default `files`): `files` keeps the pool as the flat `<id>.txt` + `<id>.json` pairs (byte-identical to the shipped behavior); `store` moves pool reads and writes to the row store - canonical rows in four tables keyed by the full sha256 of the LF-normalized text, with the Parquet mirror at the store root as the canonical cross-machine copy.
+- `VOICE_STORE_DIR`: the store root for the Parquet mirror (default `<reference-dir>/store`). A NAS mount is a documented placement; the DuckDB query file never goes on the share read-write (it stays machine-local at `<learned-dir>/state/store.duckdb`).
+
+Both keys can also be recorded in `learned/state/setup.json` (a `store` section with `backend`/`dir`, or flat `store_backend`/`store_dir`); env keys win. The one client is `learn/voice_store.py` (`--import` | `--export DIR` | `--merge` | `--verify` | `--status`; the owner runs `--import` while the backend key still reads `files`, then flips the key). The `duckdb` library lazy-imports only when the store backend runs; an absent library skips the store with one install hint and the files behavior continues. The scan hooks stay byte-identical either way: harvest routes its pool checks through the client, and the gate path imports nothing. Full laws (single writer, union merge, the never-on-a-share rule, the `.wal` copy rule, the two-week dual-read window, the flip-the-key rollback): `learned/README.md`, "The store backend".
+
 ## Preservation checks (issue #165)
 
 `hooks/preserve.py` compares two file states (before / after a revision) and prints one preservation report. It is deterministic and stateless: stdlib only (`difflib` + `re`), zero model tokens, no state file, and zero gate-path involvement (the gate hook is untouched, so the comparison adds no gate latency by construction).

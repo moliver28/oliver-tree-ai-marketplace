@@ -198,6 +198,65 @@ report names the store path, its document count, the measure-set version,
 and the measured free bytes of the store drive. Nothing from a real pool
 enters the repo, the payload, CI, or a test.
 
+### The store backend (voice_store, 1.10.0, issue #172)
+
+The pool can move from flat files to the store backend: canonical rows
+in four tables (`pools`, `documents`, `measures`, `battery_rows`) with
+the full 64-character sha256 of the LF-normalized text as the document
+key. One client serves both backends (`learn/voice_store.py`); the
+`files` default is byte-identical to the layout above, and the store
+backend is OFF until you turn it on. Two keys select it, in this order
+(an env key wins, then the setup file, then the default):
+
+1. `VOICE_STORE_BACKEND`: `files` (default, the byte-identical flat
+   pool) or `store` (the row store).
+2. `VOICE_STORE_DIR`: the store root that holds the Parquet mirror
+   (`documents.parquet`, `battery_rows.parquet`, `measures.parquet`,
+   `pools.parquet` - the canonical cross-machine copy; a NAS mount is a
+   documented placement). Default: `<reference-dir>/store`.
+
+The same choice can be recorded in `learned/state/setup.json` (a
+`store` section with `backend` and `dir`, or flat `store_backend` /
+`store_dir` fields); the env keys win over it.
+
+The query layer is one machine-local DuckDB file,
+`<learned-dir>/state/store.duckdb` (moved by `VOICE_LEARNED_DIR`). It
+never lives on a network share read-write: single-file databases on
+SMB or NFS shares corrupt under concurrent access, so the share holds
+only Parquet snapshots and every machine keeps its own query file.
+Backup rule: when you copy or move the query file, copy the `.wal`
+beside the `.duckdb` with it (the checkpoint sidecar), or the last
+writes stay behind.
+
+Conventions. Single-writer: one machine writes at a time (there is no
+file locking; writes are rare and human-paced). `learn/voice_store.py
+--merge` union-merges the canonical Parquet rows into the local query
+file by the full sha256 key: documents are content-addressed, so a
+merge is a set union, and the same key on both sides resolves to the
+newer `stored_at` stamp (the last-writer vector refresh; OWNED
+CONVENTION, owner confirms at mo-review). The mirror-staleness bound
+is 7 days (OWNED CONVENTION, owner confirms at mo-review): a store
+command with an older mirror prints one stale line and the next store
+write refreshes the mirror. Scan hooks never check freshness because
+they never touch the store at all (the zero-network law: the gate
+reads only the derived local state and makes zero network calls).
+
+Migration laws (nothing here deletes data; no migration executes
+until the owner runs it on their own machine). `python3
+learn/voice_store.py --import` walks the file pool read-only, prints
+the counts, and is idempotent (a second import changes nothing;
+`--remeasure` refreshes store rows from the stored text). `--export
+<dir>` rebuilds a file pool from the store rows (the rollback path;
+keys and texts round-trip through the LF-normalized form; it never
+deletes). `--verify` counts: documents in = documents out, every full
+key matches, every measure row present or NULL. `--status` prints the
+backend, the store root, the local query file, the document count, and
+the mirror age. Dual-read window: after the key flips to `store`, a
+store read falls back to the file pool with one plain line per read;
+the window runs for two weeks of real use (the owner can re-cut it any
+time). Rollback = flip the key back to `files` (or unset it): the file
+pool was never mutated, so the old behavior is byte-identical.
+
 ## Detector bands in the runtime state file (wave H-C, 2026-11-27)
 
 The new detection methods read their thresholds from the runtime state
