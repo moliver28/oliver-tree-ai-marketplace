@@ -72,6 +72,10 @@ Everything in this directory is built at runtime by the learn tools or the /voic
   interpreter spawn, gate command, and battery costs), the chosen measurement level and budget, and
   the per-situation voice bands with the layer-2 factors (pooled source-blind bands + shrunk
   situation factors, k / (k + 5)). Samples and bands stay user-local; never committed; never shipped.
+  `learn/voice_brief.py` (1.7.0, issue #173 wave 1) reads these bands and the private pool at /voice
+  rewrite time and prints the two brief sections (numeric targets, contrastive pairs) to stdout. The
+  builder is stateless: it writes nothing anywhere; pool text is runtime-only stdout and never
+  enters the repo.
 - `contextual/<situation-key>.md`: written by `learn/contextual_notes.py` (1.6.3, the opt-in
   `/voice --contextual-review` notes store, issue #166; once-then-remember/apply). One plain-markdown
   artifact per situation/profile pair: the header (situation, profile, stored UTC stamp, the
