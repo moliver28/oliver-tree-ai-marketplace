@@ -45,6 +45,14 @@ MACHINE = ("amidst cacophony camaraderie continuation fleeting grapple ignite in
            "reminder rut shoutout solace tapestry unease unravel vibrant waft underscore").split()
 GATE_MARKERS = frozenset(w for w in MACHINE if w != "tapestry")
 
+# The battery measure-set version (finding AM-15): the gate's instrument
+# stamp carries it beside the rule-set version, so a paired pre/post scan can
+# prove the same measure set ran on both sides. It mirrors BATTERY_VERSION in
+# learn/voice_battery.py (the single source of truth; the sync pin lives in
+# tests/humanizer/test_improvement_report.py). This module stays the gate-path
+# copy: the gate never imports the full battery (D6a latency law).
+BATTERY_MEASURE_SET_VERSION = "1.3.0"
+
 
 def fast_core(text):
     """The fast core in one pass: token loop (marker words), sentence block,

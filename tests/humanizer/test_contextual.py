@@ -107,7 +107,7 @@ DISCLOSURE = ("Contextual review: this step sends the draft text to "
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (5d5ca25, the #183 merge).
 GATE_SHA = {
-    "gate.py": "60bac2c91eb68bc7cd19c8d5d9ea74ff49d98226682c9921fdf79d7054d13738",
+    "gate.py": "67d55e536242f5f295d567aac5a8f943270331e7cb245c66c327ec4be4d8dd14",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }

@@ -128,8 +128,12 @@ with tempfile.TemporaryDirectory() as td:
     ck(all(r.returncode == 0 for r in runs.values()),
        "warn: the clean text exits 0 under unset/warn/improve/unknown")
     ck(len(set(outs.values())) == 1
-       and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
-       "warn: the pass line is byte-identical under unset/warn/improve/unknown",
+       and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.13.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
+       "warn: the pass line is byte-identical under unset/warn/improve/unknown "
+       "(the one additive key is the 1.13.0 instrument stamp, AM-15)",
        repr(sorted(set(outs.values()))))
     fruns = {m: run_gate(SLOPPY, tdp, m) for m in
              (None, "warn", "improve", "totally-unknown-value")}
@@ -160,7 +164,8 @@ with tempfile.TemporaryDirectory() as td:
            f"skip={j.get('hit_count')} warn={warn_j['hit_count']}")
         ck("instruction" not in j and "findings" not in j
            and "REPAIR" not in skip_fail.stdout
-           and list(j) == ["status", "surface", "hit_count", "tokens_to_model"],
+           and list(j) == ["status", "surface", "hit_count", "tokens_to_model",
+                           "instrument"],
            "skip: the skip JSON carries no instruction, no findings, no REPAIR text")
     except Exception as e:
         ck(False, "skip: skip JSON parse on telling text", repr(e))
@@ -186,7 +191,10 @@ with tempfile.TemporaryDirectory() as td:
         ck(r_pad.returncode == 0 and json.loads(r_pad.stdout)["status"] == "skip",
            "skip: value reads case-insensitively with spaces dropped")
         ck(r_low.returncode == 0 and r_low.stdout.strip()
-           == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+           == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+               '"instrument": {"ruleset_version": "1.13.0", "battery_version": "1.3.0", '
+               '"learned_digests": "none", "surface": "public", "situation": "public", '
+               '"profile": "public"}}',
            "warn: a cased warn value stays byte-identical to unset")
     except Exception as e:
         ck(False, "skip: cased value parse", repr(e))

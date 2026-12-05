@@ -371,3 +371,19 @@ MAINTENANCE.md section 10; the gate never spends tokens on vocabulary updates. E
 deterministic and spends zero model tokens; the per-user directory can be relocated with
 `VOICE_LEARNED_DIR` (tests, side-by-side installs; same override contract as `VOICE_RULES_STATE`
 and `VOICE_GATE_LOG`).
+
+## The instrument stamp's learned-state digests (1.13.0, finding AM-15)
+
+Every gate output row carries an `instrument` object whose `learned_digests`
+field holds cheap sha256 file digests of the learned-state files a scan
+consults, keyed by file name (never by path): `voice-rules.json` (the
+runtime state file above), `voice-classifier.json`,
+`voice-tells-vectors.json`, `voice-tells-calibration.json`, and
+`voice-centroid.json`. When none of them exists the field reads the
+literal string `none`. The digests let two scan rows prove instrument
+invariance (same learned state on both sides of a paired comparison) or
+detect a change: a state file edited between the two scans changes its
+digest and voids the pair. `embed-cache.json` is never digested: it is a
+derived cache keyed by content hash, never a state input, so its bounded
+eviction cannot look like a state change. Digests are cached per
+(path, mtime, size); an unchanged file is never re-read.

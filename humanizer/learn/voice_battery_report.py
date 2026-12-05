@@ -197,7 +197,7 @@ def _suppress_reason(mk, mv, mid=None):
         return SUPPRESS_TEXT[mk] % format(mv, ",")
     if mk == "ref":
         return SUPPRESS_TEXT["ref"] % format(mv, ",")
-    return SUPPRESS_TEXT.get(mk, "below its minimum")
+    return SUPPRESS_TEXT.get(mk, "needs more text")
 
 
 def learned_profile_path():
@@ -558,7 +558,14 @@ def build_report(candidate_text, profile, profile_note=None, sample_files=None, 
             elif mid in SIDE_FILE_REASON and heavy_note:
                 suppressed.append("%s (%s)" % (mid, heavy_note))
             else:
-                suppressed.append("%s (%s)" % (mid, _suppress_reason(mk, mv, mid)))
+                # Ruling P2 condition 1 (2026-12-05): a per-output report
+                # renders a row below its minimum as absent with the row's
+                # own minimum named, in the ruled form
+                # "absent (below row minimum: <row> needs N words)" -
+                # never as a 0.0 fill. The row id stays in front for
+                # tooling; <row> is the SPEC row name.
+                suppressed.append("%s: absent (below row minimum: %s %s)"
+                                  % (mid, _name, _suppress_reason(mk, mv, mid)))
 
     rank = None
     if fw_pooled and battery:

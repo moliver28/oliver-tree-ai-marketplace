@@ -4,15 +4,70 @@ The gate runs between generation and delivery. It is deterministic code; it neve
 
 | Outcome | Model tokens spent | What happens |
 |---|---|---|
-| Pass | 0 | Gate emits `{"status": "pass"}`. Nothing is re-read, nothing re-enters context. |
+| Pass | 0 | Gate emits `{"status": "pass"}` plus the additive `instrument` stamp (see the stamp section below). Nothing is re-read, nothing re-enters context. |
 | Chat nudge (STE on chat output) | <= ~60 | One STE fix line to the assistant before it sends; the user never sees it unless they ask why. Fail-open on scan error. |
-| Fail | <= ~200 | Gate emits the hit JSON: distinct patterns (max 5), one span each, one fix line each, plus one instruction block: "REPAIR, DO NOT REWRITE." The model patches the named spans only; the pass is not regenerated and the whole output is not re-emitted. The family-35 aphorism budget lines (one per over-budget section, then the piece line) ride the same dedup cap: the line names the section and the count, never an AI accusation. Each pattern finding also carries its domain class (issue #163): the fail JSON gains a `findings` array of `{"hit", "domain"}` objects with the domain key last (`code`, `quote`, `syntax`, or `prose`), and each pattern fix line carries a trailing `[domain: X]` tag. Flag-only: the class is reported, never used to skip or re-weight. |
+| Fail | <= ~200 | Gate emits the hit JSON. The fail-row contract, exactly as the code builds it: the findings are family-deduped (one fix line per family, not per hit), at most 5 family-deduped lines are reported (`MAX_PATTERNS = 5`) under the declared 900-character instruction budget (`instruction_char_budget: 900`), and the untruncated counts ride beside the budget: `hit_count` (every kept hit) and `family_counts` (per-family hit counts; their sum equals `hit_count`), plus `words` (the whole-output word count, the pairing field of the improvement report). One instruction block: "REPAIR, DO NOT REWRITE." The model patches the named spans only; the pass is not regenerated and the whole output is not re-emitted. The family-35 aphorism budget lines (one per over-budget section, then the piece line) ride the same dedup cap: the line names the section and the count, never an AI accusation. Each pattern finding also carries its domain class (issue #163): the fail JSON gains a `findings` array of `{"hit", "domain"}` objects with the domain key last (`code`, `quote`, `syntax`, or `prose`), and each pattern fix line carries a trailing `[domain: X]` tag. Flag-only: the class is reported, never used to skip or re-weight. |
 | Scan error | 0 | Fail-open: the gate logs and delivers (designed posture; availability misses must not block delivery). |
 | Advisory signals (v1.1.0: `voice_fit`, `source_fidelity` via `--source`, classifier `p_ai`/`voice_delta`) | 0 | Computed inside the gate process (embedding pass + dot products, no model call); appear as extra fields in the pass/fail JSON only when their learned artifacts exist. Wave H-C adds two band-gated advisory fields, `cycling_pairs` (family 11, chunk-pair divergence) and `compression_profile`; they appear only when the learned state carries the matching bands (`bands` in the runtime state file), so the uncalibrated pass line stays byte-identical. Fidelity/voice-fit cost zero model tokens; the pass stays silent toward the model. Advisory only in 1.1.0: they NEVER change pass/fail. |
 
 Surfaces: `--surface chat` = STE layer only, always on (Discord/Slack/agent replies); `--surface public` = tell scan + STE (or the onboarding STE-mode choice). Same token economy per outcome below.
 
-A note on names (AM-14): the advisory `voice_delta` field is the classifier swing `p_ai - 0.0828` (the fitted voice baseline; `max(0, p_ai - voice_baseline)` in `learn/train_voice_classifier.py`). It is NOT Burrows' Delta, the stylometric distance measure. Docs note only; no code rename.
+A note on names (AM-14): the advisory `voice_delta` field is the classifier swing `p_ai - 0.0828` (the fitted voice baseline; `max(0, p_ai - voice_baseline)` in `learn/train_voice_classifier.py`). It is NOT Burrows' Delta, the stylometric distance measure. The same label applies beside the paired improvement report: the improvement block never carries classifier fields, and any text that mentions `voice_delta` beside the report must name it the classifier swing. Docs note only; no code rename.
+
+## Instrument stamp (finding AM-15, 1.13.0)
+
+Every gate scan output row (pass, fail, skip) carries an additive `instrument` object. Its keys:
+
+- `ruleset_version`: the plugin manifest version (`.claude-plugin/plugin.json`), the shipped rule set's version.
+- `battery_version`: the battery measure-set version (`BATTERY_MEASURE_SET_VERSION` in `learn/voice_battery_core.py`, mirroring `BATTERY_VERSION` in `learn/voice_battery.py`).
+- `learned_digests`: cheap sha256 file digests of the learned-state files the scan consults (the runtime rules state, the classifier artifact, the exemplar vectors, the calibration table, the clean-corpus centroid), keyed by file name, never by path. The literal string `"none"` when no learned-state file is loaded. The embed cache is excluded: it is a derived cache keyed by content hash and never changes a number, so its bounded eviction must not void an honest pair.
+- `surface`, `situation`, `profile`: the scan's own parameters.
+
+The stamp is additive JSON on the machine channel; it never changes pass/fail and it never changes delivered text. From two stamped rows alone one can prove instrument invariance (same rule set, same measure set, same learned state) or detect a change: this is the hard precondition for the paired improvement report below (ruling P1 condition 1). Digests are cached per (path, mtime, size), so repeat reads of an unchanged file never re-hash and the gate's timing caps hold.
+
+## The paired improvement report (rulings P1+P3+P4, 2026-12-05)
+
+`gate.py --pair-from FILE` takes the turn's first gate fail JSON, as the command flow saved it. When this scan is a CLEAN pass (status `pass`, no hits; never a suppressed-only pass and never a skip - suppressed rows did not move, so no delta may claim them), the passing row carries an additive `improvement` object. An unreadable or invalid pair file warns once on stderr and the gate answers normally without a block (fail-open; the scan outcome never depends on the pair file).
+
+The too-short floor (ruling P3). The floor is the constant 5 words, counted with the gate tokenizer (`[A-Za-z0-9']+`) over the whole output (all sentences summed, not per sentence). It binds the CLAIM layer only: the gate keeps scanning, repairing, and answering every text unchanged, pass/fail never reads the floor, and sub-floor runs still log raw counts (logging is not claiming). Wherever the improvement report would claim a delta on a sub-floor text (either side of the pair), it emits the exact line `too short to measure: N words < 5` instead. Declared limit: non-Latin scripts read 0 tokens under this tokenizer and get the same honest line - a known English-facing limit, owned convention.
+
+The claim grammar (ruling section 3 tables, verbatim). The block reports event deltas in the APPROVED GRAMMAR ONLY:
+
+Allowed at n=1 (event claims; exact integers or booleans from the paired scans)
+
+| Claim form | Example shape | Source row |
+|---|---|---|
+| Gate outcome flip | "gate now passes" / "fail → pass" | gate exit 4 → 0 |
+| Repair hits to zero | "repair hits: 6 → 0" | `hit_count` (untruncated) |
+| Named-row count deltas | "3 marker-word tells removed"; "S6 intensifier hits: 2 → 0"; "S1 long sentences: 1 → 0"; "passive markers: 1 → 0" | fast-core and STE counts |
+| Family-35 budget deltas [audit-gated, AM-13] | "kickers: 2 → 1 (budget 1 per section)" | family-35 counts |
+| The combined improvement claim | "k tells removed (families: ...); gate now passes" | the n=1 primary form |
+| Honest no-change rows | "no change on rows X, Y" | measured, did not move |
+
+Forbidden at n=1
+
+| Claim form | Why forbidden |
+|---|---|
+| Averages, rates, percentages ("improves X by Y percent"; "0.5 tells on average") | population statistics; need k outputs and a floor |
+| Any corpus-row value for one output (MATTR, TTR, contraction rate, variability ratios, MMD) | P2; rows read absent below their minimums; MMD is a two-sample test |
+| Classifier or p_ai or "reads more human" claims | advisory-only in 1.1.0; uncalibrated; `voice_delta` field name-collided (AM-14) |
+| "The system improves text" / "typically" / "always" | effectiveness claim; pooled only |
+| Any claim about a future output | nothing measured |
+
+(The ruling's third table, Pooled-only, governs the powered A/B path - pooled k at least 20, per-situation k at least 10, k printed per row, 95 percent interval - never this per-output block.)
+
+Block shape and laws:
+
+- `gate`: the outcome flip, the string `fail → pass`.
+- `repair_hits`: `pre → 0`, read from `hit_count` and the kept-hit counts - never from `reported`, which is budget-truncated (AM-12).
+- `rows`: per-family count deltas `pre → post` keyed by the register's family ids (marker words are the `battery marker` family; `S1` long sentences; `S6` intensifiers and dangling references; `S3` passive; the tell families).
+- `family_35`: the family-35 delta with the label `audit-gated (AM-13): descriptive until the owner hand-audit passes`; family 35 stays out of primary per-output claims until that audit passes.
+- `no_change`: the honest no-change form `no change on rows X, Y` when a family's count did not move.
+- `void`: when the two rows' `instrument` stamps differ, or the pre-scan row carries no stamp (a pre-stamp output), the pair is void: the block says so and reports no deltas (measurement invariance, ruling P1 condition 1).
+- `too_short`: the exact floor line from the P3 law above.
+- Advisory fields (`p_ai`, `voice_delta` - the classifier swing, AM-14) and corpus rows never appear in the block; a per-output report renders a corpus row below its minimum as `absent (below row minimum: <row> needs N words)` in the battery report, never as a value here (ruling P2).
+
+The command flow reports the block in the combined form of the grammar table - `voice: k tells removed (families: ...); gate now passes` - or prints the `too_short` / `void` line verbatim; no other improvement wording is licensed.
 
 ## Gate modes (issue #164)
 
@@ -20,7 +75,7 @@ The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three v
 
 - `warn` (default) — findings raised once. The pre-mode behavior, byte-identical: same pass line, same fail JSON, same exit codes.
 - `improve` — the /voice revise-loop mode. At the hook it resolves to `warn`: the findings are raised once per scan. The loop (at most two revision opportunities, then a stop report) lives in the command flow with `hooks/revise.py`, never here; the gate path stays zero-model-token.
-- `skip` — findings suppressed for that pass. The scan still runs; the gate answers exit 0 with `{"status": "skip", "surface": ..., "hit_count": N, "tokens_to_model": 0}` (advisory fields ride along as usual). A skipped pass is visibly a skipped pass — never a fake clean pass — so no downstream contract can read it as a pass. Suppression is a pass-level posture, not a content decision: the domain-class flag-only law (issue #163) is unchanged.
+- `skip` — findings suppressed for that pass. The scan still runs; the gate answers exit 0 with `{"status": "skip", "surface": ..., "hit_count": N, "tokens_to_model": 0}` plus the additive `instrument` stamp (advisory fields ride along as usual). A skipped pass is visibly a skipped pass — never a fake clean pass — so no downstream contract can read it as a pass. Suppression is a pass-level posture, not a content decision: the domain-class flag-only law (issue #163) is unchanged.
 - Any other value (unset, empty, unknown) reads `warn`.
 
 The key belongs to `gate.py` only. `voice_check.py` ignores it: with the key set to `skip` it still fails a telling file and still writes the clean-scan marker for a clean file, so a skipped pass can never mint the render marker and the render-gate contract cannot be defeated by the mode. The /voice command flow carries the loop protocol (`hooks/revise.py --start` / `--next` / `--status` / `--clear`; state at `<learned-dir>/state/revise-loop.json`, moved by the `VOICE_LEARNED_DIR` chain).
@@ -67,8 +122,8 @@ Conditional design rules:
 
 - The hook decides what the model sees. Pass = silence; fail = the minimum repair contract. There is no standing instruction blob in context; pattern knowledge lives in the scan code, not in prompts.
 - Feedback names spans, so the model re-reads at most the flagged region; on a patch-capable surface it edits in place instead of writing the full text again.
-- Distinct-pattern dedup (one fix line per pattern, not per hit) keeps dense drafts' feedback short.
-- Max 5 patterns per pass; anything further waits for the next pass so the repair contract stays small.
+- Family dedup (one fix line per family, not per hit) keeps dense drafts' feedback short.
+- Max 5 reported lines per pass (`MAX_PATTERNS = 5`); anything further waits for the next pass so the repair contract stays small. The untruncated `hit_count` and `family_counts` ride beside the declared 900-character instruction budget, so no count is ever read off the truncated lines (AM-12).
 - Domain classes (issue #163) are additive metadata only: one linear pre-scan pass per document builds three interval sets (`code`: fenced backtick blocks and same-length inline spans; `quote`: `>`-first line runs; `syntax`: URLs, filesystem paths, and snake_case / dotted.path / CamelCase identifiers), and each pattern finding classifies by one bisect lookup of its match-START offset, precedence code > quote > syntax > prose. String findings keep their exact text; the pass line is byte-identical; the vector layer carries no document offset and stays untagged. `voice_check.py --json` prints the same finding objects one per line; its exit codes and the render marker are unchanged.
 - The user still sees only the copy plus `voice: pass` or `voice: N fixes applied` (with `(fidelity 0.91)` / `(voice-fit 0.72)` appended when the advisory JSON carried those numbers); the JSON and instruction are hook-facing.
 - Advisory signals fail open and stay out of the way: absent learned artifacts (centroid, classifier, embed cache) mean absent JSON fields and zero added latency; a missing embedder is logged (`vec_skip`) and never blocks. `--source FILE` embeds the source once into the bounded, hash-keyed disk cache `learned/embed-cache.json` (max 64 entries, oldest dropped, atomic write; key `<backend>:<sha256(text)[:16]>`) so a repeated /voice run on the same draft does not re-embed the source (ruling 1, issue #127).
