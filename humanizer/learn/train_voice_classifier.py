@@ -256,11 +256,16 @@ def _index_texts(learned):
 
 def _corpus_hash(contrib, extra):
     """Content hash over every contributing document (sorted, tag + path +
-    bytes) plus the seeder/bucket configuration."""
+    text) plus the seeder/bucket configuration. The hash reads the text
+    (universal newlines), not the raw bytes, so the guard is stable across
+    OSs: the same corpus moved between a Windows and a macOS machine (or a
+    NAS share) keeps its hash even when the on-disk line endings differ
+    (cross-OS loop, issue #5 ruling 8)."""
     digest = hashlib.sha256()
     for tag, path in sorted(contrib):
         digest.update(f"{tag}\x00{path}\x00".encode("utf-8"))
-        digest.update(Path(path).read_bytes())
+        digest.update(Path(path).read_text(encoding="utf-8",
+                                           errors="replace").encode("utf-8"))
         digest.update(b"\x00")
     digest.update(json.dumps(extra, sort_keys=True).encode("utf-8"))
     return digest.hexdigest()

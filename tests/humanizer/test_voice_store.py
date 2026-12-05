@@ -86,7 +86,7 @@ G. doc pins (always run)
    3. plugin.yaml lists the client; README.md and PROVENANCE.md carry
       the rows (PROVENANCE with the OWNED CONVENTION markers).
 H. parity + usage
-   1. Version parity 1.11.0: SKILL.md frontmatter == plugin.json ==
+   1. Version parity 1.12.0: SKILL.md frontmatter == plugin.json ==
       marketplace.json, the changelog entry, the verify.py pin.
    2. Usage: no verb, two verbs, --export without DIR, --remeasure
       without --import each answer exit 2.
@@ -831,15 +831,15 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.11.0"},
-   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.11.0",
+ck(versions == {"1.12.0"},
+   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.11.0 entry")
 verify_src = (eol(VERIFY_PY.read_text(encoding="utf-8"))
               if VERIFY_PY.is_file() else "")
-ck('"1.11.0"' in verify_src,
-   "parity: the verify.py pin moves to 1.11.0")
+ck('"1.12.0"' in verify_src,
+   "parity: the verify.py pin moves to 1.12.0")
 
 with tempfile.TemporaryDirectory() as td:
     tdp = pathlib.Path(td)

@@ -192,7 +192,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.11.0", f"humanizer-voice is at 1.11.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras): got {mj.get('version')}")
+        ck(mj.get("version") == "1.12.0", f"humanizer-voice is at 1.12.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -919,6 +919,14 @@ if voice_fix.is_dir():
                f"pdf opt-in extra suite (absent-reader hint / lazy import / graceful-skip "
                f"report paths; present-reader paths SKIP without pypdf on the machine): "
                f"{tail_pdf[-1] if tail_pdf else r_pdf.returncode}")
+            r_xos = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_cross_os.py")],
+                                   capture_output=True, text=True, env=env_base)
+            tail_xos = (r_xos.stdout or r_xos.stderr or "").strip().splitlines()
+            ck(r_xos.returncode == 0,
+               f"cross-OS contract suite (AST encoding law / EOL-invariant hash guards / "
+               f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
+               f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
+               f"{tail_xos[-1] if tail_xos else r_xos.returncode}")
         finally:
             for k, v in saved_env.items():
                 if v is None:

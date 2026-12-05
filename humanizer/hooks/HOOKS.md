@@ -12,6 +12,8 @@ The gate runs between generation and delivery. It is deterministic code; it neve
 
 Surfaces: `--surface chat` = STE layer only, always on (Discord/Slack/agent replies); `--surface public` = tell scan + STE (or the onboarding STE-mode choice). Same token economy per outcome below.
 
+A note on names (AM-14): the advisory `voice_delta` field is the classifier swing `p_ai - 0.0828` (the fitted voice baseline; `max(0, p_ai - voice_baseline)` in `learn/train_voice_classifier.py`). It is NOT Burrows' Delta, the stylometric distance measure. Docs note only; no code rename.
+
 ## Gate modes (issue #164)
 
 The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three values, one documented default.

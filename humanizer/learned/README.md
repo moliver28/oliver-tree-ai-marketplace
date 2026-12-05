@@ -328,6 +328,44 @@ advisory with no fail line; invalid band entries skip per entry and log
 `state_skip`; valid numbers load at scan time (issue #5 data contract,
 clause 4).
 
+## The cross-OS learning loop (Windows + macOS, 1.12.0, issue #5 ruling 8)
+
+The learning loop is portable to both Windows and macOS, and the shared
+voice store on the NAS serves both machines (the Parquet mirror is the
+canonical cross-machine copy; every machine keeps its own DuckDB query
+file). The laws that make this true, each pinned by
+`tests/humanizer/test_cross_os.py`:
+
+- Every learn tool names its file encoding (`encoding="utf-8"`) on every
+  data/state read and write; no tool depends on the OS default code page
+  (the Windows-cp1252 vs macOS-UTF-8 trap). The gate's state-file loader
+  reads `voice-rules.json` the same way.
+- The store keys and the corpus hash guards hash TEXT (LF-normalized),
+  never raw file bytes, so the same corpus moved between machines keeps
+  its hashes even when the on-disk line endings differ (CRLF vs LF).
+- Paths ride pathlib and the env-key chains
+  (`VOICE_LEARNED_DIR` / `VOICE_REFERENCE_DIR` / `VOICE_STORE_DIR`);
+  POSIX-style roots (`/volume1/voice-store`) and UNC roots
+  (`\\nas\share`) both resolve, and the default store root is
+  `<reference-dir>/store`.
+- The DuckDB query file stays machine-local
+  (`<learned-dir>/state/store.duckdb`); the share holds only Parquet
+  snapshots. Backups copy the `.wal` beside the `.duckdb` (the store
+  section above).
+- `learn/regenerate.py` fails open portably: absent state is one plain
+  line per step, exit 0, on any OS.
+
+The Mac-live pass is the owner's run on the Mac; until it runs, Mac-live
+stays an honest UNKNOWN, never a claim. The commands:
+
+```
+python3 tests/humanizer/test_cross_os.py
+python3 scripts/verify.py
+export VOICE_STORE_DIR=/volume1/voice-store   # the NAS mount on the Mac
+python3 humanizer/learn/voice_store.py --status
+python3 humanizer/learn/regenerate.py --corpus <clean-dir> --samples <samples-dir>
+```
+
 Maintenance passes distill recurring phrasings from phrases.log into plugin descriptions per
 MAINTENANCE.md section 10; the gate never spends tokens on vocabulary updates. Every tool above is
 deterministic and spends zero model tokens; the per-user directory can be relocated with
