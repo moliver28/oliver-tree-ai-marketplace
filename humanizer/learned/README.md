@@ -257,6 +257,66 @@ the window runs for two weeks of real use (the owner can re-cut it any
 time). Rollback = flip the key back to `files` (or unset it): the file
 pool was never mutated, so the old behavior is byte-identical.
 
+## Tier B local-runtime extras (voice_steer, voice_adapter, voice_decode, 1.11.0, issue #174)
+
+Three opt-in learn-side tools stand beside the learn tools. They alter
+the model's internal process on a LOCAL open-weights runtime only; on
+cloud APIs nothing here applies. The opt-in law: everything is OFF by
+default and needs the `VOICE_LOCAL_RUNTIME` env key pointing at an
+adapter module (a path to a .py file the user supplies; any
+hooks-capable backend, capability-probed, never a named dependency of
+the plugin). The fail-open law: an unset key, an absent file, a broken
+import, or a missing capability bit is one plain skip line and nothing
+else changes (the `pdf_text.py` pattern); the default payload never
+grows.
+
+- `state/voice-steer.json` (written by `learn/voice_steer.py --build
+  --situation <situation>`): the B1 steering vector rows plus the D2
+  advisory rows. The construction is the content-matched-negative law
+  (owner ruling D1): positive = the pool passage's own activations,
+  negative = the local model's zero-shot output on the same content
+  (the StyleVector construction); the static-exemplar corpus stays out
+  of construction. Calibration runs on a held-out split (the
+  even-key-index split fits the vector, the odd-key-index split selects
+  layer + scale; the split sizes store with the vector). Every vector
+  row carries the model name + revision digest, layer, scale, closed
+  position scope, n_pos/n_neg, the sha256 lists of the pool documents
+  used, the calibration + separability numbers, the direction,
+  format_version, and an RFC 3339 UTC stamp. The digest-refusal law:
+  the loader refuses a row whose digest does not match the running
+  model, and refuses a row with no digest fields at all. Minimum-n:
+  below 3 content-matched pairs per side nothing caches (OWNED
+  CONVENTION, owner confirms at mo-review). The advisory rows (paired
+  scan deltas on the hold-out passages with vs without steering, the
+  stored KL-style drift metric, the persona-vectors projection record)
+  are advisory data; the shipped zero-model, zero-network gate never
+  reads them, and any advisory-to-enforce switch needs thresholds
+  fitted on held-out data with a stated error rate (OWNED CONVENTION,
+  owner confirms at mo-review).
+- `state/voice-adapters.json` (written by `learn/voice_adapter.py
+  --register`): the B2 adapter profile rows (adapter file sha256 +
+  path, base model name + digest, rank, situation, stamp), beside the
+  steering vectors. The plugin never trains anything and never ships
+  weights: `--train` validates the user's config and shells out to the
+  USER's own training entry point; the adapter file stays wherever
+  that run wrote it. The same digest-refusal law governs the loader.
+- `state/voice-decode-profile.json` (written by
+  `learn/voice_decode.py --write-profile`): the B3 decode profile, the
+  shipped closed register ban list as data for a runtime token
+  processor; no new bans are invented, ever. `--guide` is the B4
+  paragraph-grain guided-decode loop (cost line first, fixed cap of 2
+  regenerations per paragraph, the violation named from the shipped
+  labels); the loop writes nothing, the copy rides stdout.
+- `state/voice-tierb-probe.json`: the machine-bench-style capability
+  rows, one row per module (`--probe`, or any build run): the probed
+  capability bits plus a UTC stamp. Learned-state data only.
+
+Privacy law carries: pool text never enters the repo, the payload, CI,
+or a test; these rows hold numbers, digests, sha256 key lists, and
+situation tags, never text. Scan hooks never import any Tier B module
+(the zero-network law carries; gate.py, voice_check.py, and
+voice_tells.py stay byte-identical to develop).
+
 ## Detector bands in the runtime state file (wave H-C, 2026-11-27)
 
 The new detection methods read their thresholds from the runtime state
