@@ -148,7 +148,10 @@ with tempfile.TemporaryDirectory() as td:
     f.write_text(CLEAN, encoding="utf-8")
     r = run_gate(tdp, None, path=f)
     ck(r.returncode == 0 and r.stdout.strip()
-       == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+       == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.13.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
        "absent: the unset key keeps the exact plain pass JSON on a --file run",
        repr(r.stdout[:80]))
     cfg = write_cfg(tdp, {})
@@ -270,7 +273,7 @@ with tempfile.TemporaryDirectory() as td:
            "visible-pass: every carried row reads suppressed true (never a fake clean pass)")
         ck("instruction" not in j and "REPAIR" not in r.stdout,
            "visible-pass: no instruction and no REPAIR text on the visible pass")
-        ck(list(j) == ["status", "surface", "tokens_to_model",
+        ck(list(j) == ["status", "surface", "tokens_to_model", "instrument",
                        "suppressed_count", "findings"],
            "visible-pass: the JSON keys are the pass keys plus the two fields",
            repr(list(j)))
@@ -327,7 +330,10 @@ with tempfile.TemporaryDirectory() as td:
         f2.write_text(CLEAN, encoding="utf-8")
         r_c = run_gate(tdp, cfg, path=f2)
         ck(r_c.returncode == 0 and r_c.stdout.strip()
-           == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+           == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.13.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
            "lines: the human pass line stays byte-identical under an active "
            "config with nothing suppressed",
            repr(r_c.stdout[:80]))
@@ -479,8 +485,8 @@ if GATE.is_file():
             top_imports |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             top_imports.add(node.module)
-    ck(top_imports <= {"fnmatch", "importlib.util", "json", "os", "re",
-                       "sys", "pathlib"},
+    ck(top_imports <= {"fnmatch", "hashlib", "importlib.util", "json", "os",
+                       "re", "sys", "pathlib"},
        "imports: the gate imports stdlib only (fnmatch joins the pin set)",
        str(sorted(top_imports)))
 

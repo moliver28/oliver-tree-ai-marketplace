@@ -1,7 +1,7 @@
 ---
 name: humanizer-voice
 description: "Applies the user's learned voice profile to public-facing copy via the /voice command, with a quiet tell gate. Use when the user says: '/voice polish this post', 'make this sound like me', 'humanize this before it ships', 'learn my voice from these samples'."
-version: 1.12.0
+version: 1.13.0
 author: Michael Oliver (moliver28)
 license: MIT
 ---
@@ -26,6 +26,7 @@ where `<target>` is the text, file, or draft slot to process. Behavior:
 - Run the delivery gate: `python3 $CLAUDE_PLUGIN_ROOT/hooks/gate.py --surface public` (stdin = the generated text). When the source text exists as a file or saved draft, add `--source <original file>`: the gate then reports source fidelity (source-context-only rule, mechanical; costs zero tokens; the source embedding is disk-cached so a repeated run on the same draft does not re-embed it). The gate mode comes from the `VOICE_GATE_MODE` env key (one key, three values, default `warn`; see the mode contract in `hooks/HOOKS.md`).
 - Return final copy plus a one-line gate status: `voice: pass` / `voice: pass (fidelity 0.91)` (when `--source` produced a fidelity number from the gate JSON) / `voice: 2 fixes applied` / `voice: 2 fixes applied (voice-fit 0.72)` (when the gate JSON carried voice_fit) / `voice: skip (N findings suppressed)` (gate mode `skip`; never `voice: pass` for a skipped pass) / `voice: stopped (cap 2 revisions; N findings remain)` (gate mode `improve` at the cap) / `voice: stopped (protected material changed)` (gate mode `improve`; the preservation check failed the revision, issue #165). One line, the numbers come straight from the gate's JSON, never narrate the pattern list.
 - The gate's fail JSON also carries a `findings` array: one `{"hit", "domain"}` object per pattern finding, the `domain` key last, with the class `code` (code spans and fenced blocks), `quote` (block quotes), `syntax` (URLs, paths, identifiers), or `prose` (issue #163). The class is reported, never skipped: a tell inside a code span still fails the gate. Pattern fix lines carry the same class as a trailing `[domain: X]` tag, and `hooks/voice_check.py --json` prints the same objects one per line.
+- Every gate row (pass, fail, skip) also carries an additive `instrument` stamp: the rule-set version, the battery measure-set version, learned-state digests (or the literal `none`), and the surface, situation, and profile (finding AM-15; the contract lives in `hooks/HOOKS.md`). With `--pair-from <first fail JSON>` on the re-run after a repair, a clean passing row also carries the paired `improvement` report in the approved event grammar only - `k tells removed (families: ...); gate now passes`, or below the 5-word floor the exact line `too short to measure: N words < 5` instead; averages, rates, percentages, corpus rows, and classifier fields never appear in it (rulings P1/P3/P4, 2026-12-05).
 
 ## Voice-correction authority (2026-11-22)
 

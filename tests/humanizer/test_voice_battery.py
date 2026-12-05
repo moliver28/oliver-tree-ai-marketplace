@@ -515,7 +515,9 @@ with tempfile.TemporaryDirectory() as td:
        "gate: the battery marker line names the marker word")
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
-    ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+    ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
+       '{"ruleset_version": "1.13.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
 
 # 8 + 9. stdlib-only import pins ------------------------------------------------

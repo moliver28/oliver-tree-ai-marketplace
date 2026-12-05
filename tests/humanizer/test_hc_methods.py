@@ -355,7 +355,9 @@ with tempfile.TemporaryDirectory() as td:
                          "--surface", "public"],
                         input=clean_ok, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0
-       and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+       and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
+       '{"ruleset_version": "1.13.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: a one-kicker instruction text still passes with the byte-identical pass line")
     try:
         j2 = json.loads(r2.stdout)

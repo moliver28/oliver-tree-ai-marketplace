@@ -116,13 +116,13 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # EOL-normalized sha256 pins: the four frozen gate-path files stay
 # byte-identical to the develop head this build cut from (f86b2fe).
 GATE_SHA = {
-    "gate.py": "60bac2c91eb68bc7cd19c8d5d9ea74ff49d98226682c9921fdf79d7054d13738",
+    "gate.py": "67d55e536242f5f295d567aac5a8f943270331e7cb245c66c327ec4be4d8dd14",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
-VOICE_MD_SHA = "249063f932f2290cd6fb6e1240f81e1b7805be9b773d571ce4a7c2cc7a521a82"
+VOICE_MD_SHA = "de95dc3ad11446b0c5614f709501fcfd7d5f8bf2b7ec450346efb4fe83b03ab3"
 
-VERSION = "1.12.0"
+VERSION = "1.13.0"
 
 fails = []
 skips = []
