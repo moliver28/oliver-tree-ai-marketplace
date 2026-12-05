@@ -49,6 +49,15 @@ Checks:
     substantial/light edits and reports the defined no-match line;
     acceptance_check scores the Delta path and prints the defined onnx-absent
     line with exit 2.
+15. Passive harvest loop (wave G6, consent-gated, default OFF): the hook
+    script (hooks/harvest.py) imports with a main() on stdlib-only module
+    scope; with the flag off or half-configured the hook exits 0 silently
+    and writes nothing; the family-35 budget-override band (the 'aphorism'
+    band, the ONLY band kind that can change a fail line) changes the gate
+    fail lines only when present in the learned state, and absent bands
+    keep the byte-identical embedded lines; no harvested pool text and no
+    band-approval payload is tracked anywhere in the repository; version
+    parity moves with the wave (1.6.1).
 13. Researcher instruction gate (W4, issue #120): when the current
     EOL-normalized sha256 of any researcher instruction asset
     (agents/hcd-researcher.md, prompts/hcd-gate/prompt.md and its fragments,
@@ -68,10 +77,33 @@ Checks:
     contract suite tests/humanizer/test_voice_fit.py exits 0 (sitefactory
     parity fixture, gate no-op byte-pin, fail-open, spread rule,
     stdlib-only); the measurement battery contract suite
-    tests/humanizer/test_voice_battery.py exits 0 (79-row Tier A spec with 3 corpus rows, 82 total,
+    tests/humanizer/test_voice_battery.py exits 0 (79-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 85 total,
     closed-list size pins, tokenizer sync, goldens on the synthetic
     corpus, the profile battery section, the gate fast core, the report
-    shape, stdlib-only); version parity at 1.4.0.
+    shape, stdlib-only); version parity moves with the wave (1.6.1, rule 15).
+    The issue #171 trust hardening joins rule 12's scanner checks: the
+    clean-scan marker lands in the learned-state dir (never beside the
+    source), and the ONNX fallback download verifies the committed sha256
+    record (hooks/model-digests.json), failing closed on mismatch or on a
+    missing digest (the honest pending row lands in the learned-state
+    model-approvals.json).
+16. Coverage contract (issue #162): humanizer/COVERAGE.md is the versioned
+    per-pattern coverage contract. The deterministic check (stdlib only,
+    no network, no LLM) requires the file to match the compiled state
+    exactly: the plain-language count block equals the compiled totals
+    (register patterns, exemplars, families, catalog patterns, STE rules,
+    battery families, gate marker words); the catalog table carries exactly
+    ids 1 to 35 with a status from the fixed vocabulary and resolvable
+    file:line evidence in shipped code; every compiled `humanizer N` family
+    has its catalog row marked implemented; implemented rows point into
+    shipped plugin code and name a compiled family, an STE rule id, or a
+    battery family id; the register-family names match the shipped
+    `_family()` classifier byte for byte in both directions; the STE table
+    carries exactly S1 to S6; the battery table carries exactly L10-1,
+    L10-18, L10-19, and L10-20. Row removal, count drift, status flips on
+    mirrored rows, stale family names, and broken pointers fail the gate
+    deterministically. Its contract suite is
+    tests/humanizer/test_coverage_contract.py.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -160,7 +192,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.4.0", f"humanizer-voice is at 1.4.0 (battery + gap register + situational rules): got {mj.get('version')}")
+        ck(mj.get("version") == "1.12.0", f"humanizer-voice is at 1.12.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -212,13 +244,15 @@ for p in data["plugins"]:
                "(centroid, embed cache, classifier, deliveries.log, corpus index, edit-delta)")
             ck(all(hasattr(vt, name) for name in
                    ("voice_fit", "vector_scores", "vector_pass", "embed_cached",
-                    "embed_source_cached", "learned_dir")),
-               "voice_tells exposes the v1.1.0 API (voice_fit/vector_scores/vector_pass/"
-               "embed_cached/embed_source_cached/learned_dir)")
+                    "embed_source_cached", "learned_dir", "voice_pass_marker",
+                    "_ensure_model_files", "_digest_for", "_record_unpinned")),
+               "voice_tells exposes the v1.1.0 API plus the issue #171 trust surface "
+               "(voice_fit/vector_scores/vector_pass/embed_cached/embed_source_cached/"
+               "learned_dir/voice_pass_marker/_ensure_model_files/_digest_for/_record_unpinned)")
             # learn tools importable (same importlib pattern as the voice-tells check above)
             for tool_name in ("build_voice_profile", "distill_phrases", "calibrate", "voice_vector_build",
                               "train_voice_classifier", "edit_learning", "acceptance_check", "voice_fit",
-                              "voice_battery_report", "voice_setup"):
+                              "voice_battery_report", "voice_setup", "regenerate"):
                 try:
                     tspec = importlib.util.spec_from_file_location(
                         f"humanizer_learn_{tool_name}", learn_dir / f"{tool_name}.py")
@@ -237,6 +271,25 @@ for p in data["plugins"]:
                    "voice_vector_build resolves the default corpus root to the plugin root")
             except (SystemExit, Exception) as e:
                 ck(False, f"voice_vector_build resolves the default corpus root to the plugin root: {e!r}")
+
+            # --- coverage contract drift check (issue #162): the versioned
+            # per-pattern coverage contract must match the compiled state
+            # exactly (counts, 35 catalog rows, register families, STE rules,
+            # battery families, evidence pointers); the checker module lives
+            # at the repo level tests/humanizer/, outside the shipped payload ---
+            try:
+                _cc_spec = importlib.util.spec_from_file_location(
+                    "coverage_contract_check", ROOT / "tests" / "humanizer" / "coverage_contract_check.py")
+                _cc = importlib.util.module_from_spec(_cc_spec)
+                _cc_spec.loader.exec_module(_cc)
+                cc_fails = _cc.check_coverage_contract(ROOT, vt=vt)
+            except Exception as e:
+                cc_fails = [f"coverage contract check crashed: {e!r}"]
+            for m in cc_fails:
+                ck(False, m)
+            ck(not cc_fails,
+               "coverage contract matches the compiled state (issue #162: counts, 35 catalog "
+               "rows, register families, STE rules, battery families, evidence pointers)")
 
         # --- learn/apply decoupling (issue #5): shared state-file loader contract ---
         has_loader = vt is not None and hasattr(vt, "effective_rules") and hasattr(vt, "state_path")
@@ -381,13 +434,75 @@ for p in data["plugins"]:
             vf = pathlib.Path(td) / "probe.md"
             vf.write_text("The tool serves as a foundation for innovation, and that is okay. "
                           "It is not just about speed, it is about unlocking value at the end of the day.")
-            env = {**os.environ, "VOICE_GATE_VECTOR": "off"}
+            env = {**os.environ, "VOICE_GATE_VECTOR": "off",
+                   "VOICE_LEARNED_DIR": str(pathlib.Path(td) / "learned-state")}
+            pathlib.Path(env["VOICE_LEARNED_DIR"]).mkdir()
             r = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r.returncode == 1, "voice_check regex layer fails tell-laden text (exit 1)")
-            ck(not (pathlib.Path(td) / "probe.voice-pass").exists(), "voice_check writes no marker on failure")
+            ck(not list(pathlib.Path(td).glob("*.voice-pass"))
+               and not list(pathlib.Path(env["VOICE_LEARNED_DIR"]).glob("*.voice-pass")),
+               "voice_check writes no marker on failure (beside the source or in the state dir)")
             vf.write_text("The scanner loads the rules from the shared module, so the hook and the checker cannot drift.")
             r2 = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r2.returncode == 0 and "PASS" in r2.stdout, "voice_check passes clean text and writes marker")
+            # the subprocess learned dir, resolved through the shared function
+            # (the in-process vt keeps its own LEARNED_DIR, so pin it here)
+            _saved_learned = vt.LEARNED_DIR
+            vt.LEARNED_DIR = pathlib.Path(env["VOICE_LEARNED_DIR"])
+            try:
+                _marker = vt.voice_pass_marker(vf)
+            finally:
+                vt.LEARNED_DIR = _saved_learned
+            ck(_marker.is_file()
+               and not list(pathlib.Path(td).glob("*.voice-pass")),
+               "voice_check writes the marker into the learned-state dir, never beside "
+               "the source (issue #171)")
+
+            # --- issue #163: the additive per-finding domain field (flag-only) ---
+            # Pure-prose byte identity in-process: the structured findings keep
+            # the exact string-layer hits, "domain" appended last as prose.
+            _prose_probe = ("In order to move the audit forward, the team unlocked seamless "
+                            "value during the review.")
+            _prose_hits = vt.find_regex_hits(_prose_probe)
+            _prose_fnd = vt.scan_findings(_prose_probe)
+            ck(bool(_prose_hits) and [f["hit"] for f in _prose_fnd] == _prose_hits
+               and all(list(f) == ["hit", "domain"] and f["domain"] == "prose" for f in _prose_fnd),
+               f"domain field: pure-prose findings keep the exact string-layer hits with the "
+               f"domain key last ({len(_prose_hits)} prose hits)")
+            _mixed_probe = ("Keep the `leverage` helper, open config/app/seamless.py, and then:\n"
+                            "> In order to audit, read the note\nplain unlock prose after the review.")
+            _mixed_doms = {f["domain"] for f in vt.scan_findings(_mixed_probe)}
+            ck({"code", "syntax", "quote", "prose"} <= _mixed_doms,
+               f"domain field: a mixed document classifies code, syntax, quote, and prose ({sorted(_mixed_doms)})")
+            # gate fail JSON: findings array with the domain key last + [domain: X] tag
+            vf.write_text("Use `leverage` in the build script before the audit reads the seamless stack.")
+            r_dom = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), "--json", str(vf)],
+                                   capture_output=True, text=True, env=env)
+            try:
+                _rows = [json.loads(line) for line in r_dom.stdout.strip().splitlines()]
+                ck(r_dom.returncode == 1 and _rows
+                   and all(list(f)[-1] == "domain" and f["domain"] in ("code", "quote", "syntax", "prose")
+                           for f in _rows),
+                   "domain field: voice_check --json emits one finding object per line, domain key last")
+            except Exception as e:
+                ck(False, f"domain field: voice_check --json parse: {e!r}")
+            r_dom2 = subprocess.run([sys.executable, "-I", str(hooks_dir / "gate.py"), "--surface", "public"],
+                                    input="Run `leverage` now in the build script before the review.",
+                                    capture_output=True, text=True,
+                                    env={**os.environ, "VOICE_GATE_VECTOR": "off"})
+            try:
+                jd = json.loads(r_dom2.stdout)
+                dom_f = jd.get("findings")
+                ck(r_dom2.returncode == 4 and isinstance(dom_f, list) and dom_f
+                   and all(list(f) == ["hit", "domain"]
+                           and f["domain"] in ("code", "quote", "syntax", "prose") for f in dom_f)
+                   and any(f["domain"] == "code" for f in dom_f)
+                   and "[domain: code]" in jd.get("instruction", "")
+                   and list(jd)[-1] == "findings",
+                   "domain field: the gate fail JSON carries the additive findings array "
+                   "(objects end with the domain key) and pattern fix lines carry the [domain: X] tag")
+            except Exception as e:
+                ck(False, f"domain field: gate findings JSON parse: {e!r}")
 
 skills = list(ROOT.glob("**/SKILL.md"))
 for s in skills:
@@ -790,12 +905,115 @@ if voice_fix.is_dir():
                f"voice_setup contract suite (level picker goldens / per-situation bands / two-layer "
                f"factor shrinkage / CLI exit codes / state files user-local / stdlib-only): "
                f"{tail_cs[-1] if tail_cs else r_cs.returncode}")
+            r_hc = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_hc_methods.py")],
+                                  capture_output=True, text=True, env=env_base)
+            tail_hc = (r_hc.stdout or r_hc.stderr or "").strip().splitlines()
+            ck(r_hc.returncode == 0,
+               f"hc data-contract suite (state bands load at scan / cycling bands advisory / "
+               f"regenerate chain / learn-write audit / clause 1 gate proof): "
+               f"{tail_hc[-1] if tail_hc else r_hc.returncode}")
+            r_pdf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_pdf_text.py")],
+                                   capture_output=True, text=True, env=env_base)
+            tail_pdf = (r_pdf.stdout or r_pdf.stderr or "").strip().splitlines()
+            ck(r_pdf.returncode == 0,
+               f"pdf opt-in extra suite (absent-reader hint / lazy import / graceful-skip "
+               f"report paths; present-reader paths SKIP without pypdf on the machine): "
+               f"{tail_pdf[-1] if tail_pdf else r_pdf.returncode}")
+            r_xos = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_cross_os.py")],
+                                   capture_output=True, text=True, env=env_base)
+            tail_xos = (r_xos.stdout or r_xos.stderr or "").strip().splitlines()
+            ck(r_xos.returncode == 0,
+               f"cross-OS contract suite (AST encoding law / EOL-invariant hash guards / "
+               f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
+               f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
+               f"{tail_xos[-1] if tail_xos else r_xos.returncode}")
         finally:
             for k, v in saved_env.items():
                 if v is None:
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = v
+
+# --- Passive harvest loop (wave G6, rule 15) ---------------------------------
+# The hook is consent-gated and default OFF: with no harvest settings the
+# subprocess exits 0 silently and writes nothing. The 'aphorism' band is the
+# only band kind that can change a fail line: with the band present the gate
+# uses the approved budget, without it the embedded lines stand. No harvested
+# pool text or band-approval payload may be tracked anywhere (the learned
+# dir check above already guards humanizer/learned/; this one is repo-wide).
+harvest_py = ROOT / "humanizer" / "hooks" / "harvest.py"
+harvest_mod = None
+try:
+    _h_spec = importlib.util.spec_from_file_location("harvest_verify", harvest_py)
+    harvest_mod = importlib.util.module_from_spec(_h_spec)
+    _h_spec.loader.exec_module(harvest_mod)
+    ck(hasattr(harvest_mod, "main"), "harvest.py importable with main() (wave G6)")
+except Exception as e:
+    ck(False, f"harvest.py importable with main() (wave G6): {e!r}")
+if harvest_mod is not None:
+    with tempfile.TemporaryDirectory() as td:
+        tdp = pathlib.Path(td)
+        learned = tdp / "learned"
+        (learned / "state").mkdir(parents=True)
+        env_g6 = {**os.environ, "VOICE_LEARNED_DIR": str(learned),
+                  "HERMES_HOME": str(tdp / "hermes"),
+                  "VOICE_GATE_LOG": str(tdp / "gate.log")}
+        try:
+            before = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
+            r = subprocess.run([sys.executable, "-I", str(harvest_py)],
+                               capture_output=True, text=True, env=env_g6)
+            after = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
+            ck(r.returncode == 0 and r.stdout == "" and r.stderr == "" and before == after,
+               "harvest flag off: exit 0, silent, zero writes (default-OFF consent gate)")
+            (learned / "state" / "setup.json").write_text(json.dumps(
+                {"harvest": {"enabled": True}}))
+            r2 = subprocess.run([sys.executable, "-I", str(harvest_py)],
+                                capture_output=True, text=True, env=env_g6)
+            ck(r2.returncode == 0 and r2.stdout == "" and r2.stderr == "",
+               "harvest enabled without accepted input: silent no-op")
+        except Exception as e:
+            ck(False, f"harvest consent gate subprocess: {e!r}")
+        # budget-override band at the gate: present -> new budget; absent -> old lines
+        two_kickers = "Ship it.\n\nNo pain, no gain."
+        try:
+            env_gate = {**env_g6, "VOICE_GATE_VECTOR": "off"}
+            g_old = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
+                                    "--surface", "public"], input=two_kickers,
+                                   capture_output=True, text=True, env=env_gate)
+            ck(g_old.returncode == 4,
+               "aphorism band absent: the embedded budget fails the 2-kicker text (exit 4)")
+            st = tdp / "state-aphorism.json"
+            st.write_text(json.dumps({"format": 1, "sources": {"harvest-bands": {"bands": {
+                "aphorism": {"max_per_section": 2, "max_per_piece": 6}}}}}))
+            g_new = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
+                                    "--surface", "public"], input=two_kickers,
+                                   capture_output=True, text=True,
+                                   env={**env_gate, "VOICE_RULES_STATE": str(st)})
+            ck(g_new.returncode == 0,
+               "aphorism band present: the approved budget passes the same text (exit 0)")
+        except Exception as e:
+            ck(False, f"aphorism budget-band gate subprocess: {e!r}")
+tracked_g6 = [t for t in (t.decode("utf-8", "replace") for t in
+                          subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
+                                         capture_output=True).stdout.split(b"\x00") if t)
+              if "/pool/" in t or t.endswith("band-approvals.json")]
+ck(not tracked_g6,
+   "no harvested pool text or band-approval payload tracked anywhere (wave G6 privacy) "
+   + str(tracked_g6[:5]))
+r_g6 = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_g6_harvest.py")],
+                      capture_output=True, text=True, env={**os.environ})
+tail_g6 = (r_g6.stdout or r_g6.stderr or "").strip().splitlines()
+ck(r_g6.returncode == 0,
+   f"g6 passive-harvest contract suite (consent gate / provenance append / deterministic "
+   f"rebuild / advisory refresh / re-approval flow / privacy / stdlib-only): "
+   f"{tail_g6[-1] if tail_g6 else r_g6.returncode}")
+r_ccs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_coverage_contract.py")],
+                       capture_output=True, text=True, env={**os.environ})
+tail_ccs = (r_ccs.stdout or r_ccs.stderr or "").strip().splitlines()
+ck(r_ccs.returncode == 0,
+   f"coverage-contract suite (real-file green / row-removal, count-drift, status-flip, "
+   f"stale-name mutation determinism / pointer resolution / stdlib-only checker): "
+   f"{tail_ccs[-1] if tail_ccs else r_ccs.returncode}")
 
 readme = (ROOT / "README.md").read_text()
 ck("`humanizer/`" in readme, "README indexes humanizer plugin")

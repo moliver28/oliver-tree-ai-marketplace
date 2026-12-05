@@ -6,11 +6,62 @@ The gate runs between generation and delivery. It is deterministic code; it neve
 |---|---|---|
 | Pass | 0 | Gate emits `{"status": "pass"}`. Nothing is re-read, nothing re-enters context. |
 | Chat nudge (STE on chat output) | <= ~60 | One STE fix line to the assistant before it sends; the user never sees it unless they ask why. Fail-open on scan error. |
-| Fail | <= ~200 | Gate emits the hit JSON: distinct patterns (max 5), one span each, one fix line each, plus one instruction block: "REPAIR, DO NOT REWRITE." The model patches the named spans only; the pass is not regenerated and the whole output is not re-emitted. |
+| Fail | <= ~200 | Gate emits the hit JSON: distinct patterns (max 5), one span each, one fix line each, plus one instruction block: "REPAIR, DO NOT REWRITE." The model patches the named spans only; the pass is not regenerated and the whole output is not re-emitted. The family-35 aphorism budget lines (one per over-budget section, then the piece line) ride the same dedup cap: the line names the section and the count, never an AI accusation. Each pattern finding also carries its domain class (issue #163): the fail JSON gains a `findings` array of `{"hit", "domain"}` objects with the domain key last (`code`, `quote`, `syntax`, or `prose`), and each pattern fix line carries a trailing `[domain: X]` tag. Flag-only: the class is reported, never used to skip or re-weight. |
 | Scan error | 0 | Fail-open: the gate logs and delivers (designed posture; availability misses must not block delivery). |
-| Advisory signals (v1.1.0: `voice_fit`, `source_fidelity` via `--source`, classifier `p_ai`/`voice_delta`) | 0 | Computed inside the gate process (embedding pass + dot products, no model call); appear as extra fields in the pass/fail JSON only when their learned artifacts exist. Fidelity/voice-fit cost zero model tokens; the pass stays silent toward the model. Advisory only in 1.1.0: they NEVER change pass/fail. |
+| Advisory signals (v1.1.0: `voice_fit`, `source_fidelity` via `--source`, classifier `p_ai`/`voice_delta`) | 0 | Computed inside the gate process (embedding pass + dot products, no model call); appear as extra fields in the pass/fail JSON only when their learned artifacts exist. Wave H-C adds two band-gated advisory fields, `cycling_pairs` (family 11, chunk-pair divergence) and `compression_profile`; they appear only when the learned state carries the matching bands (`bands` in the runtime state file), so the uncalibrated pass line stays byte-identical. Fidelity/voice-fit cost zero model tokens; the pass stays silent toward the model. Advisory only in 1.1.0: they NEVER change pass/fail. |
 
 Surfaces: `--surface chat` = STE layer only, always on (Discord/Slack/agent replies); `--surface public` = tell scan + STE (or the onboarding STE-mode choice). Same token economy per outcome below.
+
+A note on names (AM-14): the advisory `voice_delta` field is the classifier swing `p_ai - 0.0828` (the fitted voice baseline; `max(0, p_ai - voice_baseline)` in `learn/train_voice_classifier.py`). It is NOT Burrows' Delta, the stylometric distance measure. Docs note only; no code rename.
+
+## Gate modes (issue #164)
+
+The gate reads one mode key: the `VOICE_GATE_MODE` env variable. Exactly three values, one documented default.
+
+- `warn` (default) — findings raised once. The pre-mode behavior, byte-identical: same pass line, same fail JSON, same exit codes.
+- `improve` — the /voice revise-loop mode. At the hook it resolves to `warn`: the findings are raised once per scan. The loop (at most two revision opportunities, then a stop report) lives in the command flow with `hooks/revise.py`, never here; the gate path stays zero-model-token.
+- `skip` — findings suppressed for that pass. The scan still runs; the gate answers exit 0 with `{"status": "skip", "surface": ..., "hit_count": N, "tokens_to_model": 0}` (advisory fields ride along as usual). A skipped pass is visibly a skipped pass — never a fake clean pass — so no downstream contract can read it as a pass. Suppression is a pass-level posture, not a content decision: the domain-class flag-only law (issue #163) is unchanged.
+- Any other value (unset, empty, unknown) reads `warn`.
+
+The key belongs to `gate.py` only. `voice_check.py` ignores it: with the key set to `skip` it still fails a telling file and still writes the clean-scan marker for a clean file, so a skipped pass can never mint the render marker and the render-gate contract cannot be defeated by the mode. The /voice command flow carries the loop protocol (`hooks/revise.py --start` / `--next` / `--status` / `--clear`; state at `<learned-dir>/state/revise-loop.json`, moved by the `VOICE_LEARNED_DIR` chain).
+
+## File exceptions (issue #169)
+
+The gate reads one more env key: `VOICE_GATE_EXCEPTIONS`. It names a small JSON file that maps family ids (or the `all` catch-all) to glob patterns:
+
+    {"resume-slop": ["site/drafts/*.md", "**/legacy/**"],
+     "humanizer 18": ["**/archive/*.md"],
+     "all": ["vendor/**/*.md"]}
+
+When the scanned path matches a glob, the named families' findings are suppressed FOR THAT FILE. The scan itself is untouched (`voice_tells.py` is not modified): the suppression is a gate-side filter on the findings list, deterministic, microseconds.
+
+- Family ids are the register's own ids: the situational-table families (`humanizer N`, `daneel`, `banned`, `resume-slop`, `signpost`, `filler`, `persuasive`, `negative parallelism`, `copula`, `reassurance`, `slop`, `voice ban`, `blog cliché`, `chatbot`), the ASD-STE100 row ids (`S1` through `S6`), the battery marker family (`battery marker`), and the budget family (`humanizer 35`). A family name that names no registered family is a config error: one stderr line, exit 2.
+- Path matching uses stdlib `fnmatch` on the OS-native path form: both the path and the glob go through `os.path.normcase`, so matching is case-insensitive on Windows and case-sensitive elsewhere, and either slash separator works on Windows. `*` crosses separators, so subtree globs read `**/dir/*.md`. The matched path is the resolved absolute scanned path.
+- The scanned path arrives with `gate.py --file FILE` (the CLI file mode; the file is also the text source when stdin carries nothing). A hook adapter that knows the target path passes it through the same flag. In stdin mode (no path), suppression does not apply: the gate runs byte-identical.
+- Suppressed findings NEVER vanish. They appear in the fail JSON's findings array with `"suppressed": true` and their family id; `hit_count` and the fail decision count only unsuppressed hits; a `suppressed_count` field joins the JSON. In the human instruction the suppressed lines stay, tagged ` [suppressed]`. A fail whose every finding is suppressed is a PASS that visibly carries the suppressed rows and the `suppressed_count` (never a fake clean pass); the count note lives in the JSON only, so no human pass line changes.
+- Config posture: with the key unset or empty the gate is byte-identical to the pre-exceptions gate. No default exceptions ship: the mechanism only. A missing, unreadable, or wrong-shaped file fails open: one stderr warn line, then the default posture. The config is read once per run and never cached; there is no state file (learned state is untouched).
+- The render-marker contract stays intact: `voice_check.py` ignores the exceptions file. Suppressed findings at the render-check path still fail the scan and still withhold the marker, so a per-file exception can never waive the render gate (the same shape as the gate-mode key: mode and exceptions live in the delivery gate only).
+
+## Reference store keys (issue #172)
+
+Two more env keys select where the private reference pool lives. Neither is read by any scan hook: the gate, `voice_check.py`, and `voice_tells.py` never open a store path, mount, socket, or URL (the zero-network law; all store traffic lives in the learn/setup/harvest commands, and the gate makes zero network calls).
+
+- `VOICE_STORE_BACKEND` (default `files`): `files` keeps the pool as the flat `<id>.txt` + `<id>.json` pairs (byte-identical to the shipped behavior); `store` moves pool reads and writes to the row store - canonical rows in four tables keyed by the full sha256 of the LF-normalized text, with the Parquet mirror at the store root as the canonical cross-machine copy.
+- `VOICE_STORE_DIR`: the store root for the Parquet mirror (default `<reference-dir>/store`). A NAS mount is a documented placement; the DuckDB query file never goes on the share read-write (it stays machine-local at `<learned-dir>/state/store.duckdb`).
+
+Both keys can also be recorded in `learned/state/setup.json` (a `store` section with `backend`/`dir`, or flat `store_backend`/`store_dir`); env keys win. The one client is `learn/voice_store.py` (`--import` | `--export DIR` | `--merge` | `--verify` | `--status`; the owner runs `--import` while the backend key still reads `files`, then flips the key). The `duckdb` library lazy-imports only when the store backend runs; an absent library skips the store with one install hint and the files behavior continues. The scan hooks stay byte-identical either way: harvest routes its pool checks through the client, and the gate path imports nothing. Full laws (single writer, union merge, the never-on-a-share rule, the `.wal` copy rule, the two-week dual-read window, the flip-the-key rollback): `learned/README.md`, "The store backend".
+
+## Preservation checks (issue #165)
+
+`hooks/preserve.py` compares two file states (before / after a revision) and prints one preservation report. It is deterministic and stateless: stdlib only (`difflib` + `re`), zero model tokens, no state file, and zero gate-path involvement (the gate hook is untouched, so the comparison adds no gate latency by construction).
+
+What it records (plain shapes, one regex each, documented in the module docstring and pinned by `tests/humanizer/test_preserve.py`): markdown links `[text](target)`, bold spans `**text**`, inline code spans (backtick spans), headings (`#` through `######`, level included), numbers (`42`, `3.5`, `1,000`), numbers with units (`5 ms`, `3 GB`, `34%`; a fixed case-sensitive unit list), and citations (`[1]` and `(Author 2020)` shapes). Fenced code blocks are out of scope. The before state's items are diffed against the after state's; every lost or changed item draws one plain-words line, the preserved counts print in plain words, and added material draws no line.
+
+Exit codes: `0` = every protected item preserved; `5` = protected material lost or changed (a distinct failing exit the flow can act on; the gate's fail is `4`, so a pipeline can tell the two apart); `2` = usage (a missing or unreadable file, one progress flag without the other, or a `--fail` JSON that is not a gate fail JSON).
+
+Lack of progress: with `--fail-before <gate fail JSON> --fail-after <gate fail JSON>` the tool compares the two findings sets mechanically (the findings arrays; a fail that carries no findings array falls back to its instruction fix lines, the same fallback `revise.py` uses). Identical sets print `progress: none (the findings are identical; the revisions did not move the findings)`. Without the flags the report states progress as `not-assessable`. The progress line never changes the exit code; only lost or changed protected material does. Two runs on the same inputs print byte-identical reports.
+
+Flow law (improve mode): the /voice flow runs the check after each repair pass, before the next gate run (`preserve.py <pre-repair copy> <repaired copy>`), and once more with the two fail JSONs when a later fail arrives. Exit 5 is a hard stop: the report prints verbatim, the copy is not delivered as a pass, the status line is `voice: stopped (protected material changed)`, and no assessment step can waive it — it is never a judgment call.
 
 Conditional design rules:
 
@@ -18,6 +69,7 @@ Conditional design rules:
 - Feedback names spans, so the model re-reads at most the flagged region; on a patch-capable surface it edits in place instead of writing the full text again.
 - Distinct-pattern dedup (one fix line per pattern, not per hit) keeps dense drafts' feedback short.
 - Max 5 patterns per pass; anything further waits for the next pass so the repair contract stays small.
+- Domain classes (issue #163) are additive metadata only: one linear pre-scan pass per document builds three interval sets (`code`: fenced backtick blocks and same-length inline spans; `quote`: `>`-first line runs; `syntax`: URLs, filesystem paths, and snake_case / dotted.path / CamelCase identifiers), and each pattern finding classifies by one bisect lookup of its match-START offset, precedence code > quote > syntax > prose. String findings keep their exact text; the pass line is byte-identical; the vector layer carries no document offset and stays untagged. `voice_check.py --json` prints the same finding objects one per line; its exit codes and the render marker are unchanged.
 - The user still sees only the copy plus `voice: pass` or `voice: N fixes applied` (with `(fidelity 0.91)` / `(voice-fit 0.72)` appended when the advisory JSON carried those numbers); the JSON and instruction are hook-facing.
 - Advisory signals fail open and stay out of the way: absent learned artifacts (centroid, classifier, embed cache) mean absent JSON fields and zero added latency; a missing embedder is logged (`vec_skip`) and never blocks. `--source FILE` embeds the source once into the bounded, hash-keyed disk cache `learned/embed-cache.json` (max 64 entries, oldest dropped, atomic write; key `<backend>:<sha256(text)[:16]>`) so a repeated /voice run on the same draft does not re-embed the source (ruling 1, issue #127).
 
@@ -37,11 +89,83 @@ the installing user's learned profile, not by anything hard-coded here:
   comes from the user's onboarding profile (template section 6) or their learned
   rules; the adapter carries no built-in path regexes.
 - **Render marker gate**: a deterministic render step (PDF export and similar)
-  may require a `<source>.voice-pass` marker written by `voice_check.py` on a
-  clean scan; no marker, no render.
+  may require the voice-pass marker written by `voice_check.py` on a clean
+  scan; no marker, no render. The marker lives in the learned-state
+  directory, never beside the scanned file (issue #171): its path is
+  `voice_tells.voice_pass_marker(source)` = `<learned-dir>/<file name>-<sha256
+  of the resolved source path, first 16 hex>.voice-pass` (the `VOICE_LEARNED_DIR`
+  chain moves the learned dir; the marker content stays one UTC ISO timestamp
+  line). The same function computes the path for the consumer; a failing scan
+  removes the marker it owns.
 - **Delegation briefs**: when a task touches public prose, the adapter appends
   the enforcement contract (scan before writing or rendering) to the brief.
 
 Every fire logs JSONL events (block/pass/render_block/state_load/state_skip and
 the vector-layer events) to the platform's log sink. Fail-open posture is
 unchanged: a scan error delivers, never blocks.
+
+## Passive harvest (wave G6, consent-gated, default OFF)
+
+`hooks/harvest.py` grows the user's reference pool from accepted final drafts,
+then rebuilds every derived measurement mechanically. It spends zero model
+tokens: no distill pass, no network model call, no embedding pass.
+
+What the flag does. The hook runs only when BOTH settings exist in
+`<learned>/state/setup.json` (the file `/voice-setup` owns):
+
+    "harvest": {
+      "enabled": true,
+      "accepted_dir": "<directory of accepted drafts>",
+      "accepted_glob": "*.md",
+      "situation": "blog"
+    }
+
+`accepted_glob` and `situation` are optional. With the flag off, absent, or
+without `accepted_dir`, the hook reads that one settings file and exits 0.
+It costs nothing and logs nothing. Turning the flag on means: accepted
+drafts in `accepted_dir` get stored in the user's own local reference pool.
+
+Wiring. A platform never re-implements the pool append; it points its hooks
+at this script:
+
+- Session end: run `python3 hooks/harvest.py`. The hook scans
+  `accepted_dir` through `accepted_glob` in sorted order and harvests the
+  new drafts.
+- Document acceptance: run `python3 hooks/harvest.py --file <path>` right
+  after the user accepts a draft. The file must sit inside the consented
+  `accepted_dir`; anything else is bad usage (exit 2).
+
+What is stored where. One pool record per accepted draft in the reference
+pool (the `VOICE_REFERENCE_DIR` chain): `<sha256(text)[:16]>.txt` beside the
+per-document vector JSON. The vector carries a provenance row: source
+`harvest`, the UTC timestamp, the word count, and the situation tag. An
+exact sha256 duplicate skips silently (idempotent append). A draft under
+the battery's 500-word document floor skips with one line. The hook stores
+only in the user's learned-state chain. It never touches repository files.
+
+What never happens. Nothing harvested is transmitted anywhere. No model
+distill runs. No repository file is written. The script contains no
+document text. After pool growth the hook calls the shared `rebuild_pool()`
+body of `learn/regenerate.py`: stale pool vectors recompute from the stored
+text and the bands rebuild into `learned/state/voice-bands.json`. That
+rebuild is pure local compute. If the regenerate pass is absent (older
+install), the hook prints one notice line and skips it; it never errors.
+
+Band approvals. The refreshed bands are advisory rows and update silently.
+A budget-override band (`aphorism`: `max_per_section`, `max_per_piece`) is
+the only band kind that can change a fail line, so its refreshed candidate
+never lands silently: the candidate and the active numbers are written as
+pending rows into `learned/state/band-approvals.json` with a plain-words
+note, and the old budget stays active. The candidate is the pool maximum
+shrunk toward the active budget with the plugin's own k/(k+5) shape
+(k=5), rounded up, never below 1 (methodology ruling, 2026-11-28). The
+pending row carries the raw maximum beside the shrunk number. The note
+names the pool size: a small pool reads a start-value line, a larger one
+reads a tracks-most or nearly-all line. The user promotes them explicitly:
+
+    python3 hooks/harvest.py --approve-bands
+
+This writes the approved numbers into the runtime state file
+(`<HERMES_HOME>/state/voice-rules.json`, override `VOICE_RULES_STATE`)
+under the source name `harvest-bands`. That is a data write only; gate code
+never changes. Until the approval the old budget stays active.

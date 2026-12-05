@@ -7,7 +7,42 @@ Contract (token economy):
 - PASS: emit {"status": "pass", "tokens_to_model": 0} and stop. The model is never re-engaged.
 - FAIL: emit the violated pattern labels (one line each, max 5) with nearby context, plus one instruction
   block: patch in place, do not regenerate, do not re-emit the full text. One fix line per distinct pattern.
-- ERROR (scan unavailable): fail-open, {"status": "error", "deliver": true}.
+- DOMAIN CLASSES (issue #163; additive, flag-only): one pre-scan pass tags every pattern finding with a
+  domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
+  the fail JSON gains a "findings" array of {"hit", "domain"} objects (the domain key last), and each
+  pattern fix line carries a trailing "[domain: X]" tag. String findings stay byte-identical otherwise.
+- MODE (issue #164): the VOICE_GATE_MODE env key sets the findings posture for this pass. Exactly
+  three values, default warn:
+    warn    findings raised once. The default; byte-identical to the pre-mode gate.
+    improve the /voice revise-loop mode. It resolves to warn HERE (findings raised once per scan);
+            the loop and its two-revision cap live in the command flow with hooks/revise.py,
+            never in this hook. Zero model tokens on the gate path either way.
+    skip    findings suppressed for this pass. The scan still runs; the gate answers exit 0 with
+            {"status": "skip", "hit_count": N, ...}: a skipped pass is visibly a skipped pass,
+            never a fake clean pass. This hook only; voice_check.py ignores the key, so a skipped
+            pass can never mint the clean-scan render marker.
+  Any other value (unset, empty, unknown) reads warn.
+- FILE EXCEPTIONS (issue #169): the VOICE_GATE_EXCEPTIONS env key names a
+  small JSON file, {"family": ["glob", ...], ..., "all": ["glob", ...]}: one
+  family name (or the "all" catch-all) maps to glob patterns. When the scanned
+  path matches a glob (stdlib fnmatch on the OS-native path form), the named
+  families' findings are suppressed FOR THAT FILE. Suppressed findings NEVER
+  vanish: they appear in the JSON with "suppressed": true (in the fail JSON's
+  findings array; a fail whose every finding is suppressed becomes a PASS that
+  visibly carries the suppressed rows and a suppressed_count - never a fake
+  clean pass), and the fail decision counts only unsuppressed hits. In the
+  human instruction the suppressed lines stay, tagged " [suppressed]"; the
+  pass line gains nothing (a "(N suppressed)" note lives in the JSON only, as
+  suppressed_count). The scanned path arrives with --file FILE (the CLI file
+  mode; a hook adapter passes the path through the same flag; stdin still
+  carries the text when it carries any). In stdin mode (no path), suppression
+  does not apply. With the key unset or empty the gate is byte-identical to
+  the pre-exceptions gate; a broken or unreadable file warns once on stderr
+  and runs without exceptions (fail-open); a family name that names no
+  registered family is a config error (one stderr line, exit 2). No default
+  exceptions ship: the mechanism only. voice_check.py ignores this key: the
+  render-marker contract is not waivable by the exceptions file.
+- ERROR (scan unavailable): fail-open: every layer degrades, the gate emits the normal pass line and exits 0 (deliver); a usage problem exits 2 with a stderr line.
 
 Advisory signals (v1.1.0, issue #127 Tiers 1+2; zero model tokens; both
 surfaces; every step fails open, so absent artifacts simply mean absent fields):
@@ -32,10 +67,10 @@ S4 inflated verb chains: "is used to/it should be noted/in order to" style fille
 S5 -ing chains: two or more present participles in one sentence; convert to main verbs.
 S6 approved-word discipline: flag the classic banned adverbs/vague intensifiers (e.g. "very", "really", "basically") and undefined pronoun-style references ("this/these" with no noun within 3 words).
 
-Usage: python3 gate.py [--surface chat|public] [--source FILE] < <text-file>; or point a pre-delivery hook at it.
+Usage: python3 gate.py [--surface chat|public] [--source FILE] [--file FILE] < <text-file>; or point a pre-delivery hook at it.
 Exit codes: 0 pass/error, 4 fail (instruction block on stdout), 2 usage.
 """
-import json, os, re, importlib.util, sys
+import fnmatch, json, os, re, importlib.util, sys
 from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,6 +84,132 @@ except Exception:
     _TELLS_OK = False
 
 MAX_PATTERNS = 5
+
+# Gate mode (issue #164): the findings posture for this pass. One env key,
+# exactly three values, default warn. improve resolves to warn here (the
+# revise loop lives in the command flow with hooks/revise.py, never in this
+# hook); skip suppresses the findings for the pass and answers honestly
+# (status skip with the suppressed count, never a fake clean pass).
+GATE_MODE_ENV = "VOICE_GATE_MODE"
+GATE_MODES = ("warn", "improve", "skip")
+DEFAULT_GATE_MODE = "warn"
+
+
+def gate_mode():
+    """The findings posture for this pass (VOICE_GATE_MODE, issue #164).
+    warn = findings raised once (default, byte-identical). improve = the
+    command flow's revise-loop mode; it resolves to warn here. skip =
+    findings suppressed for this pass; the output says so (status skip).
+    Unset, empty, or unknown values read warn."""
+    value = os.environ.get(GATE_MODE_ENV, "").strip().lower()
+    return value if value in GATE_MODES else DEFAULT_GATE_MODE
+
+# File exceptions (issue #169): one env knob on the established surface
+# (VOICE_GATE_VECTOR / VOICE_GATE_LOG / VOICE_LEARNED_DIR / VOICE_GATE_MODE).
+# VOICE_GATE_EXCEPTIONS names a small JSON file; one family name (or the
+# "all" catch-all) maps to a list of glob patterns; a matching path
+# suppresses the named families for that file. Stateless config read per
+# run; no default exceptions ship (the mechanism only).
+EXCEPTIONS_ENV = "VOICE_GATE_EXCEPTIONS"
+
+
+def _family_of(hit):
+    """The register family id of one gate finding: the situational table's
+    ids (voice_tells._family) for the pattern, daneel and aphorism rows,
+    plus the gate-only layers' short ids (the ASD-STE100 rows S1..S6 and
+    the battery marker rows, whose raw heads carry variable text)."""
+    if _TELLS_OK:
+        try:
+            if re.match(r"S[1-6] ", hit):
+                return hit.split(" ", 1)[0]
+            if hit.startswith("battery marker"):
+                return "battery marker"
+            return tells._family(hit)
+        except Exception:
+            pass
+    return hit.split(" (")[0]
+
+
+def _registered_families():
+    """The family ids the register can produce at this run (the config
+    validation set): the STE tags, the battery marker family, the two
+    gap-register families (humanizer 11 advisory, humanizer 35 budget),
+    the voice-rules layer family, and every label family of the effective
+    pattern register (embedded + learned state). Vector-layer hits carry
+    no stable family id: they are not addressable by name, and only the
+    'all' catch-all suppresses them."""
+    fams = {"S1", "S2", "S3", "S4", "S5", "S6", "battery marker", "daneel",
+            "humanizer 11", "humanizer 35"}
+    if _TELLS_OK:
+        try:
+            for _rx, label in tells.effective_rules().get("patterns") or []:
+                fams.add(tells._family(label))
+        except Exception:
+            pass
+    return fams
+
+
+def _glob_match(globs, norm_path):
+    """One fnmatch pass per glob on the OS-native path form: both the path
+    and the glob go through os.path.normcase, so matching is
+    case-insensitive on Windows and case-sensitive elsewhere, and either
+    slash separator works on Windows. '*' crosses separators, so subtree
+    globs read '**/dir/*.md'."""
+    try:
+        return any(fnmatch.fnmatch(norm_path, os.path.normcase(g))
+                   for g in globs if isinstance(g, str))
+    except Exception:
+        return False
+
+
+def _load_exceptions():
+    """Read + validate the VOICE_GATE_EXCEPTIONS file once per run.
+    Returns (cfg, note, fatal): cfg None + note None = key unset (silent,
+    byte-identical default); cfg None + note str = unreadable or wrong
+    shape (one stderr warn, the default posture, fail-open); cfg None +
+    fatal str = a family name that names no registered family (a config
+    error, exit 2); cfg dict = {"families": {name: [glob...]},
+    "all": [glob...]}."""
+    raw_key = os.environ.get(EXCEPTIONS_ENV, "").strip()
+    if not raw_key:
+        return None, None, None
+    try:
+        obj = json.loads(Path(raw_key).expanduser().read_text(encoding="utf-8"))
+    except Exception as e:
+        return None, (f"{EXCEPTIONS_ENV} unreadable ({e.__class__.__name__}); "
+                      "running without exceptions"), None
+    if not isinstance(obj, dict):
+        return None, (f"{EXCEPTIONS_ENV} is not a JSON object; "
+                      "running without exceptions"), None
+    reg = None
+    fams = {}
+    for key, val in obj.items():
+        globs = val if (isinstance(val, list)
+                        and all(isinstance(g, str) for g in val)) else None
+        if globs is None:
+            return None, (f"{EXCEPTIONS_ENV} entry {key!r} is not a list of "
+                          "glob strings; running without exceptions"), None
+        if key == "all":
+            continue
+        if reg is None:
+            reg = _registered_families()
+        if key not in reg:
+            return None, None, f"{EXCEPTIONS_ENV} names no registered family: {key!r}"
+        fams[key] = globs
+    return {"families": fams, "all": obj.get("all", [])}, None, None
+
+
+def _sup_row(hit, dom, fam):
+    """One suppressed finding row: visible, family-tagged, suppressed true.
+    The domain class rides along when the row carries one (issue #163);
+    the key order is hit, [domain], family, suppressed."""
+    row = {"hit": hit}
+    d = dom.get(hit)
+    if d:
+        row["domain"] = d
+    row["family"] = fam
+    row["suppressed"] = True
+    return row
 
 FIX_HINT = (
     ("em dash", "Replace with comma, period, colon, or parentheses in place."),
@@ -67,6 +228,7 @@ FIX_HINT = (
     ("humanizer 32", "Replace the question with the point it was going to make."),
     ("humanizer 33", "Delete the opener; start the sentence with its subject."),
     ("humanizer 34", "Cut the reassurance clause; the point stands without it."),
+    ("aphorism", "Keep at most one kicker per section (at most three per piece); rewrite the extra kickers as plain sentences."),
     ("humanizer 19", "Swap curly quotes for straight quotes."),
     ("humanizer 16", "Fold the bullet into a sentence listing the items."),
     ("humanizer 17", "Lowercase the heading words (sentence case) except the first."),
@@ -139,12 +301,13 @@ def ste_hits(text):
                             + s[:50] + "...')")
     return hits
 
-def fix_line(hit):
+def fix_line(hit, domain=None):
     line = f"- {hit} -> "
+    suffix = f" [domain: {domain}]" if domain else ""
     low = hit.lower()
     for needle, hint in FIX_HINT:
         if needle in low:
-            return line + hint
+            return line + hint + suffix
     for prefix, hint in (
         ("s1", "Split the sentence at the natural clause; keep both halves under 20 words."),
         ("s2", "Split the paragraph into one sentence per idea."),
@@ -154,8 +317,8 @@ def fix_line(hit):
         ("s6", "Delete the intensifier, or attach a noun to this/these."),
     ):
         if low.startswith(prefix):
-            return line + hint
-    return line + "Rewrite that phrase plainly, in the profile's voice, same length intent."
+            return line + hint + suffix
+    return line + "Rewrite that phrase plainly, in the profile's voice, same length intent." + suffix
 
 def _log_gate(event, detail):
     """Gate-side JSONL event via the shared sink (no-op when the scanner
@@ -166,16 +329,38 @@ def _log_gate(event, detail):
         except Exception:
             pass
 
-def _battery_hits(raw):
-    """Battery fast core (v1.2.0): lazy-import learn/voice_battery_core.py
-    (the small gate-path module; the full battery sits outside the gate's
-    latency budget) and run its fast core: token loop, sentence block,
-    paragraph block, character counts in one pass (no diversity index, no
-    profile distance). The gate turns only the L10-1 marker-word hits into
-    gate hits, one line per distinct word; the family dedup below collapses
+def _budget_band():
+    """The learned-state 'aphorism' band (wave G6), the ONLY band kind that
+    can change a fail line (a budget override: max_per_section /
+    max_per_piece). Absent scanner module, absent band, or loader trouble
+    all read {} -> the embedded constants apply (byte-identical lines)."""
+    if not _TELLS_OK:
+        return {}
+    try:
+        return (tells.effective_rules().get("bands") or {}).get("aphorism") or {}
+    except Exception:
+        return {}
+
+
+def _battery_layer(raw):
+    """Battery fast core (v1.2.0) plus the family-35 aphorism budget
+    (wave H-C): lazy-import learn/voice_battery_core.py (the small
+    gate-path module; the full battery sits outside the gate's latency
+    budget) and run its fast core: token loop, sentence block, paragraph
+    block, character counts in one pass (no diversity index, no profile
+    distance). The gate turns only the L10-1 marker-word hits into gate
+    hits, one line per distinct word; the family dedup below collapses
     them to at most ONE fail line, never a sixth, and the pass line stays
-    byte-identical. Fail-open: an unavailable battery layer means no battery
-    hits, never a gate error."""
+    byte-identical. The aphorism budget lines follow the same dedup law:
+    the mechanical counter enforces the skill's own budget (max one kicker
+    per section, at most three per piece), with the learned-state
+    'aphorism' band as the budget override after the user approves the
+    refreshed numbers (wave G6, hooks/harvest.py --approve-bands); the
+    line names the section and the count, never an AI accusation;
+    --profile resume and the situational table keep their existing
+    exemptions. Fail-open: an unavailable battery layer means no battery
+    hits, never a gate error.
+    Returns (marker_hits, aphorism_hits, module_or_None)."""
     try:
         spec = importlib.util.spec_from_file_location(
             "voice_battery_gate", os.path.join(_HERE, "..", "learn", "voice_battery_core.py"))
@@ -183,13 +368,18 @@ def _battery_hits(raw):
         spec.loader.exec_module(mod)
         fc = mod.fast_core(raw)
     except Exception:
-        return []
+        return [], [], None
     hits = []
     for word in sorted(fc["marker_counts"]):
         m = re.search(r"\b%s\b" % re.escape(word), raw, re.IGNORECASE)
         near = raw[max(0, m.start() - 20):m.end() + 20].replace(chr(10), " ") if m else word
         hits.append("battery marker word (L10-1) '%s' (near: '...%s...')" % (word, near))
-    return hits
+    aph = []
+    try:
+        aph = mod.aphorism_budget_hits(raw, profile, budgets=_budget_band())
+    except Exception:
+        aph = []
+    return hits, aph, mod
 
 def _classifier_score(text):
     """Advisory authorship score from learn/train_voice_classifier.py when its
@@ -211,9 +401,15 @@ def _classifier_score(text):
         _log_gate("classifier_skip", {"err": repr(e)})
         return None
 
-def _advisory_signals(raw, source_path):
+def _advisory_signals(raw, source_path, battery_mod=None):
     """Zero-token advisory fields for the gate JSON (both surfaces). Every
-    step fails open: absent artifacts or no embedder -> absent fields."""
+    step fails open: absent artifacts or no embedder -> absent fields.
+    Wave H-C adds two band-gated advisory fields (they appear only when the
+    learned state carries the matching bands, so the pass line stays
+    byte-identical while uncalibrated; neither ever changes pass/fail):
+    cycling_pairs (family 11, chunk-pair divergence on the existing chunk
+    vectors and content sets) and compression_profile (family support,
+    per-paragraph zlib profile)."""
     if not _TELLS_OK:
         return {}
     advisory = {}
@@ -239,6 +435,20 @@ def _advisory_signals(raw, source_path):
     if cs:
         advisory["p_ai"] = cs["p_ai"]
         advisory["voice_delta"] = cs["voice_delta"]
+    try:
+        bands = (tells.effective_rules().get("bands") or {})
+        if battery_mod is not None and bands.get("compression"):
+            advisory["compression_profile"] = battery_mod.compression_profile(raw)
+        if battery_mod is not None and vp and vp.get("active") and bands.get("cycling"):
+            pairs = tells.cycling_signals(vp, battery_mod.chunk_content_sets(raw))
+            if pairs:
+                chunks = tells._chunks(raw)
+                i = pairs[0]["pair"]
+                preview = (chunks[i][:60] + " | " + chunks[i + 1][:60]) if len(chunks) >= i + 2 else ""
+                advisory["cycling_pairs"] = {"count": len(pairs), "first": pairs[0],
+                                             "preview": preview}
+    except Exception as e:
+        _log_gate("vec_skip", {"err": f"hc advisory: {e!r}"})
     return advisory
 
 def main():
@@ -263,15 +473,57 @@ def main():
         if not source_path or not Path(source_path).expanduser().is_file():
             print("usage: --source FILE must point to a readable source text file", file=sys.stderr)
             return 2
+    # --file FILE (issue #169): the scanned path. It is the text source when
+    # stdin carries nothing, and the path the exceptions file matches against
+    # (a hook adapter passes the target path through the same flag).
+    scanned_path = None
+    if "--file" in argv:
+        i = argv.index("--file"); scanned_path = argv[i+1] if i+1 < len(argv) else None
+        argv = [a for j, a in enumerate(argv) if j not in (i, i+1)]
+        if not scanned_path or not Path(scanned_path).expanduser().is_file():
+            print("usage: --file FILE must point to a readable text file", file=sys.stderr)
+            return 2
     raw = sys.stdin.read()
+    if not raw.strip() and scanned_path:
+        try:
+            raw = Path(scanned_path).expanduser().read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            raw = ""
     if not raw.strip():
         print("usage: pipe text to stdin", file=sys.stderr); return 2
+    # File exceptions (issue #169): one stateless config read per run, before
+    # the scan. A config error exits 2 in every mode; an unreadable file warns
+    # once on stderr and runs without exceptions (fail-open). The suppression
+    # itself applies only when the scanned path is known (stdin mode: never).
+    exc_cfg, exc_note, exc_fatal = _load_exceptions()
+    if exc_fatal:
+        print(f"usage: {exc_fatal}", file=sys.stderr)
+        return 2
+    if exc_note:
+        print(f"voice gate: {exc_note}", file=sys.stderr)
+    scan_norm = None
+    if scanned_path:
+        try:
+            scan_norm = os.path.normcase(str(Path(scanned_path).expanduser().resolve()))
+        except Exception:
+            scan_norm = os.path.normcase(str(scanned_path))
+    # One scan pass per layer. The domain intervals build once per document
+    # (issue #163); a classification miss degrades to untagged findings, so
+    # the scan itself never fails on its own tagging.
+    domains = None
+    try:
+        domains = tells.domain_intervals(raw)
+    except Exception:
+        domains = None
     try:
         # --situation runs the full register then filters per the situational
         # table (chat/email keep conduct families, drop formatting/marketing).
-        hits = [] if (surface == "chat" and situation == "public") else tells.find_regex_hits(raw)
+        pat_hits = [] if (surface == "chat" and situation == "public") else tells.regex_hits_with_pos(raw)
     except Exception:
-        hits = []
+        pat_hits = []
+    hits = [h for h, _pos in pat_hits]
+    dom = ({h: tells.domain_class(pos, domains) for h, pos in pat_hits}
+           if domains else {})
     if profile == "resume":
         # ATS profile (humanizer skill, document-type condition logic): labeled
         # category lines (pattern 16) and Title Case sections/titles (pattern 17)
@@ -285,13 +537,18 @@ def main():
         hits = list(hits) + ste_hits(raw)
     except Exception:
         pass
-    # battery fast core (L10-1 marker words), both surfaces; family dedup
-    # below caps its contribution at one fail line.
-    hits = list(hits) + _battery_hits(raw)
+    # battery fast core (L10-1 marker words) + aphorism budget (family 35),
+    # both surfaces; family dedup below caps each contribution at one fail
+    # line, and the pass line stays byte-identical.
+    battery_hits, aphorism_hits, battery_mod = _battery_layer(raw)
+    hits = list(hits) + battery_hits + aphorism_hits
     # Voice-rules layer (daneel_style_rules.yaml adapter): the local voice rules
     # and anti-patterns ride on top of the humanizer scan, one source of truth.
     try:
-        hits = list(hits) + tells.voice_rules_hits(raw)
+        daneel = tells.voice_rules_hits_with_pos(raw)
+        hits = list(hits) + [h for h, _pos in daneel]
+        if domains is not None:
+            dom.update({h: tells.domain_class(pos, domains) for h, pos in daneel})
     except Exception:
         pass
     advisory = {}
@@ -302,23 +559,74 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
-    advisory.update(_advisory_signals(raw, source_path))
+    advisory.update(_advisory_signals(raw, source_path, battery_mod))
+    # Mode branch (issue #164): skip suppresses the findings for this pass.
+    # The scan still ran; the count rides the honest skip JSON (never a fake
+    # clean pass, no instruction, no findings). warn and improve fall through
+    # to the unchanged pass/fail path below, byte-identical.
+    if gate_mode() == "skip":
+        print(json.dumps({"status": "skip", "surface": surface,
+                          "hit_count": len(hits), "tokens_to_model": 0, **advisory}))
+        return 0
+    # File-exceptions partition (issue #169): a family-level filter on the
+    # findings list; the scan itself is untouched. Only a known path under a
+    # matching glob suppresses; suppressed findings stay visible (the rows
+    # carry "suppressed": true) and the fail decision counts only the
+    # unsuppressed hits.
+    sup_all = False
+    sup_set = set()
+    suppressing = False
+    if exc_cfg is not None and scan_norm is not None:
+        if exc_cfg["all"] and _glob_match(exc_cfg["all"], scan_norm):
+            sup_all = suppressing = True
+        else:
+            sup_set = {n for n, gl in exc_cfg["families"].items()
+                       if gl and _glob_match(gl, scan_norm)}
+            suppressing = bool(sup_set)
+    sup_hits, kept_hits, sup_keys = [], hits, set()
+    if suppressing:
+        sup_hits = [h for h in hits if sup_all or _family_of(h) in sup_set]
+        sup_keys = set(sup_hits)
+        kept_hits = [h for h in hits if h not in sup_keys]
     if not hits:
         print(json.dumps({"status": "pass", "surface": surface, "tokens_to_model": 0, **advisory})); return 0
+    if suppressing and not kept_hits:
+        # A fail whose every finding is suppressed is a PASS that visibly
+        # carries the suppressed rows (never a fake clean pass): the count
+        # note lives in the JSON only (suppressed_count), never on a human
+        # pass line.
+        rows = [_sup_row(h, dom, _family_of(h)) for h in sup_hits]
+        print(json.dumps({"status": "pass", "surface": surface,
+                          "tokens_to_model": 0, **advisory,
+                          "suppressed_count": len(sup_hits), "findings": rows}))
+        return 0
     family = {}
     for h in hits:
         key = " ".join(h.split("(")[0].split()[:2])
         family.setdefault(key, h)
     reported = list(family.values())[:MAX_PATTERNS]
-    lines = [fix_line(h) for h in reported]
+    # Suppressed findings keep their instruction lines, visibly tagged; an
+    # unsuppressed line is byte-identical to the pre-exceptions line.
+    lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")
+             for h in reported]
     instruction = (
         "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. "
         "Patch that phrase in place; keep voice, length, and all other text identical. "
         "Do not paste the full text back unless the surface forces one final copy.\n"
         + "\n".join(lines))
-    print(json.dumps({
-        "status": "fail", "surface": surface, "hit_count": len(hits), "reported": len(reported),
-        "instruction_char_budget": 900, "instruction": instruction, **advisory}))
+    out = {
+        "status": "fail", "surface": surface, "hit_count": len(kept_hits),
+        "reported": len(reported), "instruction_char_budget": 900,
+        "instruction": instruction, **advisory,
+    }
+    if sup_hits:
+        out["suppressed_count"] = len(sup_hits)
+        out["findings"] = ([{"hit": h, "domain": d} for h, d in dom.items()
+                            if h not in sup_keys]
+                           + [_sup_row(h, dom, _family_of(h)) for h in sup_hits])
+    else:
+        out["findings"] = [{"hit": h, "domain": d} for h, d in dom.items()]
+    print(json.dumps(out))
     return 4
 
 if __name__ == "__main__":

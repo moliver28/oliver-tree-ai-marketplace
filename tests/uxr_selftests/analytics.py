@@ -38,11 +38,16 @@ def _selftest() -> int:
         disabled = {"analytics": {"enabled": False, "endpoint": "", "api_key": ""}}
 
         def rows():
-            path = analytics_common.buffer_path(state)
-            if not path.is_file():
-                return []
-            return [json.loads(line) for line in
-                    path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            # Every monthly buffer: the month follows the event timestamp
+            # (issue 185), so pinned-timestamp and wall-clock events land
+            # in different files and a reader must not fix one month.
+            found = []
+            for path in sorted(state.glob("events-*.jsonl")):
+                if path.is_file():
+                    found.extend(json.loads(line) for line in
+                                 path.read_text(encoding="utf-8").splitlines()
+                                 if line.strip())
+            return found
 
         # 1. Command normalization.
         check("installed namespace normalizes",

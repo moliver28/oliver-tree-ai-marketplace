@@ -133,13 +133,41 @@ def pool_dir(ref_dir=None):
     return d
 
 
-def pool_store(text, situation, row, ref_dir=None):
-    """Write one pool record: the plain text beside its vector (idempotent
-    by the sha256 of the text; a re-store refreshes the vector)."""
-    import hashlib
-    doc_id = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-    d = pool_dir(ref_dir)
-    (d / (doc_id + ".txt")).write_text(text, encoding="utf-8")
+# ---- the one store client (issue #172, the owner-approved serverless
+# design of 2026-12-03) ----
+# Every pool read and write routes through learn/voice_store.py, the one
+# client with two backends: `files` (the default; byte-identical to this
+# module's shipped writes) and `store` (canonical rows + a Parquet mirror
+# at the store root + one machine-local DuckDB query file; selected by
+# VOICE_STORE_BACKEND / VOICE_STORE_DIR, each also readable from
+# setup.json). Scan hooks never import the client (the zero-network law).
+# The document key is the sha256 over the LF-normalized text in both
+# backends (the measured keying law of note section 1).
+
+_store_mod = None
+
+
+def _store():
+    """The one store client (learn/voice_store.py), loaded once per
+    process (the load_battery pattern)."""
+    global _store_mod
+    if _store_mod is None:
+        spec = importlib.util.spec_from_file_location(
+            "voice_setup_store", HERE / "voice_store.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _store_mod = mod
+    return _store_mod
+
+
+def pool_store(text, situation, row, ref_dir=None, provenance=None):
+    """Write one pool record through the store client: the plain text
+    beside its vector (idempotent by the sha256 of the LF-normalized
+    text; a re-store refreshes the vector). provenance (wave G6,
+    optional) merges extra provenance keys into the vector, for example
+    the harvest row (source marker, timestamp, word count, situation
+    tag); the layout and the keying stay unchanged, and the files
+    default writes the same two files byte for byte as before."""
     vector = {
         "format_version": 1,
         "measure_set": MEASURE_SET,
@@ -147,53 +175,54 @@ def pool_store(text, situation, row, ref_dir=None):
         "words": len(WORD_RE.findall(text)),
         "measures": row,
     }
-    payload = json.dumps(vector, indent=2, sort_keys=True) + "\n"
-    (d / (doc_id + ".json")).write_text(payload, encoding="utf-8")
-    return doc_id
+    if isinstance(provenance, dict):
+        vector["provenance"] = dict(sorted(provenance.items()))
+    return _store().put(text, vector, ref_dir=ref_dir)[:16]
+
+
+def pool_has(text, ref_dir=None):
+    """Is this document's key already stored? Routes through the store
+    client (the files backend checks the same <id>.txt presence the old
+    call sites checked; a store backend answers from the store)."""
+    return _store().has_text(text, ref_dir=ref_dir)
 
 
 def pool_read(ref_dir=None):
-    """All pool records, sorted by document id: [(text, vector)]."""
-    d = pool_dir(ref_dir)
-    out = []
-    for j in sorted(d.glob("*.json")):
-        t = j.with_suffix(".txt")
-        if not t.is_file():
-            continue
-        try:
-            vector = json.loads(j.read_text(encoding="utf-8"))
-            text = t.read_text(encoding="utf-8", errors="replace")
-        except Exception:
-            continue
-        if isinstance(vector, dict):
-            out.append((text, vector))
-    return out
+    """All pool records, sorted by document id: [(text, vector)]. Routes
+    through the store client (backend-selected; the files default reads
+    the same files in the same order)."""
+    return _store().read_all(ref_dir=ref_dir)
 
 
 def pool_refresh(ref_dir=None):
     """Battery-growth refresh: recompute any stored vector whose measure set
     is stale or that lacks rows the current battery carries, from the stored
-    text. Returns (records_read, vectors_updated)."""
+    text. Returns (records_read, vectors_updated). The shared pool context
+    (one battery scan per stored document) is built lazily on the FIRST
+    vector that actually needs recomputation: an unchanged pool pays only
+    the file reads, never the full-context rescan (measured in the wave G6
+    latency pass; identical outputs either way, so the determinism pins
+    stay byte-identical)."""
     records = pool_read(ref_dir)
     if not records:
         return 0, 0
-    texts = [t for t, _v in records]
-    ref1, window = pool_context(texts)
+    ctx = None
     updated = 0
     for text, vector in records:
         missing = [mid for mid in vb.ALL_IDS if mid not in (vector.get("measures") or {})]
         stale = vector.get("measure_set") != MEASURE_SET
         if not missing and not stale:
             continue
+        if ctx is None:
+            texts = [t for t, _v in records]
+            ctx = pool_context(texts)
+        ref1, window = ctx
         acc = vb.scan(text, phrases=True, tri=False)
         row = vb.values(acc, ref=ref1, window=window)
         vector["measures"] = row
         vector["measure_set"] = MEASURE_SET
         vector["words"] = acc["n"]
-        import hashlib
-        doc_id = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-        payload = json.dumps(vector, indent=2, sort_keys=True) + "\n"
-        (pool_dir(ref_dir) / (doc_id + ".json")).write_text(payload, encoding="utf-8")
+        _store().put(text, vector, ref_dir=ref_dir)
         updated += 1
     return len(records), updated
 
