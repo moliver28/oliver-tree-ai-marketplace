@@ -85,7 +85,7 @@ E. the flow law pins (the docs carry the law)
       on the cache.
    4. plugin.yaml lists the tool; README.md and PROVENANCE.md carry
       the rows.
-   5. Version parity 1.10.0: SKILL.md frontmatter == plugin.json ==
+   5. Version parity 1.11.0: SKILL.md frontmatter == plugin.json ==
       marketplace.json, the changelog entry, and the verify.py pin.
 F. usage + imports
    1. The tool imports stdlib only and carries a main().
@@ -739,13 +739,13 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.10.0"},
-   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.10.0",
+ck(versions == {"1.11.0"},
+   "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.11.0",
    str(versions))
-ck(CHANGELOG.is_file() and "[1.10.0]" in CHANGELOG.read_text(encoding="utf-8"),
-   "parity: the changelog carries the 1.10.0 entry")
-ck('"1.10.0"' in verify_src,
-   "parity: the verify.py pin moves to 1.10.0")
+ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
+   "parity: the changelog carries the 1.11.0 entry")
+ck('"1.11.0"' in verify_src,
+   "parity: the verify.py pin moves to 1.11.0")
 
 # F. usage + imports -----------------------------------------------------------------
 tool_src = TOOL.read_text(encoding="utf-8") if TOOL.is_file() else ""
