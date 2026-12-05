@@ -163,6 +163,19 @@ by hand". It NEVER silently picks a winner and NEVER sends the conflict to a
 model for arbitration. The user resolves conflicts by editing the profile or
 the state file; the gate keeps enforcing the deterministic union until they do.
 
+## Tier B local-runtime extras (opt-in pointer)
+
+The local-runtime extras (B1 steering vectors, B2 adapter wrapper +
+loader, B3 decode profile, B4 guided decode, issue #174) live outside
+the default procedure above: they are opt-in, OFF by default, and they
+need the user's own local hooks-capable runtime (the
+`VOICE_LOCAL_RUNTIME` env key; absent runtime = one skip line,
+fail-open). Read the Tier B section of `learned/README.md` for the
+opt-in law, the fail-open law, the digest-refusal law, the minimum-n
+convention, and the D2 advisory rows. The tools are
+`learn/voice_steer.py`, `learn/voice_adapter.py`, and
+`learn/voice_decode.py`; the default learn stages never touch them.
+
 ## LinkedIn post pipeline (optional module)
 
 `learn/linkedin/` carries the LinkedIn rendering + checking stack
