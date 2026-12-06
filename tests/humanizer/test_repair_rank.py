@@ -108,7 +108,7 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (7a15fb8, the #186 wave-1 merge).
 GATE_SHA = {
-    "gate.py": "67d55e536242f5f295d567aac5a8f943270331e7cb245c66c327ec4be4d8dd14",
+    "gate.py": "b905c229dbfc685e08082ee5d66b61ec03b51b22d91211f15ad063b883ef8b06",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
@@ -607,12 +607,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.13.0"},
+ck(versions == {"1.14.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.8.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.8.0 entry")
-ck('"1.13.0"' in verify_src,
+ck('"1.14.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # G. usage + exit codes + imports --------------------------------------------------

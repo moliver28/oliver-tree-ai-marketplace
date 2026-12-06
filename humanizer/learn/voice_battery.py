@@ -25,8 +25,9 @@ Design (ported from the latency prototype bench.py, athena-measures-bench):
 
 Boundary (unchanged laws):
 - Advisory data. This module never gates by itself. hooks/gate.py calls
-  fast_core() only, and a battery finding may name at most one of the at most
-  5 family-deduped fail lines; the pass line stays byte-identical.
+  fast_core() only, and each battery finding reports as its own per-break
+  fail line (at most 7 reported lines per pass); the pass line stays
+  byte-identical.
 - No public norms: L11 rows and every band read the user's own profile
   (learned/profile.json, battery section). No VADER-derived list ships
   (decision D1b rejected R2).
