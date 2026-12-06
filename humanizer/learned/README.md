@@ -172,8 +172,9 @@ Two more files join the state files above when the loop runs:
   `harvest-bands`. Until then the old budget stays active.
 
 One transient state file joins them (issue #164): `state/revise-loop.json`
-is the improve-mode revise-loop counter (`hooks/revise.py`; at most two
-revision opportunities per /voice run, then a stop report). It holds two
+is the improve-mode revise-loop counter (`hooks/revise.py`; the cap scales
+with the draft's break mass - clamp(ceil(hit_count / 7) + 1, 2, 6), never
+shrinking mid-run - then a stop report). It holds two
 numbers (`cap`, `used`), exists only while a loop is armed, and the
 `--clear` step removes it after a pass, a stop, or the delivery. It moves
 with the same `VOICE_LEARNED_DIR` chain as the files above and never

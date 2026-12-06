@@ -15,7 +15,7 @@ Contract (token economy):
   three values, default warn:
     warn    findings raised once. The default; byte-identical to the pre-mode gate.
     improve the /voice revise-loop mode. It resolves to warn HERE (findings raised once per scan);
-            the loop and its two-revision cap live in the command flow with hooks/revise.py,
+            the loop and its mass-aware revision cap live in the command flow with hooks/revise.py,
             never in this hook. Zero model tokens on the gate path either way.
     skip    findings suppressed for this pass. The scan still runs; the gate answers exit 0 with
             {"status": "skip", "hit_count": N, ...}: a skipped pass is visibly a skipped pass,

@@ -113,7 +113,7 @@ COST_LINE = "Best-of-n: this flag runs n model passes, not one."
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (47fef71, the #188 fix merge).
 GATE_SHA = {
-    "gate.py": "569b49e1e1f483ed502d1a75d4f70b01c07acb6d21a1f7b20743e4896f44affc",
+    "gate.py": "eb0a00990c62e138f809c828d9c1864ec678b9c3eda726f3864502ce6535c091",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
