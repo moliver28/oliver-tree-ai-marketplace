@@ -24,9 +24,9 @@ compression_profile() (method B2, advisory). Detector thresholds and
 bands are never constants here: they load from the learned-state chain
 at scan time (issue #5 data contract; absent state = advisory only).
 
-The gate reads the marker hits only. A battery finding may occupy one of the
-at most 5 family-deduped fail lines; it never adds a sixth, and the pass line
-stays byte-identical (token law, MAINTENANCE.md). Standard library only.
+The gate reads the marker hits only. A battery finding reports as its own
+per-break fail line, under the at most 7 reported lines per pass, and the
+pass line stays byte-identical (token law, MAINTENANCE.md). Standard library only.
 """
 import re
 import zlib
@@ -57,7 +57,8 @@ BATTERY_MEASURE_SET_VERSION = "1.3.0"
 def fast_core(text):
     """The fast core in one pass: token loop (marker words), sentence block,
     paragraph block, character counts. Returns raw counters; the gate turns
-    the marker hits into at most one family-deduped fail line."""
+    each marker hit into its own per-break fail line (at most 7 reported
+    lines per pass)."""
     toks = [w.lower() for w in WORD_RE.findall(text)]
     present = sorted(set(w for w in toks if w in GATE_MARKERS))
     n_long_sent = 0

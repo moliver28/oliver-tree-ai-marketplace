@@ -343,12 +343,31 @@ with tempfile.TemporaryDirectory() as td:
                      if "aphorism budget" in ln]
         ok_line = (r.returncode == 4 and j["status"] == "fail" and len(aph_lines) == 1
                    and "piece carries 4" in aph_lines[0]
-                   and j.get("reported", 0) <= 5)
+                   and j.get("reported", 0) <= 7)
     except Exception:
         pass
     ck(ok_line,
-       "gate: the aphorism budget fails over-budget text with ONE family-deduped line "
-       "inside the 5-line cap, naming the count against the budget")
+       "gate: the aphorism budget fails over-budget text with one line per break "
+       "inside the 7-line cap, naming the count against the budget")
+    # per-break repair naming pin (1.14.0, short-text wave): one budget line
+    # per over-budget section, then the piece line; each line names its section.
+    two_over = "## alpha\n\nShip it. Fix it.\n\n## beta\n\nNo pain, no gain. Voice is trust."
+    r_ov = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"),
+                           "--surface", "public"],
+                          input=two_over, capture_output=True, text=True, env=env)
+    try:
+        j_ov = json.loads(r_ov.stdout)
+        aph_ov = [ln for ln in j_ov.get("instruction", "").splitlines()
+                  if "aphorism budget" in ln]
+        ck(r_ov.returncode == 4 and j_ov["status"] == "fail" and len(aph_ov) == 3
+           and any("section 'alpha'" in ln for ln in aph_ov)
+           and any("section 'beta'" in ln for ln in aph_ov)
+           and any("piece carries 4" in ln for ln in aph_ov)
+           and j_ov.get("hit_count", 0) == 3 and j_ov.get("reported", 0) == 3,
+           "gate: the budget reports one line per over-budget section plus the piece "
+           "line, each naming its section (per-break repair naming)")
+    except Exception:
+        ck(False, "gate: over-budget sections JSON parse")
     clean_ok = ("Set the timeout. The scanner reads the config first. Save the file.\n\n"
                 "Ship it.")
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"),
@@ -356,7 +375,7 @@ with tempfile.TemporaryDirectory() as td:
                         input=clean_ok, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0
        and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.13.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.14.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: a one-kicker instruction text still passes with the byte-identical pass line")
     try:

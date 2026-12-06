@@ -22,7 +22,7 @@ Before adding any skill: grep its header for `author`, `ported/adapted from`, up
 
 ## 5. Token law (gate/hook changes)
 
-Pass = zero tokens delivered to the model. Fail = one repair contract, at most 5 family-deduped patterns, patch-in-place, never a full rewrite. Any hook change keeps those three properties.
+Pass = zero tokens delivered to the model. Fail = one repair contract that names one line per break, at most 7 reported lines, patch-in-place, never a full rewrite. Any hook change keeps those three properties.
 
 ## 6. Verification law (the enforcement that should never be needed)
 

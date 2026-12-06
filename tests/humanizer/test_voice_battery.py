@@ -508,17 +508,54 @@ with tempfile.TemporaryDirectory() as td:
                        input=MARKER_TEXT, capture_output=True, text=True, env=env)
     j = json.loads(r.stdout)
     battery_lines = [ln for ln in j.get("instruction", "").splitlines() if "battery marker" in ln]
-    ck(r.returncode == 4 and j["status"] == "fail" and len(battery_lines) == 1
-       and j.get("reported", 0) <= 5,
-       "gate: a marker text fails with at most ONE battery marker line inside the 5-line cap")
-    ck("unravel" in battery_lines[0] if battery_lines else False,
-       "gate: the battery marker line names the marker word")
+    ck(r.returncode == 4 and j["status"] == "fail" and len(battery_lines) == 5
+       and j.get("reported", 0) <= 7,
+       "gate: a marker text fails with one battery marker line per distinct marker word "
+       "(5 markers -> 5 named lines) inside the 7-line cap")
+    ck(all(any(w in ln for ln in battery_lines)
+           for w in ("unravel", "intricate", "prioritize", "solace", "palpable")),
+       "gate: every battery marker line names its own marker word")
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.13.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.14.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
+    # per-hit repair naming pins (1.14.0, short-text wave): one instruction line
+    # per break, at most MAX_PATTERNS = 7 reported lines per pass.
+    EIGHT_MARKERS = ("The old map shows a fleeting gap. They grapple with the delay. "
+                     "The team will unravel the intricate plan.\n\n"
+                     "We prioritize the solace of the reader. A palpable hush settled over "
+                     "the room. Amidst the noise, the crew shipped.\n\n"
+                     "The audit closes in March. The ledger stays clean.")
+    r8 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
+                        input=EIGHT_MARKERS, capture_output=True, text=True, env=env)
+    try:
+        j8 = json.loads(r8.stdout)
+        lines8 = j8.get("instruction", "").splitlines()[1:]
+        ck(r8.returncode == 4 and j8["status"] == "fail" and j8["hit_count"] == 8
+           and j8["reported"] == 7 and j8.get("family_counts") == {"battery marker": 8}
+           and len(lines8) == 7 and all(ln.strip().startswith("- ") for ln in lines8),
+           "gate: 8 same-family hits report 7 per-break lines (the cap) while "
+           "family_counts stays untruncated at 8 (AM-12)")
+        named8 = sorted(re.findall(r"L10-1\) '([a-z]+)'", "\n".join(lines8)))
+        ck(all("battery marker" in ln for ln in lines8)
+           and named8 == ["amidst", "fleeting", "grapple", "intricate",
+                          "palpable", "prioritize", "solace"],
+           "gate: the 8th same-family break waits for the next pass (unnamed past the cap)",
+           str(named8))
+    except Exception:
+        ck(False, "gate: 8-marker cap JSON parse")
+    r1 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
+                        input="The plan will unravel without data.", capture_output=True, text=True, env=env)
+    try:
+        j1 = json.loads(r1.stdout)
+        b1 = [ln for ln in j1.get("instruction", "").splitlines() if "battery marker" in ln]
+        ck(r1.returncode == 4 and j1["status"] == "fail" and j1["hit_count"] == 1
+           and j1["reported"] == 1 and len(b1) == 1 and "unravel" in b1[0],
+           "gate: a single battery marker emits exactly 1 per-break line")
+    except Exception:
+        ck(False, "gate: single-marker JSON parse")
 
 # 8 + 9. stdlib-only import pins ------------------------------------------------
 for name, path, allowed in (

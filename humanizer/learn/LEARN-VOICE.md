@@ -75,8 +75,8 @@ nothing runs at install time except the host's own plugin loader.
 
 - The delivery gate `hooks/gate.py` runs on every generated surface: pass =
   zero tokens delivered (the model is never re-engaged); fail = one repair
-  contract naming at most 5 family-deduped patterns with patch-in-place
-  instructions; scan error = fail-open (deliver). Advisory signals:
+  contract naming one line per break, at most 7 reported lines, with
+  patch-in-place instructions; scan error = fail-open (deliver). Advisory signals:
   `voice_fit` (clean-corpus centroid cosine), `source_fidelity` (with
   `--source FILE`) and the classifier's `p_ai`/`voice_delta` appear in the
   JSON only when their learned artifacts exist, cost zero model tokens, and
