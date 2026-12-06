@@ -210,6 +210,33 @@ def _family_of(hit):
     return hit.split(" (")[0]
 
 
+def _weave(hits, cap):
+    """One hit per family per round (families in first-appearance order),
+    until cap lines. Keeps every family at least one named line per pass,
+    so tail families (battery marker, humanizer 35) are named even when
+    STE mass exceeds the 7-line cap (2026-12-06 diagnosis: h35 20 raw
+    hits never named on L4)."""
+    queues = {}
+    for h in hits:
+        queues.setdefault(_family_of(h), []).append(h)
+    fams = list(queues)  # dict insertion order = family first-appearance order
+    out = []
+    rnd = 0
+    while len(out) < cap:
+        moved = False
+        for f in fams:
+            if len(out) >= cap:
+                break
+            q = queues[f]
+            if rnd < len(q):
+                out.append(q[rnd])
+                moved = True
+        if not moved:
+            break
+        rnd += 1
+    return out
+
+
 def _registered_families():
     """The family ids the register can produce at this run (the config
     validation set): the STE tags, the battery marker family, the two
@@ -519,6 +546,16 @@ profile = "public"  # public | resume (ATS exemptions, humanizer-skill condition
 S6_ADVERBS = r"\b(very|really|basically|actually|literally|definitely|certainly)\b"
 S4_FILLER = r"\b(in order to|it should be noted that|it is important to note that|is used to)\b"
 S3_PASSIVE = r"\b(is|are|was|were|be|been|being)\s+\w+(?:ed|en)\b"
+S5_NON_PARTICIPLES = frozenset((
+    "anything", "building", "booking", "ceiling", "cooling", "during",
+    "everything", "fitting", "flooring", "heating", "loading", "listening",
+    "morning", "nothing", "pairing", "printing", "recycling", "shipping",
+    "spring", "thing", "wedding",
+))
+S3_NON_PARTICIPLES = frozenset((
+    "eighteen", "eleven", "fifteen", "fourteen", "nineteen", "often", "open",
+    "seven", "seventeen", "sixteen", "ten", "then", "thirteen", "when",
+))
 
 def ste_hits(text):
     hits = []
@@ -559,7 +596,9 @@ def ste_hits(text):
             if wc > S1_MAX_WORDS and not exempt:
                 hits.append(f"S1 sentence over {S1_MAX_WORDS} words ({wc}) (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
-            if len(re.findall(r"\b\w+ing\b", s)) >= 2:
+            # S5 counts present participles only (S5_NON_PARTICIPLES = noun/function-word
+            # -ing forms; 2026-12-06 diagnosis: 40 of 66 visible tokens were noun/function uses).
+            if sum(1 for t in re.findall(r"\b\w+ing\b", s) if t.lower() not in S5_NON_PARTICIPLES) >= 2:
                 hits.append(f"S5 two or more -ing forms in one sentence (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
             if exempt:
@@ -570,6 +609,9 @@ def ste_hits(text):
                 (S6_ADVERBS, "S6 vague intensifier", "S6 delete the vague intensifier or state the degree concretely."),
             ):
                 for m in re.finditer(rx, s, re.IGNORECASE):
+                    # S3 passive needs a participle tail (S3_NON_PARTICIPLES); 'is when'/'is open' are not passive.
+                    if rx is S3_PASSIVE and m.group(0).split()[-1].lower() in S3_NON_PARTICIPLES:
+                        continue
                     hits.append(f"{tag} (para {pi+1}, sent {si+1} near: '..." + s[max(0,m.start()-15):m.end()+15] + "...') [fix: " + fixnote + "]")
                     break
             if re.search(r"\b(this|these)\s+(?![a-z])", s):
@@ -907,7 +949,7 @@ def main():
                           "tokens_to_model": 0, **stamp, **advisory,
                           "suppressed_count": len(sup_hits), "findings": rows}))
         return 0
-    reported = hits[:MAX_PATTERNS]
+    reported = _weave(hits, MAX_PATTERNS)
     # Suppressed findings keep their instruction lines, visibly tagged; an
     # unsuppressed line is byte-identical to the pre-exceptions line.
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")

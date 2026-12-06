@@ -3,8 +3,9 @@
 
 The ranker: when the delivery gate fails, the /voice flow runs
 learn/repair_rank.py on the gate fail JSON plus the draft text and
-repairs the rank-1 instruction in ONE targeted pass, then re-gates; the
-remaining lines report as leftovers. The order is a documented composite
+repairs all ranked lines in rank order in ONE targeted pass, then
+re-gates; the lines beyond the gate's named 7 report as leftovers.
+The order is a documented composite
 severity: family tier (a fixed closed tier table over every family id
 the gate can emit) + classifier-score delta (the trainer's own scoring
 math over learned/voice-classifier.json, score(draft) minus score(draft
@@ -108,7 +109,7 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (7a15fb8, the #186 wave-1 merge).
 GATE_SHA = {
-    "gate.py": "b905c229dbfc685e08082ee5d66b61ec03b51b22d91211f15ad063b883ef8b06",
+    "gate.py": "569b49e1e1f483ed502d1a75d4f70b01c07acb6d21a1f7b20743e4896f44affc",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
@@ -579,8 +580,8 @@ ck("leftovers" in voice.lower(),
    "law: voice.md pins the leftovers law")
 ck(CALL_SKILL in skill,
    "law: SKILL.md wires the ranker call")
-ck(LAW_ONE_PASS in skill and "rank-1" in skill,
-   "law: SKILL.md pins the one-pass law")
+ck(LAW_ONE_PASS in skill and "gate-named line" in skill,
+   "law: SKILL.md pins the one-pass repair-all-named law")
 ck("leftovers" in skill.lower(),
    "law: SKILL.md pins the leftovers law")
 ck("zero model tokens" in skill.lower()
@@ -607,12 +608,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.14.0"},
+ck(versions == {"1.15.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.8.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.8.0 entry")
-ck('"1.14.0"' in verify_src,
+ck('"1.15.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # G. usage + exit codes + imports --------------------------------------------------

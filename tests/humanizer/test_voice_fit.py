@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as td:
     r = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                        input=CLEAN, capture_output=True, text=True, env=env)
     want = ('{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-            '{"ruleset_version": "1.14.0", "battery_version": "1.3.0", "learned_digests": "none", '
+            '{"ruleset_version": "1.15.0", "battery_version": "1.3.0", "learned_digests": "none", '
             '"surface": "public", "situation": "public", "profile": "public"}}')
     ck(r.returncode == 0 and r.stdout.strip() == want,
        "gate no-op: clean-pass JSON byte-identical, no stylometry fields", r.stdout[:120])

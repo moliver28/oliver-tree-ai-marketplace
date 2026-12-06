@@ -3,9 +3,9 @@
 item 4).
 
 When the delivery gate fails, the /voice command flow runs this ranker
-once on the gate's fail JSON plus the draft text, repairs the rank-1
-instruction in ONE targeted pass, then re-gates; the remaining lines
-report as leftovers. One run = one ordered repair contract, stdout
+once on the gate's fail JSON plus the draft text, repairs all ranked
+lines in rank order in ONE targeted pass, then re-gates; the remaining
+lines report as leftovers. One run = one ordered repair contract, stdout
 only. The ranker is deterministic (byte-identical output for identical
 inputs, no timestamps), stateless (it writes nothing anywhere, never
 mkdirs), zero-model, and zero-network. It never touches the gate path:
@@ -589,10 +589,12 @@ def render(ranked, notes):
     """The stdout text: the summary line, the notes, rank 1 under the
     repair-first head, the rest under the leftovers head."""
     n = len(ranked)
-    summary = ("repair contract: 1 finding ranked. Repair rank 1 only: "
+    summary = ("repair contract: 1 finding ranked. "
+               "Repair all ranked lines in rank order: "
                "one targeted pass, then re-gate. The rest report as "
                "leftovers." if n == 1 else
-               "repair contract: %d findings ranked. Repair rank 1 only: "
+               "repair contract: %d findings ranked. "
+               "Repair all ranked lines in rank order: "
                "one targeted pass, then re-gate. The rest report as "
                "leftovers." % n)
     blocks = [summary] + notes
