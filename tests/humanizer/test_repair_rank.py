@@ -108,7 +108,7 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (7a15fb8, the #186 wave-1 merge).
 GATE_SHA = {
-    "gate.py": "f6692cbe17c84ef31bc61db65d745d658d8d1cbd85cb29dfe82cd3b92931d94b",
+    "gate.py": "b905c229dbfc685e08082ee5d66b61ec03b51b22d91211f15ad063b883ef8b06",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }

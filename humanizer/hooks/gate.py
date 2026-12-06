@@ -5,7 +5,7 @@ Contract (token economy):
 - Deterministic scan only (regex tell scan from hooks/voice_tells.py + an ASD-STE100 layer + the battery fast core of learn/voice_battery_core.py). Zero LLM tokens to evaluate.
 - Surfaces: --surface public (default: tell scan + STE) or --surface chat (STE always enforced; the onboarding STE row decides whether public mode also carries STE).
 - PASS: emit {"status": "pass", "tokens_to_model": 0} and stop. The model is never re-engaged.
-- FAIL: emit the violated pattern labels (one line each, max 5) with nearby context, plus one instruction
+- FAIL: emit the violated pattern labels (one line each, at most 7) with nearby context, plus one instruction
   block: patch in place, do not regenerate, do not re-emit the full text. One fix line per distinct pattern.
 - DOMAIN CLASSES (issue #163; additive, flag-only): one pre-scan pass tags every pattern finding with a
   domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
