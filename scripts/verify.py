@@ -111,6 +111,12 @@ import hashlib
 import importlib.util
 import io, json, math, os, shutil, sys, subprocess, pathlib, re, tempfile
 
+# --fast (commit-time lane, 2026-12-07): embedded/structural checks only; the
+# subprocess contract suites (learn-tool determinism + wave suites) are deferred
+# to the pre-push hook and CI, which run the full verify. Same embedded checks,
+# same exit codes; a fast run SKIPS and reports the deferred region.
+FAST = "--fast" in sys.argv
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 fails = []
 
@@ -553,467 +559,471 @@ try:
 except Exception as e:
     ck(False, f"gate public-surface pass JSON parse: {e!r}")
 
-# --- learn-tool determinism (zero-LLM loop): fixture corpus + defined empty behavior ---
-voice_fix = ROOT / "tests" / "fixtures" / "voice"
-if voice_fix.is_dir():
-    with tempfile.TemporaryDirectory() as td:
-        tdp = pathlib.Path(td)
-        cal_script = ROOT / "humanizer" / "learn" / "calibrate.py"
-        out_clean = tdp / "calibration_clean.json"
-        rc = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "clean"),
-                             "--out", str(out_clean)], capture_output=True, text=True)
-        ck(rc.returncode == 0, "calibrate.py runs on the clean fixture corpus (exit 0)")
-        try:
-            cal = json.loads(out_clean.read_text())
-            total_hits = sum(v["hits"] for v in cal.get("per_class", {}).values())
-            ck(cal.get("format") == 1 and isinstance(cal.get("per_class"), dict)
-               and cal.get("sentences", 0) > 0 and "deviations" in cal and total_hits == 0,
-               "calibrate.py emits parseable calibration JSON; clean fixture corpus passes the full regex layer")
-        except Exception as e:
-            ck(False, f"calibrate.py clean-corpus JSON parse: {e!r}")
-        out_tell = tdp / "calibration_tells.json"
-        rc2 = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "tells"),
-                              "--out", str(out_tell)], capture_output=True, text=True)
-        try:
-            cal2 = json.loads(out_tell.read_text())
-            total_hits2 = sum(v["hits"] for v in cal2.get("per_class", {}).values())
-            dev = [d["label"] for d in cal2.get("deviations", [])]
-            ck(rc2.returncode == 0 and total_hits2 >= 3 and len(dev) >= 3,
-               f"calibrate.py deterministically flags the tell fixture (>= 3 hits, deviations listed: {len(dev)})")
-        except Exception as e:
-            ck(False, f"calibrate.py tell-fixture JSON parse: {e!r}")
-        dist_script = ROOT / "humanizer" / "learn" / "distill_phrases.py"
-        out_rules = tdp / "rules.json"
-        rd = subprocess.run(["python3", str(dist_script), "--log", str(tdp / "absent.log"),
-                             "--out", str(out_rules)], capture_output=True, text=True)
-        try:
-            rules = json.loads(out_rules.read_text())
-            ck(rd.returncode == 0 and rules.get("request_lines") == 0
-               and rules.get("recurring_ngrams") == [],
-               "distill_phrases.py empty/missing log: defined behavior, parseable rules.json, exit 0")
-        except Exception as e:
-            ck(False, f"distill_phrases.py empty-log behavior: {e!r}")
-
-# --- v1.1.0 (issue #127 T1/T2/T3): attraction-side scores, trained classifier,
-# post-hoc edit learning, offline acceptance check. All fixture artifacts live
-# in a temp learned dir via VOICE_LEARNED_DIR (same override contract as
-# VOICE_RULES_STATE/VOICE_GATE_LOG), so no per-user payload can land in the
-# repo. The embedder is patched ONLY for the first in-process build/run; the
-# no-rebuild and no-retrain runs are unpatched subprocesses with no embedder on
-# the machine. If the hash guard ever tried to embed they would crash, which
-# is the ruling-1 proof. Deterministic fake embedder: pure function of the text
-# sha256, so every advisory value is reproducible.
-if voice_fix.is_dir():
-    with tempfile.TemporaryDirectory() as td:
-        tdp = pathlib.Path(td)
-        learned = tdp / "learned"
-        learned.mkdir()
-        saved_env = {k: os.environ.get(k) for k in ("VOICE_LEARNED_DIR", "HERMES_HOME", "VOICE_GATE_LOG")}
-        os.environ["VOICE_LEARNED_DIR"] = str(learned)
-        os.environ["HERMES_HOME"] = str(tdp / "hermes")
-        os.environ["VOICE_GATE_LOG"] = str(tdp / "gate.log")
-        os.environ.pop("VOICE_GATE_VECTOR", None)
-        env_base = {**os.environ}  # VOICE_LEARNED_DIR set; no patched embedder travels with subprocesses
-        try:
-
-            # absent artifacts: the gate JSON is unchanged, advisory fields silently absent
-            r_absent = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
-                                       "--surface", "public"],
-                                      input="The scanner reads the rules first.",
-                                      capture_output=True, text=True, env=env_base)
+if not FAST:
+    # --- learn-tool determinism (zero-LLM loop): fixture corpus + defined empty behavior ---
+    voice_fix = ROOT / "tests" / "fixtures" / "voice"
+    if voice_fix.is_dir():
+        with tempfile.TemporaryDirectory() as td:
+            tdp = pathlib.Path(td)
+            cal_script = ROOT / "humanizer" / "learn" / "calibrate.py"
+            out_clean = tdp / "calibration_clean.json"
+            rc = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "clean"),
+                                 "--out", str(out_clean)], capture_output=True, text=True)
+            ck(rc.returncode == 0, "calibrate.py runs on the clean fixture corpus (exit 0)")
             try:
-                jabs = json.loads(r_absent.stdout)
-                ck(r_absent.returncode == 0 and jabs["status"] == "pass" and jabs["tokens_to_model"] == 0
-                   and not any(k in jabs for k in ("voice_fit", "source_fidelity", "p_ai", "voice_delta")),
-                   "gate with absent learned artifacts: pass JSON unchanged, advisory fields silently absent")
+                cal = json.loads(out_clean.read_text())
+                total_hits = sum(v["hits"] for v in cal.get("per_class", {}).values())
+                ck(cal.get("format") == 1 and isinstance(cal.get("per_class"), dict)
+                   and cal.get("sentences", 0) > 0 and "deviations" in cal and total_hits == 0,
+                   "calibrate.py emits parseable calibration JSON; clean fixture corpus passes the full regex layer")
             except Exception as e:
-                ck(False, f"gate absent-artifact JSON: {e!r}")
-
-            def _fake_embed(text, timeout=2.0, backend=None):
-                h = hashlib.sha256(text.encode("utf-8", "replace")).digest()
-                vec = [(b / 127.5) - 1.0 for b in h[:64]]
-                norm = math.sqrt(sum(x * x for x in vec)) or 1.0
-                return [x / norm for x in vec], backend or "ollama"
-
-            # check 1: hash-guard double build (ruling 1: no recompute)
-            _vb_spec = importlib.util.spec_from_file_location(
-                "voice_vector_build_v110", ROOT / "humanizer" / "learn" / "voice_vector_build.py")
-            vb = importlib.util.module_from_spec(_vb_spec)
-            _vb_spec.loader.exec_module(vb)
-            vb.vt._embed = _fake_embed
-            build_args = ["--backend", "ollama", "--corpus", str(voice_fix / "clean"),
-                          "--bg", str(voice_fix / "clean" / "clean-notes.md")]
-            saved_argv = sys.argv
+                ck(False, f"calibrate.py clean-corpus JSON parse: {e!r}")
+            out_tell = tdp / "calibration_tells.json"
+            rc2 = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "tells"),
+                                  "--out", str(out_tell)], capture_output=True, text=True)
             try:
-                sys.argv = ["voice_vector_build.py"] + build_args
-                rc_build = vb.main()
-            finally:
-                sys.argv = saved_argv
-            ck(rc_build == 0 and all((learned / n).is_file() for n in
-               ("voice-tells-vectors.json", "voice-tells-calibration.json", "voice-centroid.json")),
-               "voice_vector_build first run writes vectors + calibration + centroid (patched embedder)")
-            try:
-                cen = json.loads((learned / "voice-centroid.json").read_text())["backends"]["ollama"]
-                ck(isinstance(cen.get("centroid"), list) and cen.get("corpus_hash")
-                   and cen.get("unit") == "document-chunks",
-                   "voice-centroid.json carries backend-keyed centroid + corpus_hash + unit")
+                cal2 = json.loads(out_tell.read_text())
+                total_hits2 = sum(v["hits"] for v in cal2.get("per_class", {}).values())
+                dev = [d["label"] for d in cal2.get("deviations", [])]
+                ck(rc2.returncode == 0 and total_hits2 >= 3 and len(dev) >= 3,
+                   f"calibrate.py deterministically flags the tell fixture (>= 3 hits, deviations listed: {len(dev)})")
             except Exception as e:
-                ck(False, f"voice-centroid.json schema: {e!r}")
-            r_guard = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "voice_vector_build.py")]
-                                     + build_args, capture_output=True, text=True, env=env_base)
-            ck(r_guard.returncode == 0 and "nothing rebuilt" in r_guard.stdout,
-               f"hash guard: second build run prints the no-rebuild line with no embedder available "
-               f"({r_guard.stdout.strip()[:60] or r_guard.stderr.strip()[:60]})")
+                ck(False, f"calibrate.py tell-fixture JSON parse: {e!r}")
+            dist_script = ROOT / "humanizer" / "learn" / "distill_phrases.py"
+            out_rules = tdp / "rules.json"
+            rd = subprocess.run(["python3", str(dist_script), "--log", str(tdp / "absent.log"),
+                                 "--out", str(out_rules)], capture_output=True, text=True)
+            try:
+                rules = json.loads(out_rules.read_text())
+                ck(rd.returncode == 0 and rules.get("request_lines") == 0
+                   and rules.get("recurring_ngrams") == [],
+                   "distill_phrases.py empty/missing log: defined behavior, parseable rules.json, exit 0")
+            except Exception as e:
+                ck(False, f"distill_phrases.py empty-log behavior: {e!r}")
 
-            # check 2: gate advisory fields (voice_fit + source_fidelity), deterministic
-            _gm_spec = importlib.util.spec_from_file_location(
-                "gate_v110", ROOT / "humanizer" / "hooks" / "gate.py")
-            gm = importlib.util.module_from_spec(_gm_spec)
-            _gm_spec.loader.exec_module(gm)
-            gm.tells._embed = _fake_embed
-            src_file = tdp / "source.txt"
-            src_file.write_text("The original fixture source text carries the facts for the rewrite.")
-            rewrite = "The scanner reads the config before the tool starts. Save the file after the edit."
+    # --- v1.1.0 (issue #127 T1/T2/T3): attraction-side scores, trained classifier,
+    # post-hoc edit learning, offline acceptance check. All fixture artifacts live
+    # in a temp learned dir via VOICE_LEARNED_DIR (same override contract as
+    # VOICE_RULES_STATE/VOICE_GATE_LOG), so no per-user payload can land in the
+    # repo. The embedder is patched ONLY for the first in-process build/run; the
+    # no-rebuild and no-retrain runs are unpatched subprocesses with no embedder on
+    # the machine. If the hash guard ever tried to embed they would crash, which
+    # is the ruling-1 proof. Deterministic fake embedder: pure function of the text
+    # sha256, so every advisory value is reproducible.
+    if voice_fix.is_dir():
+        with tempfile.TemporaryDirectory() as td:
+            tdp = pathlib.Path(td)
+            learned = tdp / "learned"
+            learned.mkdir()
+            saved_env = {k: os.environ.get(k) for k in ("VOICE_LEARNED_DIR", "HERMES_HOME", "VOICE_GATE_LOG")}
+            os.environ["VOICE_LEARNED_DIR"] = str(learned)
+            os.environ["HERMES_HOME"] = str(tdp / "hermes")
+            os.environ["VOICE_GATE_LOG"] = str(tdp / "gate.log")
+            os.environ.pop("VOICE_GATE_VECTOR", None)
+            env_base = {**os.environ}  # VOICE_LEARNED_DIR set; no patched embedder travels with subprocesses
+            try:
 
-            def _run_gate():
-                old = (sys.argv, sys.stdin, sys.stdout)
-                buf = io.StringIO()
+                # absent artifacts: the gate JSON is unchanged, advisory fields silently absent
+                r_absent = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
+                                           "--surface", "public"],
+                                          input="The scanner reads the rules first.",
+                                          capture_output=True, text=True, env=env_base)
                 try:
-                    sys.argv = ["gate.py", "--surface", "public", "--source", str(src_file)]
-                    sys.stdin = io.StringIO(rewrite)
-                    sys.stdout = buf
-                    code = gm.main()
+                    jabs = json.loads(r_absent.stdout)
+                    ck(r_absent.returncode == 0 and jabs["status"] == "pass" and jabs["tokens_to_model"] == 0
+                       and not any(k in jabs for k in ("voice_fit", "source_fidelity", "p_ai", "voice_delta")),
+                       "gate with absent learned artifacts: pass JSON unchanged, advisory fields silently absent")
+                except Exception as e:
+                    ck(False, f"gate absent-artifact JSON: {e!r}")
+
+                def _fake_embed(text, timeout=2.0, backend=None):
+                    h = hashlib.sha256(text.encode("utf-8", "replace")).digest()
+                    vec = [(b / 127.5) - 1.0 for b in h[:64]]
+                    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+                    return [x / norm for x in vec], backend or "ollama"
+
+                # check 1: hash-guard double build (ruling 1: no recompute)
+                _vb_spec = importlib.util.spec_from_file_location(
+                    "voice_vector_build_v110", ROOT / "humanizer" / "learn" / "voice_vector_build.py")
+                vb = importlib.util.module_from_spec(_vb_spec)
+                _vb_spec.loader.exec_module(vb)
+                vb.vt._embed = _fake_embed
+                build_args = ["--backend", "ollama", "--corpus", str(voice_fix / "clean"),
+                              "--bg", str(voice_fix / "clean" / "clean-notes.md")]
+                saved_argv = sys.argv
+                try:
+                    sys.argv = ["voice_vector_build.py"] + build_args
+                    rc_build = vb.main()
                 finally:
-                    (sys.argv, sys.stdin, sys.stdout) = old
-                return code, buf.getvalue()
-
-            rc_g1, out_g1 = _run_gate()
-            rc_g2, out_g2 = _run_gate()
-            try:
-                j1, j2 = json.loads(out_g1), json.loads(out_g2)
-                ck(j1["status"] in ("pass", "fail") and "voice_fit" in j1 and "source_fidelity" in j1
-                   and isinstance(j1["voice_fit"], float) and isinstance(j1["source_fidelity"], float),
-                   f"gate JSON carries voice_fit + source_fidelity with fixture artifacts (status {j1['status']})")
-                ck(j1["voice_fit"] == j2["voice_fit"] and j1["source_fidelity"] == j2["source_fidelity"]
-                   and round(j1["voice_fit"], 3) == j1["voice_fit"],
-                   "gate advisory values deterministic across runs at 3 decimals")
-                ck((learned / "embed-cache.json").is_file()
-                   and len(json.loads((learned / "embed-cache.json").read_text()).get("entries", {})) == 1,
-                   "gate --source stored exactly one hash-keyed embed-cache entry (bounded disk cache)")
-            except Exception as e:
-                ck(False, f"gate advisory JSON parse: {e!r}")
-
-            # check 3: classifier trains, parses, scores deterministically, defined empty input
-            train_cmd = [sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "train_voice_classifier.py"),
-                         "--corpus", str(voice_fix / "clean")]
-            r_tr = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
-            ck(r_tr.returncode == 0 and (learned / "voice-classifier.json").is_file(),
-               f"train_voice_classifier trains on the fixture corpus and writes the artifact "
-               f"({r_tr.stderr.strip()[:60]})")
-            try:
-                clf = json.loads((learned / "voice-classifier.json").read_text())
-                ck(clf.get("buckets") == 65536 and clf.get("hash_algo") == "md5-mod-65536"
-                   and isinstance(clf.get("weights"), dict) and clf.get("weights")
-                   and isinstance(clf.get("bias"), (int, float)) and bool(clf.get("corpus_hash"))
-                   and clf.get("seeder_version") == 1 and isinstance(clf.get("thresholds"), dict),
-                   "voice-classifier.json parses with the documented schema")
-            except Exception as e:
-                ck(False, f"voice-classifier.json schema: {e!r}")
-            _tc_spec = importlib.util.spec_from_file_location(
-                "voice_classifier_v110", ROOT / "humanizer" / "learn" / "train_voice_classifier.py")
-            tc = importlib.util.module_from_spec(_tc_spec)
-            _tc_spec.loader.exec_module(tc)
-            user_text = "The scanner reads the config before the tool starts. Save the file after the edit."
-            s1, s2 = tc.score(user_text), tc.score(user_text)
-            s3 = tc.score("In today's rapidly evolving innovation landscape, synergy unlocks seamless "
-                          "productivity at scale. Let's dive into the ecosystem.")
-            ck(s1 is not None and s1 == s2 and 0.0 <= s1["p_ai"] <= 1.0,
-               f"classifier score() deterministic across calls ({s1})")
-            ck(s3 is not None and s3["p_ai"] > s1["p_ai"],
-               f"classifier scores AI-shaped prose above the user fixture (p_ai {s1['p_ai']} -> {s3['p_ai']})")
-            r_tr_guard = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
-            ck(r_tr_guard.returncode == 0 and "nothing retrained" in r_tr_guard.stdout,
-               "classifier hash guard: unchanged inputs -> nothing retrained")
-            empty_dir = tdp / "empty-corpus"
-            empty_dir.mkdir()
-            r_empty = subprocess.run([sys.executable, "-I",
-                                      str(ROOT / "humanizer" / "learn" / "train_voice_classifier.py"),
-                                      "--corpus", str(empty_dir)], capture_output=True, text=True, env=env_base)
-            ck(r_empty.returncode == 0 and "no positive documents" in r_empty.stdout,
-               "classifier empty-input corpus exits 0 with the defined message")
-
-            # check 4: learn-edit substantial/light/no-match
-            _el_spec = importlib.util.spec_from_file_location(
-                "edit_learning_v110", ROOT / "humanizer" / "learn" / "edit_learning.py")
-            el = importlib.util.module_from_spec(_el_spec)
-            _el_spec.loader.exec_module(el)
-            delivered = ("The team ships the release pipeline every week and the audit reads the "
-                         "chain from change to evidence.")
-            el.append_delivery(learned, "2026-11-21", el.delivery_hash(delivered), "fixture-target.md")
-            big_edit = ("Our crew ships the release train each week while the review board reads "
-                        "every entry from commit to proof and beyond all quarters.")
-            res_s = el.learn_run(delivered, big_edit, learned)
-            ck(res_s["status"] == "substantial" and res_s["changed_pct"] > 15
-               and (learned / "edit-delta" / "before").is_dir() and (learned / "edit-delta" / "after").is_dir(),
-               f"learn-edit substantial: >15% classified, before/after pair written "
-               f"({res_s['changed_pct']}% changed)")
-            light_edit = delivered.replace("every week", "each week")
-            res_l = el.learn_run(delivered, light_edit, learned)
-            ck(res_l["status"] == "light" and res_l["changed_pct"] <= 15
-               and (learned / "clean-corpus-index.txt").is_file(),
-               f"learn-edit light: <=15% classified, corpus index updated ({res_l['changed_pct']}% changed)")
-            idx_lines = (learned / "clean-corpus-index.txt").read_text().splitlines()
-            ck(len(idx_lines) == 1 and idx_lines[0].endswith("edit-confirmed"),
-               "clean-corpus-index line carries the edit-confirmed provenance tag")
-            res_n = el.learn_run("text never delivered to any surface.",
-                                 "text never delivered to any surface at all.", learned)
-            ck(res_n["status"] == "no_match"
-               and res_n["message"] == "no matching delivery recorded; nothing learned",
-               "learn-edit unknown delivery hash -> defined no-match message")
-            r_tr2 = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
-            ck(r_tr2.returncode == 0 and "nothing retrained" not in r_tr2.stdout,
-               "classifier corpus hash covers edit-delta/index: the edit pair triggers retrain")
-
-            # check 2b: gate advisory fields with the classifier artifact present
-            rc_g3, out_g3 = _run_gate()
-            try:
-                j3 = json.loads(out_g3)
-                ck("p_ai" in j3 and "voice_delta" in j3 and j3.get("voice_fit") == j1["voice_fit"],
-                   f"gate JSON with the classifier artifact carries p_ai + voice_delta "
-                   f"(advisory; status {j3['status']})")
-            except Exception as e:
-                ck(False, f"gate classifier JSON parse: {e!r}")
-
-            # check 5: acceptance_check Delta + onnx-absent defined behavior
-            r_bp = subprocess.run([sys.executable, "-I",
-                                   str(ROOT / "humanizer" / "learn" / "build_voice_profile.py"),
-                                   str(voice_fix / "clean"), "--out", str(learned / "profile.json")],
-                                  capture_output=True, text=True, env=env_base)
-            try:
-                prof = json.loads((learned / "profile.json").read_text())
-                fw = prof.get("function_words") or {}
-                ck(r_bp.returncode == 0 and fw.get("docs") and len(fw.get("words", [])) == 60
-                   and bool(fw.get("mean")) and bool(fw.get("stddev")),
-                   "build_voice_profile writes the function_words Burrows' Delta profile (60 words)")
-            except Exception as e:
-                ck(False, f"profile function_words schema: {e!r}")
-            ac_script = str(ROOT / "humanizer" / "learn" / "acceptance_check.py")
-            r_ac = subprocess.run([sys.executable, "-I", ac_script,
-                                   str(voice_fix / "clean" / "clean-notes.md"),
-                                   "--profile", str(learned / "profile.json")],
-                                  capture_output=True, text=True, env=env_base)
-            ck(r_ac.returncode == 0 and "burrows_delta=" in r_ac.stdout,
-               f"acceptance_check Delta path prints plain-number output ({r_ac.stdout.strip()[:60]})")
-            r_acj = subprocess.run([sys.executable, "-I", ac_script,
-                                    str(voice_fix / "clean" / "clean-notes.md"),
-                                    "--profile", str(learned / "profile.json"), "--json"],
-                                   capture_output=True, text=True, env=env_base)
-            try:
-                rows = json.loads(r_acj.stdout)
-                ck(r_acj.returncode == 0 and isinstance(rows, list) and rows
-                   and (rows[0].get("burrows_delta") is None
-                        or isinstance(rows[0].get("burrows_delta"), (int, float))),
-                   "acceptance_check --json emits a parseable row array "
-                   "(burrows_delta number, or null when the profile has no spread)")
-            except Exception as e:
-                ck(False, f"acceptance_check --json parse: {e!r}")
-            r_onnx = subprocess.run([sys.executable, "-I", ac_script,
-                                     str(voice_fix / "clean" / "clean-notes.md"),
-                                     "--profile", str(learned / "profile.json"), "--backend", "onnx"],
-                                    capture_output=True, text=True, env=env_base)
-            ck(r_onnx.returncode == 2 and "onnx backend unavailable" in r_onnx.stdout,
-               "acceptance_check onnx-absent path prints the defined line and exits 2")
-
-            # check 6: voice_fit advisory table (v1.2.0): fail-open with no
-            # profile, profile-mode delta, small-sample n/a spread rule, and
-            # the contract suite (sitefactory parity fixture, gate no-op
-            # byte-pin, stdlib-only). The tool never gates; the contract suite
-            # proves the delivery gate's bytes are unchanged by its presence.
-            vf_script = str(ROOT / "humanizer" / "learn" / "voice_fit.py")
-            # the fail-open probe points at a fresh empty learned dir: by this
-            # point check 5 has already built learned/profile.json
-            env_vf = {**env_base, "VOICE_LEARNED_DIR": str(learned / "absent")}
-            r_vf = subprocess.run([sys.executable, "-I", vf_script, "-"],
-                                  input=clean,
-                                  capture_output=True, text=True, env=env_vf)
-            ck(r_vf.returncode == 0 and r_vf.stdout.startswith("voice fit:")
-               and "n/a" in r_vf.stdout and "no profile at" in r_vf.stdout,
-               "voice_fit fail-open: no profile -> advisory table renders, exit 0, n/a delta")
-            r_vfp = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "build_voice_profile.py"),
-                                    str(voice_fix / "clean"), str(voice_fix / "tells"),
-                                    "--out", str(learned / "profile-fit.json")],
-                                   capture_output=True, text=True, env=env_base)
-            try:
-                pf = json.loads((learned / "profile-fit.json").read_text())
-                pf_docs = pf.get("function_words", {}).get("docs")
-            except Exception as e:
-                pf, pf_docs = None, None
-                ck(False, f"voice_fit profile-mode setup JSON: {e!r}")
-            ck(r_vfp.returncode == 0 and pf_docs == 2,
-               "voice_fit profile-mode setup: 2-document profile built (spread for delta)")
-            if pf_docs == 2:
-                vf_json = subprocess.run([sys.executable, "-I", vf_script, "-",
-                                          "--profile", str(learned / "profile-fit.json"), "--json"],
-                                         input=clean, capture_output=True, text=True, env=env_base)
+                    sys.argv = saved_argv
+                ck(rc_build == 0 and all((learned / n).is_file() for n in
+                   ("voice-tells-vectors.json", "voice-tells-calibration.json", "voice-centroid.json")),
+                   "voice_vector_build first run writes vectors + calibration + centroid (patched embedder)")
                 try:
-                    jvf = json.loads(vf_json.stdout)
-                    ck(vf_json.returncode == 0 and jvf["reference"] == "profile"
-                       and jvf["burrows_delta"]["copy"] is None
-                       and jvf["candidate"]["word count"] > 0,
-                       "voice_fit profile mode: a short candidate reads n/a under the owned "
-                       "500-word floor (AM-02)")
+                    cen = json.loads((learned / "voice-centroid.json").read_text())["backends"]["ollama"]
+                    ck(isinstance(cen.get("centroid"), list) and cen.get("corpus_hash")
+                       and cen.get("unit") == "document-chunks",
+                       "voice-centroid.json carries backend-keyed centroid + corpus_hash + unit")
                 except Exception as e:
-                    ck(False, f"voice_fit profile-mode JSON: {e!r}")
-                vf_long = subprocess.run([sys.executable, "-I", vf_script, "-",
-                                          "--profile", str(learned / "profile-fit.json"), "--json"],
-                                         input=(clean + " ") * 40, capture_output=True, text=True,
-                                         env=env_base)
-                try:
-                    jvfl = json.loads(vf_long.stdout)
-                    ck(vf_long.returncode == 0 and isinstance(jvfl["burrows_delta"]["copy"], float),
-                       "voice_fit profile mode: a 600-word candidate reads a float delta "
-                       "against the built profile (sample stddev + count floor, AM-04/AM-06)")
-                except Exception as e:
-                    ck(False, f"voice_fit profile-mode long JSON: {e!r}")
-            vf_one = subprocess.run([sys.executable, "-I", vf_script, "-",
-                                     "--samples", str(voice_fix / "clean"), "--json"],
-                                    input=clean, capture_output=True, text=True, env=env_base)
-            try:
-                jone = json.loads(vf_one.stdout)
-            except Exception:
-                jone = None
-            ck(vf_one.returncode == 0 and isinstance(jone, dict)
-               and jone.get("burrows_delta", {}).get("sample_self") is None,
-               "voice_fit spread rule: a sample corpus too small for leave-one-out reads n/a sample-self")
-            r_ct = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_fit.py")],
-                                  capture_output=True, text=True, env=env_base)
-            tail_ct = (r_ct.stdout or r_ct.stderr or "").strip().splitlines()
-            ck(r_ct.returncode == 0,
-               f"voice_fit contract suite (sitefactory parity / gate no-op / fail-open / stdlib-only): "
-               f"{tail_ct[-1] if tail_ct else r_ct.returncode}")
-            r_cb = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_battery.py")],
-                                  capture_output=True, text=True, env=env_base)
-            tail_cb = (r_cb.stdout or r_cb.stderr or "").strip().splitlines()
-            ck(r_cb.returncode == 0,
-               f"voice_battery contract suite (79-row spec / list sizes / tokenizer sync / goldens / "
-               f"profile battery section / gate fast core / report shape / stdlib-only): "
-               f"{tail_cb[-1] if tail_cb else r_cb.returncode}")
-            r_cs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_setup.py")],
-                                  capture_output=True, text=True, env=env_base)
-            tail_cs = (r_cs.stdout or r_cs.stderr or "").strip().splitlines()
-            ck(r_cs.returncode == 0,
-               f"voice_setup contract suite (level picker goldens / per-situation bands / two-layer "
-               f"factor shrinkage / CLI exit codes / state files user-local / stdlib-only): "
-               f"{tail_cs[-1] if tail_cs else r_cs.returncode}")
-            r_hc = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_hc_methods.py")],
-                                  capture_output=True, text=True, env=env_base)
-            tail_hc = (r_hc.stdout or r_hc.stderr or "").strip().splitlines()
-            ck(r_hc.returncode == 0,
-               f"hc data-contract suite (state bands load at scan / cycling bands advisory / "
-               f"regenerate chain / learn-write audit / clause 1 gate proof): "
-               f"{tail_hc[-1] if tail_hc else r_hc.returncode}")
-            r_pdf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_pdf_text.py")],
-                                   capture_output=True, text=True, env=env_base)
-            tail_pdf = (r_pdf.stdout or r_pdf.stderr or "").strip().splitlines()
-            ck(r_pdf.returncode == 0,
-               f"pdf opt-in extra suite (absent-reader hint / lazy import / graceful-skip "
-               f"report paths; present-reader paths SKIP without pypdf on the machine): "
-               f"{tail_pdf[-1] if tail_pdf else r_pdf.returncode}")
-            r_xos = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_cross_os.py")],
-                                   capture_output=True, text=True, env=env_base)
-            tail_xos = (r_xos.stdout or r_xos.stderr or "").strip().splitlines()
-            ck(r_xos.returncode == 0,
-               f"cross-OS contract suite (AST encoding law / EOL-invariant hash guards / "
-               f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
-               f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
-               f"{tail_xos[-1] if tail_xos else r_xos.returncode}")
-        finally:
-            for k, v in saved_env.items():
-                if v is None:
-                    os.environ.pop(k, None)
-                else:
-                    os.environ[k] = v
+                    ck(False, f"voice-centroid.json schema: {e!r}")
+                r_guard = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "voice_vector_build.py")]
+                                         + build_args, capture_output=True, text=True, env=env_base)
+                ck(r_guard.returncode == 0 and "nothing rebuilt" in r_guard.stdout,
+                   f"hash guard: second build run prints the no-rebuild line with no embedder available "
+                   f"({r_guard.stdout.strip()[:60] or r_guard.stderr.strip()[:60]})")
 
-# --- Passive harvest loop (wave G6, rule 15) ---------------------------------
-# The hook is consent-gated and default OFF: with no harvest settings the
-# subprocess exits 0 silently and writes nothing. The 'aphorism' band is the
-# only band kind that can change a fail line: with the band present the gate
-# uses the approved budget, without it the embedded lines stand. No harvested
-# pool text or band-approval payload may be tracked anywhere (the learned
-# dir check above already guards humanizer/learned/; this one is repo-wide).
-harvest_py = ROOT / "humanizer" / "hooks" / "harvest.py"
-harvest_mod = None
-try:
-    _h_spec = importlib.util.spec_from_file_location("harvest_verify", harvest_py)
-    harvest_mod = importlib.util.module_from_spec(_h_spec)
-    _h_spec.loader.exec_module(harvest_mod)
-    ck(hasattr(harvest_mod, "main"), "harvest.py importable with main() (wave G6)")
-except Exception as e:
-    ck(False, f"harvest.py importable with main() (wave G6): {e!r}")
-if harvest_mod is not None:
-    with tempfile.TemporaryDirectory() as td:
-        tdp = pathlib.Path(td)
-        learned = tdp / "learned"
-        (learned / "state").mkdir(parents=True)
-        env_g6 = {**os.environ, "VOICE_LEARNED_DIR": str(learned),
-                  "HERMES_HOME": str(tdp / "hermes"),
-                  "VOICE_GATE_LOG": str(tdp / "gate.log")}
-        try:
-            before = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
-            r = subprocess.run([sys.executable, "-I", str(harvest_py)],
-                               capture_output=True, text=True, env=env_g6)
-            after = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
-            ck(r.returncode == 0 and r.stdout == "" and r.stderr == "" and before == after,
-               "harvest flag off: exit 0, silent, zero writes (default-OFF consent gate)")
-            (learned / "state" / "setup.json").write_text(json.dumps(
-                {"harvest": {"enabled": True}}))
-            r2 = subprocess.run([sys.executable, "-I", str(harvest_py)],
-                                capture_output=True, text=True, env=env_g6)
-            ck(r2.returncode == 0 and r2.stdout == "" and r2.stderr == "",
-               "harvest enabled without accepted input: silent no-op")
-        except Exception as e:
-            ck(False, f"harvest consent gate subprocess: {e!r}")
-        # budget-override band at the gate: present -> new budget; absent -> old lines
-        two_kickers = "Ship it.\n\nNo pain, no gain."
-        try:
-            env_gate = {**env_g6, "VOICE_GATE_VECTOR": "off"}
-            g_old = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
-                                    "--surface", "public"], input=two_kickers,
-                                   capture_output=True, text=True, env=env_gate)
-            ck(g_old.returncode == 4,
-               "aphorism band absent: the embedded budget fails the 2-kicker text (exit 4)")
-            st = tdp / "state-aphorism.json"
-            st.write_text(json.dumps({"format": 1, "sources": {"harvest-bands": {"bands": {
-                "aphorism": {"max_per_section": 2, "max_per_piece": 6}}}}}))
-            g_new = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
-                                    "--surface", "public"], input=two_kickers,
-                                   capture_output=True, text=True,
-                                   env={**env_gate, "VOICE_RULES_STATE": str(st)})
-            ck(g_new.returncode == 0,
-               "aphorism band present: the approved budget passes the same text (exit 0)")
-        except Exception as e:
-            ck(False, f"aphorism budget-band gate subprocess: {e!r}")
-tracked_g6 = [t for t in (t.decode("utf-8", "replace") for t in
-                          subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
-                                         capture_output=True).stdout.split(b"\x00") if t)
-              if "/pool/" in t or t.endswith("band-approvals.json")]
-ck(not tracked_g6,
-   "no harvested pool text or band-approval payload tracked anywhere (wave G6 privacy) "
-   + str(tracked_g6[:5]))
-r_g6 = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_g6_harvest.py")],
-                      capture_output=True, text=True, env={**os.environ})
-tail_g6 = (r_g6.stdout or r_g6.stderr or "").strip().splitlines()
-ck(r_g6.returncode == 0,
-   f"g6 passive-harvest contract suite (consent gate / provenance append / deterministic "
-   f"rebuild / advisory refresh / re-approval flow / privacy / stdlib-only): "
-   f"{tail_g6[-1] if tail_g6 else r_g6.returncode}")
-r_ccs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_coverage_contract.py")],
-                       capture_output=True, text=True, env={**os.environ})
-tail_ccs = (r_ccs.stdout or r_ccs.stderr or "").strip().splitlines()
-ck(r_ccs.returncode == 0,
-   f"coverage-contract suite (real-file green / row-removal, count-drift, status-flip, "
-   f"stale-name mutation determinism / pointer resolution / stdlib-only checker): "
-   f"{tail_ccs[-1] if tail_ccs else r_ccs.returncode}")
+                # check 2: gate advisory fields (voice_fit + source_fidelity), deterministic
+                _gm_spec = importlib.util.spec_from_file_location(
+                    "gate_v110", ROOT / "humanizer" / "hooks" / "gate.py")
+                gm = importlib.util.module_from_spec(_gm_spec)
+                _gm_spec.loader.exec_module(gm)
+                gm.tells._embed = _fake_embed
+                src_file = tdp / "source.txt"
+                src_file.write_text("The original fixture source text carries the facts for the rewrite.")
+                rewrite = "The scanner reads the config before the tool starts. Save the file after the edit."
+
+                def _run_gate():
+                    old = (sys.argv, sys.stdin, sys.stdout)
+                    buf = io.StringIO()
+                    try:
+                        sys.argv = ["gate.py", "--surface", "public", "--source", str(src_file)]
+                        sys.stdin = io.StringIO(rewrite)
+                        sys.stdout = buf
+                        code = gm.main()
+                    finally:
+                        (sys.argv, sys.stdin, sys.stdout) = old
+                    return code, buf.getvalue()
+
+                rc_g1, out_g1 = _run_gate()
+                rc_g2, out_g2 = _run_gate()
+                try:
+                    j1, j2 = json.loads(out_g1), json.loads(out_g2)
+                    ck(j1["status"] in ("pass", "fail") and "voice_fit" in j1 and "source_fidelity" in j1
+                       and isinstance(j1["voice_fit"], float) and isinstance(j1["source_fidelity"], float),
+                       f"gate JSON carries voice_fit + source_fidelity with fixture artifacts (status {j1['status']})")
+                    ck(j1["voice_fit"] == j2["voice_fit"] and j1["source_fidelity"] == j2["source_fidelity"]
+                       and round(j1["voice_fit"], 3) == j1["voice_fit"],
+                       "gate advisory values deterministic across runs at 3 decimals")
+                    ck((learned / "embed-cache.json").is_file()
+                       and len(json.loads((learned / "embed-cache.json").read_text()).get("entries", {})) == 1,
+                       "gate --source stored exactly one hash-keyed embed-cache entry (bounded disk cache)")
+                except Exception as e:
+                    ck(False, f"gate advisory JSON parse: {e!r}")
+
+                # check 3: classifier trains, parses, scores deterministically, defined empty input
+                train_cmd = [sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "train_voice_classifier.py"),
+                             "--corpus", str(voice_fix / "clean")]
+                r_tr = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
+                ck(r_tr.returncode == 0 and (learned / "voice-classifier.json").is_file(),
+                   f"train_voice_classifier trains on the fixture corpus and writes the artifact "
+                   f"({r_tr.stderr.strip()[:60]})")
+                try:
+                    clf = json.loads((learned / "voice-classifier.json").read_text())
+                    ck(clf.get("buckets") == 65536 and clf.get("hash_algo") == "md5-mod-65536"
+                       and isinstance(clf.get("weights"), dict) and clf.get("weights")
+                       and isinstance(clf.get("bias"), (int, float)) and bool(clf.get("corpus_hash"))
+                       and clf.get("seeder_version") == 1 and isinstance(clf.get("thresholds"), dict),
+                       "voice-classifier.json parses with the documented schema")
+                except Exception as e:
+                    ck(False, f"voice-classifier.json schema: {e!r}")
+                _tc_spec = importlib.util.spec_from_file_location(
+                    "voice_classifier_v110", ROOT / "humanizer" / "learn" / "train_voice_classifier.py")
+                tc = importlib.util.module_from_spec(_tc_spec)
+                _tc_spec.loader.exec_module(tc)
+                user_text = "The scanner reads the config before the tool starts. Save the file after the edit."
+                s1, s2 = tc.score(user_text), tc.score(user_text)
+                s3 = tc.score("In today's rapidly evolving innovation landscape, synergy unlocks seamless "
+                              "productivity at scale. Let's dive into the ecosystem.")
+                ck(s1 is not None and s1 == s2 and 0.0 <= s1["p_ai"] <= 1.0,
+                   f"classifier score() deterministic across calls ({s1})")
+                ck(s3 is not None and s3["p_ai"] > s1["p_ai"],
+                   f"classifier scores AI-shaped prose above the user fixture (p_ai {s1['p_ai']} -> {s3['p_ai']})")
+                r_tr_guard = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
+                ck(r_tr_guard.returncode == 0 and "nothing retrained" in r_tr_guard.stdout,
+                   "classifier hash guard: unchanged inputs -> nothing retrained")
+                empty_dir = tdp / "empty-corpus"
+                empty_dir.mkdir()
+                r_empty = subprocess.run([sys.executable, "-I",
+                                          str(ROOT / "humanizer" / "learn" / "train_voice_classifier.py"),
+                                          "--corpus", str(empty_dir)], capture_output=True, text=True, env=env_base)
+                ck(r_empty.returncode == 0 and "no positive documents" in r_empty.stdout,
+                   "classifier empty-input corpus exits 0 with the defined message")
+
+                # check 4: learn-edit substantial/light/no-match
+                _el_spec = importlib.util.spec_from_file_location(
+                    "edit_learning_v110", ROOT / "humanizer" / "learn" / "edit_learning.py")
+                el = importlib.util.module_from_spec(_el_spec)
+                _el_spec.loader.exec_module(el)
+                delivered = ("The team ships the release pipeline every week and the audit reads the "
+                             "chain from change to evidence.")
+                el.append_delivery(learned, "2026-11-21", el.delivery_hash(delivered), "fixture-target.md")
+                big_edit = ("Our crew ships the release train each week while the review board reads "
+                            "every entry from commit to proof and beyond all quarters.")
+                res_s = el.learn_run(delivered, big_edit, learned)
+                ck(res_s["status"] == "substantial" and res_s["changed_pct"] > 15
+                   and (learned / "edit-delta" / "before").is_dir() and (learned / "edit-delta" / "after").is_dir(),
+                   f"learn-edit substantial: >15% classified, before/after pair written "
+                   f"({res_s['changed_pct']}% changed)")
+                light_edit = delivered.replace("every week", "each week")
+                res_l = el.learn_run(delivered, light_edit, learned)
+                ck(res_l["status"] == "light" and res_l["changed_pct"] <= 15
+                   and (learned / "clean-corpus-index.txt").is_file(),
+                   f"learn-edit light: <=15% classified, corpus index updated ({res_l['changed_pct']}% changed)")
+                idx_lines = (learned / "clean-corpus-index.txt").read_text().splitlines()
+                ck(len(idx_lines) == 1 and idx_lines[0].endswith("edit-confirmed"),
+                   "clean-corpus-index line carries the edit-confirmed provenance tag")
+                res_n = el.learn_run("text never delivered to any surface.",
+                                     "text never delivered to any surface at all.", learned)
+                ck(res_n["status"] == "no_match"
+                   and res_n["message"] == "no matching delivery recorded; nothing learned",
+                   "learn-edit unknown delivery hash -> defined no-match message")
+                r_tr2 = subprocess.run(train_cmd, capture_output=True, text=True, env=env_base)
+                ck(r_tr2.returncode == 0 and "nothing retrained" not in r_tr2.stdout,
+                   "classifier corpus hash covers edit-delta/index: the edit pair triggers retrain")
+
+                # check 2b: gate advisory fields with the classifier artifact present
+                rc_g3, out_g3 = _run_gate()
+                try:
+                    j3 = json.loads(out_g3)
+                    ck("p_ai" in j3 and "voice_delta" in j3 and j3.get("voice_fit") == j1["voice_fit"],
+                       f"gate JSON with the classifier artifact carries p_ai + voice_delta "
+                       f"(advisory; status {j3['status']})")
+                except Exception as e:
+                    ck(False, f"gate classifier JSON parse: {e!r}")
+
+                # check 5: acceptance_check Delta + onnx-absent defined behavior
+                r_bp = subprocess.run([sys.executable, "-I",
+                                       str(ROOT / "humanizer" / "learn" / "build_voice_profile.py"),
+                                       str(voice_fix / "clean"), "--out", str(learned / "profile.json")],
+                                      capture_output=True, text=True, env=env_base)
+                try:
+                    prof = json.loads((learned / "profile.json").read_text())
+                    fw = prof.get("function_words") or {}
+                    ck(r_bp.returncode == 0 and fw.get("docs") and len(fw.get("words", [])) == 60
+                       and bool(fw.get("mean")) and bool(fw.get("stddev")),
+                       "build_voice_profile writes the function_words Burrows' Delta profile (60 words)")
+                except Exception as e:
+                    ck(False, f"profile function_words schema: {e!r}")
+                ac_script = str(ROOT / "humanizer" / "learn" / "acceptance_check.py")
+                r_ac = subprocess.run([sys.executable, "-I", ac_script,
+                                       str(voice_fix / "clean" / "clean-notes.md"),
+                                       "--profile", str(learned / "profile.json")],
+                                      capture_output=True, text=True, env=env_base)
+                ck(r_ac.returncode == 0 and "burrows_delta=" in r_ac.stdout,
+                   f"acceptance_check Delta path prints plain-number output ({r_ac.stdout.strip()[:60]})")
+                r_acj = subprocess.run([sys.executable, "-I", ac_script,
+                                        str(voice_fix / "clean" / "clean-notes.md"),
+                                        "--profile", str(learned / "profile.json"), "--json"],
+                                       capture_output=True, text=True, env=env_base)
+                try:
+                    rows = json.loads(r_acj.stdout)
+                    ck(r_acj.returncode == 0 and isinstance(rows, list) and rows
+                       and (rows[0].get("burrows_delta") is None
+                            or isinstance(rows[0].get("burrows_delta"), (int, float))),
+                       "acceptance_check --json emits a parseable row array "
+                       "(burrows_delta number, or null when the profile has no spread)")
+                except Exception as e:
+                    ck(False, f"acceptance_check --json parse: {e!r}")
+                r_onnx = subprocess.run([sys.executable, "-I", ac_script,
+                                         str(voice_fix / "clean" / "clean-notes.md"),
+                                         "--profile", str(learned / "profile.json"), "--backend", "onnx"],
+                                        capture_output=True, text=True, env=env_base)
+                ck(r_onnx.returncode == 2 and "onnx backend unavailable" in r_onnx.stdout,
+                   "acceptance_check onnx-absent path prints the defined line and exits 2")
+
+                # check 6: voice_fit advisory table (v1.2.0): fail-open with no
+                # profile, profile-mode delta, small-sample n/a spread rule, and
+                # the contract suite (sitefactory parity fixture, gate no-op
+                # byte-pin, stdlib-only). The tool never gates; the contract suite
+                # proves the delivery gate's bytes are unchanged by its presence.
+                vf_script = str(ROOT / "humanizer" / "learn" / "voice_fit.py")
+                # the fail-open probe points at a fresh empty learned dir: by this
+                # point check 5 has already built learned/profile.json
+                env_vf = {**env_base, "VOICE_LEARNED_DIR": str(learned / "absent")}
+                r_vf = subprocess.run([sys.executable, "-I", vf_script, "-"],
+                                      input=clean,
+                                      capture_output=True, text=True, env=env_vf)
+                ck(r_vf.returncode == 0 and r_vf.stdout.startswith("voice fit:")
+                   and "n/a" in r_vf.stdout and "no profile at" in r_vf.stdout,
+                   "voice_fit fail-open: no profile -> advisory table renders, exit 0, n/a delta")
+                r_vfp = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "learn" / "build_voice_profile.py"),
+                                        str(voice_fix / "clean"), str(voice_fix / "tells"),
+                                        "--out", str(learned / "profile-fit.json")],
+                                       capture_output=True, text=True, env=env_base)
+                try:
+                    pf = json.loads((learned / "profile-fit.json").read_text())
+                    pf_docs = pf.get("function_words", {}).get("docs")
+                except Exception as e:
+                    pf, pf_docs = None, None
+                    ck(False, f"voice_fit profile-mode setup JSON: {e!r}")
+                ck(r_vfp.returncode == 0 and pf_docs == 2,
+                   "voice_fit profile-mode setup: 2-document profile built (spread for delta)")
+                if pf_docs == 2:
+                    vf_json = subprocess.run([sys.executable, "-I", vf_script, "-",
+                                              "--profile", str(learned / "profile-fit.json"), "--json"],
+                                             input=clean, capture_output=True, text=True, env=env_base)
+                    try:
+                        jvf = json.loads(vf_json.stdout)
+                        ck(vf_json.returncode == 0 and jvf["reference"] == "profile"
+                           and jvf["burrows_delta"]["copy"] is None
+                           and jvf["candidate"]["word count"] > 0,
+                           "voice_fit profile mode: a short candidate reads n/a under the owned "
+                           "500-word floor (AM-02)")
+                    except Exception as e:
+                        ck(False, f"voice_fit profile-mode JSON: {e!r}")
+                    vf_long = subprocess.run([sys.executable, "-I", vf_script, "-",
+                                              "--profile", str(learned / "profile-fit.json"), "--json"],
+                                             input=(clean + " ") * 40, capture_output=True, text=True,
+                                             env=env_base)
+                    try:
+                        jvfl = json.loads(vf_long.stdout)
+                        ck(vf_long.returncode == 0 and isinstance(jvfl["burrows_delta"]["copy"], float),
+                           "voice_fit profile mode: a 600-word candidate reads a float delta "
+                           "against the built profile (sample stddev + count floor, AM-04/AM-06)")
+                    except Exception as e:
+                        ck(False, f"voice_fit profile-mode long JSON: {e!r}")
+                vf_one = subprocess.run([sys.executable, "-I", vf_script, "-",
+                                         "--samples", str(voice_fix / "clean"), "--json"],
+                                        input=clean, capture_output=True, text=True, env=env_base)
+                try:
+                    jone = json.loads(vf_one.stdout)
+                except Exception:
+                    jone = None
+                ck(vf_one.returncode == 0 and isinstance(jone, dict)
+                   and jone.get("burrows_delta", {}).get("sample_self") is None,
+                   "voice_fit spread rule: a sample corpus too small for leave-one-out reads n/a sample-self")
+                r_ct = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_fit.py")],
+                                      capture_output=True, text=True, env=env_base)
+                tail_ct = (r_ct.stdout or r_ct.stderr or "").strip().splitlines()
+                ck(r_ct.returncode == 0,
+                   f"voice_fit contract suite (sitefactory parity / gate no-op / fail-open / stdlib-only): "
+                   f"{tail_ct[-1] if tail_ct else r_ct.returncode}")
+                r_cb = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_battery.py")],
+                                      capture_output=True, text=True, env=env_base)
+                tail_cb = (r_cb.stdout or r_cb.stderr or "").strip().splitlines()
+                ck(r_cb.returncode == 0,
+                   f"voice_battery contract suite (79-row spec / list sizes / tokenizer sync / goldens / "
+                   f"profile battery section / gate fast core / report shape / stdlib-only): "
+                   f"{tail_cb[-1] if tail_cb else r_cb.returncode}")
+                r_cs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_setup.py")],
+                                      capture_output=True, text=True, env=env_base)
+                tail_cs = (r_cs.stdout or r_cs.stderr or "").strip().splitlines()
+                ck(r_cs.returncode == 0,
+                   f"voice_setup contract suite (level picker goldens / per-situation bands / two-layer "
+                   f"factor shrinkage / CLI exit codes / state files user-local / stdlib-only): "
+                   f"{tail_cs[-1] if tail_cs else r_cs.returncode}")
+                r_hc = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_hc_methods.py")],
+                                      capture_output=True, text=True, env=env_base)
+                tail_hc = (r_hc.stdout or r_hc.stderr or "").strip().splitlines()
+                ck(r_hc.returncode == 0,
+                   f"hc data-contract suite (state bands load at scan / cycling bands advisory / "
+                   f"regenerate chain / learn-write audit / clause 1 gate proof): "
+                   f"{tail_hc[-1] if tail_hc else r_hc.returncode}")
+                r_pdf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_pdf_text.py")],
+                                       capture_output=True, text=True, env=env_base)
+                tail_pdf = (r_pdf.stdout or r_pdf.stderr or "").strip().splitlines()
+                ck(r_pdf.returncode == 0,
+                   f"pdf opt-in extra suite (absent-reader hint / lazy import / graceful-skip "
+                   f"report paths; present-reader paths SKIP without pypdf on the machine): "
+                   f"{tail_pdf[-1] if tail_pdf else r_pdf.returncode}")
+                r_xos = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_cross_os.py")],
+                                       capture_output=True, text=True, env=env_base)
+                tail_xos = (r_xos.stdout or r_xos.stderr or "").strip().splitlines()
+                ck(r_xos.returncode == 0,
+                   f"cross-OS contract suite (AST encoding law / EOL-invariant hash guards / "
+                   f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
+                   f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
+                   f"{tail_xos[-1] if tail_xos else r_xos.returncode}")
+            finally:
+                for k, v in saved_env.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    # --- Passive harvest loop (wave G6, rule 15) ---------------------------------
+    # The hook is consent-gated and default OFF: with no harvest settings the
+    # subprocess exits 0 silently and writes nothing. The 'aphorism' band is the
+    # only band kind that can change a fail line: with the band present the gate
+    # uses the approved budget, without it the embedded lines stand. No harvested
+    # pool text or band-approval payload may be tracked anywhere (the learned
+    # dir check above already guards humanizer/learned/; this one is repo-wide).
+    harvest_py = ROOT / "humanizer" / "hooks" / "harvest.py"
+    harvest_mod = None
+    try:
+        _h_spec = importlib.util.spec_from_file_location("harvest_verify", harvest_py)
+        harvest_mod = importlib.util.module_from_spec(_h_spec)
+        _h_spec.loader.exec_module(harvest_mod)
+        ck(hasattr(harvest_mod, "main"), "harvest.py importable with main() (wave G6)")
+    except Exception as e:
+        ck(False, f"harvest.py importable with main() (wave G6): {e!r}")
+    if harvest_mod is not None:
+        with tempfile.TemporaryDirectory() as td:
+            tdp = pathlib.Path(td)
+            learned = tdp / "learned"
+            (learned / "state").mkdir(parents=True)
+            env_g6 = {**os.environ, "VOICE_LEARNED_DIR": str(learned),
+                      "HERMES_HOME": str(tdp / "hermes"),
+                      "VOICE_GATE_LOG": str(tdp / "gate.log")}
+            try:
+                before = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
+                r = subprocess.run([sys.executable, "-I", str(harvest_py)],
+                                   capture_output=True, text=True, env=env_g6)
+                after = sorted(str(p.relative_to(learned)) for p in learned.rglob("*"))
+                ck(r.returncode == 0 and r.stdout == "" and r.stderr == "" and before == after,
+                   "harvest flag off: exit 0, silent, zero writes (default-OFF consent gate)")
+                (learned / "state" / "setup.json").write_text(json.dumps(
+                    {"harvest": {"enabled": True}}))
+                r2 = subprocess.run([sys.executable, "-I", str(harvest_py)],
+                                    capture_output=True, text=True, env=env_g6)
+                ck(r2.returncode == 0 and r2.stdout == "" and r2.stderr == "",
+                   "harvest enabled without accepted input: silent no-op")
+            except Exception as e:
+                ck(False, f"harvest consent gate subprocess: {e!r}")
+            # budget-override band at the gate: present -> new budget; absent -> old lines
+            two_kickers = "Ship it.\n\nNo pain, no gain."
+            try:
+                env_gate = {**env_g6, "VOICE_GATE_VECTOR": "off"}
+                g_old = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
+                                        "--surface", "public"], input=two_kickers,
+                                       capture_output=True, text=True, env=env_gate)
+                ck(g_old.returncode == 4,
+                   "aphorism band absent: the embedded budget fails the 2-kicker text (exit 4)")
+                st = tdp / "state-aphorism.json"
+                st.write_text(json.dumps({"format": 1, "sources": {"harvest-bands": {"bands": {
+                    "aphorism": {"max_per_section": 2, "max_per_piece": 6}}}}}))
+                g_new = subprocess.run([sys.executable, "-I", str(ROOT / "humanizer" / "hooks" / "gate.py"),
+                                        "--surface", "public"], input=two_kickers,
+                                       capture_output=True, text=True,
+                                       env={**env_gate, "VOICE_RULES_STATE": str(st)})
+                ck(g_new.returncode == 0,
+                   "aphorism band present: the approved budget passes the same text (exit 0)")
+            except Exception as e:
+                ck(False, f"aphorism budget-band gate subprocess: {e!r}")
+    tracked_g6 = [t for t in (t.decode("utf-8", "replace") for t in
+                              subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
+                                             capture_output=True).stdout.split(b"\x00") if t)
+                  if "/pool/" in t or t.endswith("band-approvals.json")]
+    ck(not tracked_g6,
+       "no harvested pool text or band-approval payload tracked anywhere (wave G6 privacy) "
+       + str(tracked_g6[:5]))
+    r_g6 = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_g6_harvest.py")],
+                          capture_output=True, text=True, env={**os.environ})
+    tail_g6 = (r_g6.stdout or r_g6.stderr or "").strip().splitlines()
+    ck(r_g6.returncode == 0,
+       f"g6 passive-harvest contract suite (consent gate / provenance append / deterministic "
+       f"rebuild / advisory refresh / re-approval flow / privacy / stdlib-only): "
+       f"{tail_g6[-1] if tail_g6 else r_g6.returncode}")
+    r_ccs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_coverage_contract.py")],
+                           capture_output=True, text=True, env={**os.environ})
+    tail_ccs = (r_ccs.stdout or r_ccs.stderr or "").strip().splitlines()
+    ck(r_ccs.returncode == 0,
+       f"coverage-contract suite (real-file green / row-removal, count-drift, status-flip, "
+       f"stale-name mutation determinism / pointer resolution / stdlib-only checker): "
+       f"{tail_ccs[-1] if tail_ccs else r_ccs.returncode}")
+
+else:
+    ck(True, "contract suites SKIPPED (--fast): deferred to pre-push + CI full verify")
 
 readme = (ROOT / "README.md").read_text()
 ck("`humanizer/`" in readme, "README indexes humanizer plugin")
@@ -1239,7 +1249,9 @@ for doc in ("catalog.md", "PROVENANCE.md"):
 uxr = ROOT / "uxr-plugin"
 #: parity harness at repo level; not in the installed plugin
 uxr_tests = ROOT / "tests"
-if uxr.is_dir() and uxr_tests.is_dir():
+if FAST:
+    ck(True, "uxr-plugin golden parity tests SKIPPED (--fast): deferred to pre-push + CI")
+elif uxr.is_dir() and uxr_tests.is_dir():
     parity = subprocess.run([sys.executable, str(uxr_tests / "test_parity.py")],
                             capture_output=True, text=True, cwd=str(uxr))
     tail = ((parity.stdout or "") + (parity.stderr or "")).strip().splitlines()
