@@ -39,6 +39,25 @@ E. usage: a missing draft, a replacements file that is not JSON, JSON
    that is not an array, and a record with a missing key all exit 2.
 F. zero records: an empty array applies trivially (exit 0, the draft
    bytes unchanged).
+G. protected-capture pre-check (wave 6, AM-16; preserve.py's own shapes,
+   single source of truth):
+   1. A record whose old span deletes a number capture -> exit 2, one
+      plain stderr line naming the record's array index and the
+      "number" class; the draft bytes stay byte-identical; no output
+      file. A clean higher-offset record does not rescue the batch.
+   2. The same number present in both spans -> exit 0 (count-aware).
+   3. The new span ADDS a number -> exit 0 (adding is safe).
+   4. A changed number (5 -> 9) is a lost capture -> exit 2.
+   5. A span intersecting a bold / link / heading span of the current
+      text -> exit 2 with that class named.
+   6. Determinism: two runs on identical inputs print byte-identical
+      rejection lines.
+H. ordering with the mismatch law: per record the offset match runs
+   FIRST, then the protected check; records walk in descending offset
+   order, fail-fast. A stale `old` on a protected span reports the
+   mismatch (never a protected line); two offending records name the
+   first one in APPLICATION order (highest offset first), by array
+   index; a violation anywhere leaves the file untouched.
 """
 import json
 import pathlib
@@ -232,6 +251,139 @@ r = run_splice(DRAFT, [])
 ck(r.returncode == 0
    and r.out_path.read_bytes() == DRAFT.encode("utf-8"),
    "F1: an empty array applies trivially (exit 0, draft bytes unchanged)",
+   f"exit={r.returncode}")
+r.td.cleanup()
+
+# ---- G. protected-capture pre-check (wave 6, AM-16) ----
+
+# Numbers, bold, a link, and a heading in one draft; every shape is
+# preserve.py's own (the tool imports them - single source of truth).
+PROT = ("The relay runs at 5 ms and the buffer holds 3 GB.\n\n"
+        "Read **the spec** before the audit. See the [guide]"
+        "(https://example.com/x) now.\n\n"
+        "## Field notes\n\nDone.")
+
+prot_records = [
+    {"offset": PROT.index("Done."), "old": "Done.", "new": "Ended."},
+    {"offset": PROT.index("5 ms"), "old": "5 ms", "new": "some ms"},
+]
+r = run_splice(PROT, prot_records)
+ck(r.returncode == 2
+   and r.draft_path.read_bytes() == PROT.encode("utf-8")
+   and not r.out_path.exists()
+   and r.stderr.strip().endswith("splice: replacement record 1 touches"
+                                 " protected number captures; nothing"
+                                 " written (all-or-nothing)"),
+   "G1: a record whose old span deletes a number exits 2 pre-splice;"
+   " one plain stderr line names the record index and the capture class;"
+   " the draft bytes stay byte-identical and no output file appears"
+   " (a clean higher-offset record does not rescue the batch)",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+same_number = [{"offset": PROT.index("5 ms"),
+                "old": "5 ms", "new": "about 5 ms"}]
+r = run_splice(PROT, same_number)
+ck(r.returncode == 0
+   and r.out_path.read_text(encoding="utf-8").count("about 5 ms") == 1,
+   "G2: the same number present in both spans exits 0 (the multiset"
+   " compare is count-aware, not equality)",
+   f"exit={r.returncode}")
+r.td.cleanup()
+
+adds_number = [{"offset": PROT.index("The relay"),
+                "old": "The relay", "new": "The relay 7"}]
+r = run_splice(PROT, adds_number)
+ck(r.returncode == 0
+   and r.out_path.read_text(encoding="utf-8").count("The relay 7") == 1,
+   "G3: the new span adding a number exits 0 (adding is safe)",
+   f"exit={r.returncode}")
+r.td.cleanup()
+
+changed_number = [{"offset": PROT.index("5 ms"),
+                   "old": "5 ms", "new": "9 ms"}]
+r = run_splice(PROT, changed_number)
+ck(r.returncode == 2 and "number" in r.stderr,
+   "G4: a changed number (5 -> 9) is a lost capture -> exit 2",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+bold_case = [{"offset": PROT.index("**the"),
+              "old": "**the", "new": "**a"}]
+r = run_splice(PROT, bold_case)
+ck(r.returncode == 2 and "bold" in r.stderr and "record 0" in r.stderr,
+   "G5a: a span intersecting a bold span exits 2 with the bold class"
+   " named",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+link_case = [{"offset": PROT.index("[guide]"),
+              "old": "[guide]", "new": "[doc]"}]
+r = run_splice(PROT, link_case)
+ck(r.returncode == 2 and "link" in r.stderr,
+   "G5b: a span intersecting a link span exits 2 with the link class"
+   " named",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+heading_case = [{"offset": PROT.index("## Field"),
+                 "old": "## Field", "new": "## Site"}]
+r = run_splice(PROT, heading_case)
+ck(r.returncode == 2 and "heading" in r.stderr,
+   "G5c: a span intersecting a heading span exits 2 with the heading"
+   " class named",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+errs = []
+for _ in range(2):
+    r = run_splice(PROT, prot_records)
+    errs.append(r.stderr)
+    r.td.cleanup()
+ck(errs[0] == errs[1] and bool(errs[0].strip()),
+   "G6: two runs on identical inputs print byte-identical rejection"
+   " lines (deterministic)")
+
+# ---- H. ordering: offset match first, then protected check, descending ----
+
+stale_and_protected = [
+    {"offset": PROT.index("5 ms"), "old": "NOT THERE", "new": "x"},
+]
+r = run_splice(PROT, stale_and_protected)
+ck(r.returncode == 2
+   and "did not match the draft" in r.stderr
+   and "touches protected" not in r.stderr,
+   "H1: the offset match runs first - a stale `old` on a protected span"
+   " reports the mismatch, never a protected line",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+# two offenders: the bold record sits at the HIGHER offset (array index
+# 0), the number record at the lower offset (array index 1); the
+# descending application order must name the bold record first
+two_offenders = [
+    {"offset": PROT.index("**the"), "old": "**the", "new": "**a"},
+    {"offset": PROT.index("3 GB"), "old": "3 GB", "new": "many GB"},
+]
+r = run_splice(PROT, two_offenders)
+ck(r.returncode == 2 and "record 0" in r.stderr and "bold" in r.stderr
+   and "number" not in r.stderr.split("record 0")[0],
+   "H2: two offending records name the FIRST one in descending"
+   " application order (highest offset first), by array index",
+   f"exit={r.returncode} stderr={r.stderr.strip()!r}")
+r.td.cleanup()
+
+violating_low = [
+    {"offset": PROT.index("Done."), "old": "Done.", "new": "Ended."},
+    {"offset": PROT.index("3 GB"), "old": "3 GB", "new": "many GB"},
+]
+r = run_splice(PROT, violating_low)
+ck(r.returncode == 2
+   and r.draft_path.read_bytes() == PROT.encode("utf-8")
+   and not r.out_path.exists(),
+   "H3: a violation on the lowest-offset record leaves the draft"
+   " untouched even though the higher-offset record was clean"
+   " (all-or-nothing)",
    f"exit={r.returncode}")
 r.td.cleanup()
 

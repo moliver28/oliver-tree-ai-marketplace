@@ -88,8 +88,8 @@ nothing runs at install time except the host's own plugin loader.
   model, and the model answers with replacement phrases that
   `hooks/apply_replacements.py` splices byte-exactly (all-or-nothing). The
   ranker `learn/repair_rank.py` orders the contract; with `--offsets` it also
-  emits each match's offset + length for the splice. A mechanical pass counts
-  as a revision round under the revise-loop cap, same as a model pass.
+  emits each match's offset + length for the splice. The mechanical fix
+  pass is not a revision; the revision cap counts model passes only.
   preserve.py guards the protected material after every pass, mechanical
   passes included. The full contracts live in `hooks/HOOKS.md`.
 - `/voice` applies the profile and gates the result. `/voice --dry` gates the

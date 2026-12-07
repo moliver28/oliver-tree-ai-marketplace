@@ -113,10 +113,11 @@ PLUGIN_JSON = PLUGIN_DIR / ".claude-plugin" / "plugin.json"
 CHANGELOG = PLUGIN_DIR / "CHANGELOG.md"
 VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 
-# EOL-normalized sha256 pins: the four frozen gate-path files stay
-# byte-identical to the develop head this build cut from (f86b2fe).
+# EOL-normalized sha256 pins: gate.py moved in wave 6 (the advisory_lines
+# key); voice_check.py, voice_tells.py, and commands/voice.md stay
+# byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "eb0a00990c62e138f809c828d9c1864ec678b9c3eda726f3864502ce6535c091",
+    "gate.py": "27ee7d7f6a5ba2d4872db767388482c43fa79ee5f5038ab255f63f65536b4d9f",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }

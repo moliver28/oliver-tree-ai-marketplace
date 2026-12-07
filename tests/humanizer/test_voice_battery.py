@@ -560,7 +560,9 @@ with tempfile.TemporaryDirectory() as td:
 # 8 + 9. stdlib-only import pins ------------------------------------------------
 for name, path, allowed in (
         ("voice_battery", PLUGIN_DIR / "learn" / "voice_battery.py", ALLOWED_IMPORTS),
-        ("voice_battery_core", PLUGIN_DIR / "learn" / "voice_battery_core.py", {"re", "zlib"}),
+        # voice_battery_core: math joined in wave 6 (math.isfinite is the
+        # ruling's mandated consumer-side band validation; AM-17 law).
+        ("voice_battery_core", PLUGIN_DIR / "learn" / "voice_battery_core.py", {"math", "re", "zlib"}),
         ("voice_battery_report", PLUGIN_DIR / "learn" / "voice_battery_report.py", ALLOWED_IMPORTS_REPORT)):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     imported = set()

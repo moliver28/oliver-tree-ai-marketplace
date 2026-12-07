@@ -122,6 +122,14 @@ surfaces; every step fails open, so absent artifacts simply mean absent fields):
   (learn/train_voice_classifier.py) when learned/voice-classifier.json exists.
   Advisory only in 1.1.0: the classifier NEVER blocks delivery by itself;
   threshold action comes after the owner reviews score distributions.
+- "advisory_lines" (wave 6; athena ruling 2026-12-07, learned-bands-only
+  AM-17): at most 5 per-paragraph stylometry advisory lines (the MATTR-50
+  word-variety floor row R-V1 and the stop-list share ceiling row R-F1,
+  computed in learn/voice_battery_core.py), present only when a valid
+  learned band (k >= 10) resolves for this scan's situation and something
+  fires. Advisory data only: never a fail line, never in reported,
+  instruction, findings, or _family_of; pass/fail and every existing byte
+  of the row are unchanged.
 
 ASD-STE100 layer (simplified-technical-English checks, keep rules minimal and mechanical):
 S1 sentence length: no sentence over 20 words.
@@ -720,7 +728,19 @@ def _classifier_score(text):
         _log_gate("classifier_skip", {"err": repr(e)})
         return None
 
-def _advisory_signals(raw, source_path, battery_mod=None):
+def _advisory_band(bands, name, situation):
+    """Band resolution at scan time (wave-6 ruling section 3): the
+    per-situation band "name@situation" first, else the bare "name",
+    else None (the advisory row is suppressed entirely - learned-bands-
+    only, AM-17; there are no embedded defaults)."""
+    band = bands.get("%s@%s" % (name, situation))
+    if band is None:
+        band = bands.get(name)
+    return band if isinstance(band, dict) else None
+
+
+def _advisory_signals(raw, source_path, battery_mod=None, situation="public",
+                      profile="public"):
     """Zero-token advisory fields for the gate JSON (both surfaces). Every
     step fails open: absent artifacts or no embedder -> absent fields.
     Wave H-C adds two band-gated advisory fields (they appear only when the
@@ -728,7 +748,18 @@ def _advisory_signals(raw, source_path, battery_mod=None):
     byte-identical while uncalibrated; neither ever changes pass/fail):
     cycling_pairs (family 11, chunk-pair divergence on the existing chunk
     vectors and content sets) and compression_profile (family support,
-    per-paragraph zlib profile)."""
+    per-paragraph zlib profile).
+    Wave 6 adds the two per-paragraph stylometry rows as the ONE additive
+    key "advisory_lines" (absent when no band binds or nothing fires):
+    word_variety_lines (the MATTR-50 floor row) and function_rate_lines
+    (the stop-list share ceiling row) from learn/voice_battery_core.py,
+    resolved against the scan's situation (the @situation band first, then
+    the bare band). Learned-bands-only (AM-17): an absent or invalid band
+    suppresses the key entirely. The lines ride pass, fail, and skip rows,
+    never enter reported/instruction/findings/_family_of, and never change
+    pass/fail. At most 5 lines per scan, lowest paragraph index first
+    (within one paragraph the word-variety row precedes the function-rate
+    row)."""
     if not _TELLS_OK:
         return {}
     advisory = {}
@@ -768,6 +799,24 @@ def _advisory_signals(raw, source_path, battery_mod=None):
                                              "preview": preview}
     except Exception as e:
         _log_gate("vec_skip", {"err": f"hc advisory: {e!r}"})
+    # Wave 6 advisory rows: fail-open, own try block (a row failure never
+    # touches the H-C fields above, and no failure here ever fails the
+    # scan - the _battery_layer precedent).
+    try:
+        bands = (tells.effective_rules().get("bands") or {})
+        rows = []
+        if battery_mod is not None:
+            wband = _advisory_band(bands, "word_variety", situation)
+            if wband is not None:
+                rows.extend(battery_mod.word_variety_lines(raw, wband, profile))
+            fband = _advisory_band(bands, "function_rate", situation)
+            if fband is not None:
+                rows.extend(battery_mod.function_rate_lines(raw, fband, profile))
+        if rows:
+            rows.sort(key=lambda t: t[0])  # lowest paragraph index first
+            advisory["advisory_lines"] = [line for _idx, line in rows[:5]]
+    except Exception as e:
+        _log_gate("vec_skip", {"err": f"advisory rows: {e!r}"})
     return advisory
 
 def main():
@@ -888,7 +937,8 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
-    advisory.update(_advisory_signals(raw, source_path, battery_mod))
+    advisory.update(_advisory_signals(raw, source_path, battery_mod,
+                                      situation, profile))
     # Instrument stamp (AM-15) + whole-output word count (P3 floor law): both
     # computed once per scan, in-memory + cached file digests, so the timing
     # caps hold. The stamp rides every row; the word count rides the fail row
