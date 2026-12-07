@@ -5,7 +5,7 @@ Contract (token economy):
 - Deterministic scan only (regex tell scan from hooks/voice_tells.py + an ASD-STE100 layer + the battery fast core of learn/voice_battery_core.py). Zero LLM tokens to evaluate.
 - Surfaces: --surface public (default: tell scan + STE) or --surface chat (STE always enforced; the onboarding STE row decides whether public mode also carries STE).
 - PASS: emit {"status": "pass", "tokens_to_model": 0} and stop. The model is never re-engaged.
-- FAIL: emit the violated pattern labels (one line each, max 5) with nearby context, plus one instruction
+- FAIL: emit the violated pattern labels (one line each, at most 7) with nearby context, plus one instruction
   block: patch in place, do not regenerate, do not re-emit the full text. One fix line per distinct pattern.
 - DOMAIN CLASSES (issue #163; additive, flag-only): one pre-scan pass tags every pattern finding with a
   domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
@@ -147,7 +147,11 @@ try:
 except Exception:
     _TELLS_OK = False
 
-MAX_PATTERNS = 5
+# One line per break, at most 7 reported lines: the short-text A/B wave
+# (k=40, raw 0/40 -> final 13/40) showed family grouping named one break per
+# family per pass while the failing L2 drafts carry 6-11 breaks, so two
+# passes could not clear them.
+MAX_PATTERNS = 7
 
 # Gate mode (issue #164): the findings posture for this pass. One env key,
 # exactly three values, default warn. improve resolves to warn here (the
@@ -621,9 +625,10 @@ def _battery_layer(raw):
     budget) and run its fast core: token loop, sentence block, paragraph
     block, character counts in one pass (no diversity index, no profile
     distance). The gate turns only the L10-1 marker-word hits into gate
-    hits, one line per distinct word; the family dedup below collapses
-    them to at most ONE fail line, never a sixth, and the pass line stays
-    byte-identical. The aphorism budget lines follow the same dedup law:
+    hits, one line per distinct word; the report cap (at most
+    MAX_PATTERNS lines, one per break) bounds the total, and the pass
+    line stays byte-identical. The aphorism budget lines follow the same
+    per-break law:
     the mechanical counter enforces the skill's own budget (max one kicker
     per section, at most three per piece), with the learned-state
     'aphorism' band as the budget override after the user approves the
@@ -819,8 +824,9 @@ def main():
     except Exception:
         pass
     # battery fast core (L10-1 marker words) + aphorism budget (family 35),
-    # both surfaces; family dedup below caps each contribution at one fail
-    # line, and the pass line stays byte-identical.
+    # both surfaces; their hits report as per-break lines like every other
+    # hit (one line per distinct marker word, one line per over-budget
+    # section), and the pass line stays byte-identical.
     battery_hits, aphorism_hits, battery_mod = _battery_layer(raw)
     hits = list(hits) + battery_hits + aphorism_hits
     # Voice-rules layer (daneel_style_rules.yaml adapter): the local voice rules
@@ -901,11 +907,7 @@ def main():
                           "tokens_to_model": 0, **stamp, **advisory,
                           "suppressed_count": len(sup_hits), "findings": rows}))
         return 0
-    family = {}
-    for h in hits:
-        key = " ".join(h.split("(")[0].split()[:2])
-        family.setdefault(key, h)
-    reported = list(family.values())[:MAX_PATTERNS]
+    reported = hits[:MAX_PATTERNS]
     # Suppressed findings keep their instruction lines, visibly tagged; an
     # unsuppressed line is byte-identical to the pre-exceptions line.
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")
