@@ -518,7 +518,7 @@ with tempfile.TemporaryDirectory() as td:
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.14.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.15.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
     # per-hit repair naming pins (1.14.0, short-text wave): one instruction line
@@ -560,7 +560,9 @@ with tempfile.TemporaryDirectory() as td:
 # 8 + 9. stdlib-only import pins ------------------------------------------------
 for name, path, allowed in (
         ("voice_battery", PLUGIN_DIR / "learn" / "voice_battery.py", ALLOWED_IMPORTS),
-        ("voice_battery_core", PLUGIN_DIR / "learn" / "voice_battery_core.py", {"re", "zlib"}),
+        # voice_battery_core: math joined in wave 6 (math.isfinite is the
+        # ruling's mandated consumer-side band validation; AM-17 law).
+        ("voice_battery_core", PLUGIN_DIR / "learn" / "voice_battery_core.py", {"math", "re", "zlib"}),
         ("voice_battery_report", PLUGIN_DIR / "learn" / "voice_battery_report.py", ALLOWED_IMPORTS_REPORT)):
     tree = ast.parse(path.read_text(encoding="utf-8"))
     imported = set()

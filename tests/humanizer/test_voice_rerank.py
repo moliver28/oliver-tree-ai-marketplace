@@ -113,7 +113,7 @@ COST_LINE = "Best-of-n: this flag runs n model passes, not one."
 # EOL-normalized sha256 pins: the three gate files must stay byte-identical
 # to the develop head this wave cut from (47fef71, the #188 fix merge).
 GATE_SHA = {
-    "gate.py": "b905c229dbfc685e08082ee5d66b61ec03b51b22d91211f15ad063b883ef8b06",
+    "gate.py": "eb0a00990c62e138f809c828d9c1864ec678b9c3eda726f3864502ce6535c091",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
@@ -527,12 +527,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.14.0"},
+ck(versions == {"1.15.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.11.0 entry")
-ck('"1.14.0"' in verify_src,
+ck('"1.15.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # the default-flow pin: the refreshed #166 fixtures carry the new flag block,

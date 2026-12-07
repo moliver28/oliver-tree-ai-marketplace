@@ -104,10 +104,11 @@ FIXTURE_SKILL = HERE / "fixtures" / "default_flow_skill.md"
 DISCLOSURE = ("Contextual review: this step sends the draft text to "
               "the session model provider.")
 
-# EOL-normalized sha256 pins: the three gate files must stay byte-identical
-# to the develop head this wave cut from (5d5ca25, the #183 merge).
+# EOL-normalized sha256 pins: gate.py moved in wave 6 (the advisory_lines
+# key); voice_check.py and voice_tells.py stay byte-identical to the wave-6
+# base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b905c229dbfc685e08082ee5d66b61ec03b51b22d91211f15ad063b883ef8b06",
+    "gate.py": "27ee7d7f6a5ba2d4872db767388482c43fa79ee5f5038ab255f63f65536b4d9f",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }

@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory() as td:
     r = run_gate(tdp, None, path=f)
     ck(r.returncode == 0 and r.stdout.strip()
        == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.14.0", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}}',
        "absent: the unset key keeps the exact plain pass JSON on a --file run",
@@ -337,7 +337,7 @@ with tempfile.TemporaryDirectory() as td:
         r_c = run_gate(tdp, cfg, path=f2)
         ck(r_c.returncode == 0 and r_c.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.14.0", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}}',
            "lines: the human pass line stays byte-identical under an active "

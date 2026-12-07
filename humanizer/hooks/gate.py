@@ -15,7 +15,7 @@ Contract (token economy):
   three values, default warn:
     warn    findings raised once. The default; byte-identical to the pre-mode gate.
     improve the /voice revise-loop mode. It resolves to warn HERE (findings raised once per scan);
-            the loop and its two-revision cap live in the command flow with hooks/revise.py,
+            the loop and its mass-aware revision cap live in the command flow with hooks/revise.py,
             never in this hook. Zero model tokens on the gate path either way.
     skip    findings suppressed for this pass. The scan still runs; the gate answers exit 0 with
             {"status": "skip", "hit_count": N, ...}: a skipped pass is visibly a skipped pass,
@@ -122,6 +122,14 @@ surfaces; every step fails open, so absent artifacts simply mean absent fields):
   (learn/train_voice_classifier.py) when learned/voice-classifier.json exists.
   Advisory only in 1.1.0: the classifier NEVER blocks delivery by itself;
   threshold action comes after the owner reviews score distributions.
+- "advisory_lines" (wave 6; athena ruling 2026-12-07, learned-bands-only
+  AM-17): at most 5 per-paragraph stylometry advisory lines (the MATTR-50
+  word-variety floor row R-V1 and the stop-list share ceiling row R-F1,
+  computed in learn/voice_battery_core.py), present only when a valid
+  learned band (k >= 10) resolves for this scan's situation and something
+  fires. Advisory data only: never a fail line, never in reported,
+  instruction, findings, or _family_of; pass/fail and every existing byte
+  of the row are unchanged.
 
 ASD-STE100 layer (simplified-technical-English checks, keep rules minimal and mechanical):
 S1 sentence length: no sentence over 20 words.
@@ -208,6 +216,33 @@ def _family_of(hit):
         except Exception:
             pass
     return hit.split(" (")[0]
+
+
+def _weave(hits, cap):
+    """One hit per family per round (families in first-appearance order),
+    until cap lines. Keeps every family at least one named line per pass,
+    so tail families (battery marker, humanizer 35) are named even when
+    STE mass exceeds the 7-line cap (2026-12-06 diagnosis: h35 20 raw
+    hits never named on L4)."""
+    queues = {}
+    for h in hits:
+        queues.setdefault(_family_of(h), []).append(h)
+    fams = list(queues)  # dict insertion order = family first-appearance order
+    out = []
+    rnd = 0
+    while len(out) < cap:
+        moved = False
+        for f in fams:
+            if len(out) >= cap:
+                break
+            q = queues[f]
+            if rnd < len(q):
+                out.append(q[rnd])
+                moved = True
+        if not moved:
+            break
+        rnd += 1
+    return out
 
 
 def _registered_families():
@@ -519,6 +554,16 @@ profile = "public"  # public | resume (ATS exemptions, humanizer-skill condition
 S6_ADVERBS = r"\b(very|really|basically|actually|literally|definitely|certainly)\b"
 S4_FILLER = r"\b(in order to|it should be noted that|it is important to note that|is used to)\b"
 S3_PASSIVE = r"\b(is|are|was|were|be|been|being)\s+\w+(?:ed|en)\b"
+S5_NON_PARTICIPLES = frozenset((
+    "anything", "building", "booking", "ceiling", "cooling", "during",
+    "everything", "fitting", "flooring", "heating", "loading", "listening",
+    "morning", "nothing", "pairing", "printing", "recycling", "shipping",
+    "spring", "thing", "wedding",
+))
+S3_NON_PARTICIPLES = frozenset((
+    "eighteen", "eleven", "fifteen", "fourteen", "nineteen", "often", "open",
+    "seven", "seventeen", "sixteen", "ten", "then", "thirteen", "when",
+))
 
 def ste_hits(text):
     hits = []
@@ -559,7 +604,9 @@ def ste_hits(text):
             if wc > S1_MAX_WORDS and not exempt:
                 hits.append(f"S1 sentence over {S1_MAX_WORDS} words ({wc}) (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
-            if len(re.findall(r"\b\w+ing\b", s)) >= 2:
+            # S5 counts present participles only (S5_NON_PARTICIPLES = noun/function-word
+            # -ing forms; 2026-12-06 diagnosis: 40 of 66 visible tokens were noun/function uses).
+            if sum(1 for t in re.findall(r"\b\w+ing\b", s) if t.lower() not in S5_NON_PARTICIPLES) >= 2:
                 hits.append(f"S5 two or more -ing forms in one sentence (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
             if exempt:
@@ -570,6 +617,9 @@ def ste_hits(text):
                 (S6_ADVERBS, "S6 vague intensifier", "S6 delete the vague intensifier or state the degree concretely."),
             ):
                 for m in re.finditer(rx, s, re.IGNORECASE):
+                    # S3 passive needs a participle tail (S3_NON_PARTICIPLES); 'is when'/'is open' are not passive.
+                    if rx is S3_PASSIVE and m.group(0).split()[-1].lower() in S3_NON_PARTICIPLES:
+                        continue
                     hits.append(f"{tag} (para {pi+1}, sent {si+1} near: '..." + s[max(0,m.start()-15):m.end()+15] + "...') [fix: " + fixnote + "]")
                     break
             if re.search(r"\b(this|these)\s+(?![a-z])", s):
@@ -678,7 +728,19 @@ def _classifier_score(text):
         _log_gate("classifier_skip", {"err": repr(e)})
         return None
 
-def _advisory_signals(raw, source_path, battery_mod=None):
+def _advisory_band(bands, name, situation):
+    """Band resolution at scan time (wave-6 ruling section 3): the
+    per-situation band "name@situation" first, else the bare "name",
+    else None (the advisory row is suppressed entirely - learned-bands-
+    only, AM-17; there are no embedded defaults)."""
+    band = bands.get("%s@%s" % (name, situation))
+    if band is None:
+        band = bands.get(name)
+    return band if isinstance(band, dict) else None
+
+
+def _advisory_signals(raw, source_path, battery_mod=None, situation="public",
+                      profile="public"):
     """Zero-token advisory fields for the gate JSON (both surfaces). Every
     step fails open: absent artifacts or no embedder -> absent fields.
     Wave H-C adds two band-gated advisory fields (they appear only when the
@@ -686,7 +748,18 @@ def _advisory_signals(raw, source_path, battery_mod=None):
     byte-identical while uncalibrated; neither ever changes pass/fail):
     cycling_pairs (family 11, chunk-pair divergence on the existing chunk
     vectors and content sets) and compression_profile (family support,
-    per-paragraph zlib profile)."""
+    per-paragraph zlib profile).
+    Wave 6 adds the two per-paragraph stylometry rows as the ONE additive
+    key "advisory_lines" (absent when no band binds or nothing fires):
+    word_variety_lines (the MATTR-50 floor row) and function_rate_lines
+    (the stop-list share ceiling row) from learn/voice_battery_core.py,
+    resolved against the scan's situation (the @situation band first, then
+    the bare band). Learned-bands-only (AM-17): an absent or invalid band
+    suppresses the key entirely. The lines ride pass, fail, and skip rows,
+    never enter reported/instruction/findings/_family_of, and never change
+    pass/fail. At most 5 lines per scan, lowest paragraph index first
+    (within one paragraph the word-variety row precedes the function-rate
+    row)."""
     if not _TELLS_OK:
         return {}
     advisory = {}
@@ -726,6 +799,24 @@ def _advisory_signals(raw, source_path, battery_mod=None):
                                              "preview": preview}
     except Exception as e:
         _log_gate("vec_skip", {"err": f"hc advisory: {e!r}"})
+    # Wave 6 advisory rows: fail-open, own try block (a row failure never
+    # touches the H-C fields above, and no failure here ever fails the
+    # scan - the _battery_layer precedent).
+    try:
+        bands = (tells.effective_rules().get("bands") or {})
+        rows = []
+        if battery_mod is not None:
+            wband = _advisory_band(bands, "word_variety", situation)
+            if wband is not None:
+                rows.extend(battery_mod.word_variety_lines(raw, wband, profile))
+            fband = _advisory_band(bands, "function_rate", situation)
+            if fband is not None:
+                rows.extend(battery_mod.function_rate_lines(raw, fband, profile))
+        if rows:
+            rows.sort(key=lambda t: t[0])  # lowest paragraph index first
+            advisory["advisory_lines"] = [line for _idx, line in rows[:5]]
+    except Exception as e:
+        _log_gate("vec_skip", {"err": f"advisory rows: {e!r}"})
     return advisory
 
 def main():
@@ -846,7 +937,8 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
-    advisory.update(_advisory_signals(raw, source_path, battery_mod))
+    advisory.update(_advisory_signals(raw, source_path, battery_mod,
+                                      situation, profile))
     # Instrument stamp (AM-15) + whole-output word count (P3 floor law): both
     # computed once per scan, in-memory + cached file digests, so the timing
     # caps hold. The stamp rides every row; the word count rides the fail row
@@ -907,7 +999,7 @@ def main():
                           "tokens_to_model": 0, **stamp, **advisory,
                           "suppressed_count": len(sup_hits), "findings": rows}))
         return 0
-    reported = hits[:MAX_PATTERNS]
+    reported = _weave(hits, MAX_PATTERNS)
     # Suppressed findings keep their instruction lines, visibly tagged; an
     # unsuppressed line is byte-identical to the pre-exceptions line.
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")

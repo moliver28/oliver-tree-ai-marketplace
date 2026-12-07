@@ -3,9 +3,9 @@
 item 4).
 
 When the delivery gate fails, the /voice command flow runs this ranker
-once on the gate's fail JSON plus the draft text, repairs the rank-1
-instruction in ONE targeted pass, then re-gates; the remaining lines
-report as leftovers. One run = one ordered repair contract, stdout
+once on the gate's fail JSON plus the draft text, repairs all ranked
+lines in rank order in ONE targeted pass, then re-gates; the remaining
+lines report as leftovers. One run = one ordered repair contract, stdout
 only. The ranker is deterministic (byte-identical output for identical
 inputs, no timestamps), stateless (it writes nothing anywhere, never
 mkdirs), zero-model, and zero-network. It never touches the gate path:
@@ -16,6 +16,29 @@ fail JSON is read, never produced, here.
 Input:
   --report FILE  the gate fail JSON (stdin when the flag is absent)
   --draft FILE   the draft text the gate failed (required)
+  --offsets      additive: per ranked line, also emit the match's offset
+                 and length in the draft (an "offset START+LEN" slot on
+                 the rank line). WITHOUT the flag the output stays
+                 byte-identical to the pre-flag ranker; WITH it, the
+                 same ranking order, the same line text, and one extra
+                 slot per located row. The offset locates the match for
+                 the phrase-scale splice (hooks/apply_replacements.py).
+                 Span derivation, first match wins: (1) an STE row's
+                 (para N, sent M / para N) tag resolves the sentence or
+                 paragraph span with the gate's own enumeration
+                 (hooks/repair.py resolvers, loaded read-only); (2) a
+                 battery-marker row: the quoted word's first whole-word
+                 occurrence; (3) a humanizer 35 section row: the
+                 section's unit span; the piece-total line names no
+                 single region and emits no offset; (4) a located
+                 pos_map match (a pattern-register or daneel row): the
+                 matched span itself (the register re-run for pattern
+                 rows, the near-context length law for daneel rows);
+                 (5) any other located row: the span of the draft line
+                 the locator found; (6) nothing locates: no offset
+                 field for that row. Offsets are character offsets in
+                 the UTF-8-decoded draft (the same offset space
+                 apply_replacements.py splices in).
 
 The rankable rows are the gate's own repair-contract lines: the
 "- " lines of the fail JSON's "instruction" field (the gate's fix text
@@ -436,6 +459,123 @@ def position_map(lines, tells_mod):
     return out
 
 
+# ---------------- the --offsets spans (additive, wave 5) ----------------
+
+_NEAR_SPAN_RX = re.compile(r"\(near: ('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\)")
+_MARKER_WORD_RX = re.compile(r"battery marker word \(L10-1\) '([^']+)'")
+_NEAR_WING = 25      # the scanner's own near-context wing (voice_tells.py)
+
+
+def _near_repr(hit):
+    """The near-context string of a hit (repr-quoted), or None."""
+    m = _NEAR_SPAN_RX.search(hit)
+    if not m:
+        return None
+    try:
+        val = _ast.literal_eval(m.group(1))
+        return val if isinstance(val, str) else None
+    except Exception:
+        return None
+
+
+def _wing_len(text, pos, near):
+    """The match length behind a pos_map hit, from the scanner's own
+    near-context math (near = text[max(0,pos-25):end+25], both wings
+    clipped at the text edges). None when the length cannot be derived."""
+    try:
+        left = min(_NEAR_WING, pos)
+        rest = len(near) - left
+        if rest > _NEAR_WING:
+            cand = rest - _NEAR_WING
+            if pos + cand + _NEAR_WING <= len(text) and cand >= 1:
+                return cand
+        cand = len(text) - pos
+        return cand if cand >= 1 else None
+    except Exception:
+        return None
+
+
+def _pattern_hit_spans(tells_mod, text):
+    """{hit: (start, end)} for the pattern-register rows: one re-run of
+    the compiled register, exactly the regex_hits_with_pos loop, keeping
+    the match end this time."""
+    out = {}
+    if tells_mod is None:
+        return out
+    try:
+        for rx, label in tells_mod.effective_rules().get("patterns") or []:
+            m = rx.search(text)
+            if m:
+                near = text[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")
+                out.setdefault(f"{label} (near: {near!r})", (m.start(), m.end()))
+    except Exception:
+        return {}
+    return out
+
+
+def _rules_hit_spans(tells_mod, text):
+    """{hit: (start, length)} for the voice-rules (daneel) rows: one
+    re-run of the rules layer, lengths from the near-context math."""
+    out = {}
+    if tells_mod is None:
+        return out
+    try:
+        for hit, pos in tells_mod.voice_rules_hits_with_pos(text):
+            near = _near_repr(hit)
+            length = _wing_len(text, pos, near) if near is not None else None
+            if length is not None:
+                out.setdefault(hit, (pos, length))
+    except Exception:
+        return {}
+    return out
+
+
+def offset_span(hit, lines, pos_map, runs, repair_mod, tells_mod,
+                pat_spans, rule_spans):
+    """The match span (start, length) of one ranked row, first match
+    wins per the documented precedence. None = no offset field for the
+    row."""
+    text = draft_text_of(lines)
+    try:
+        if repair_mod is not None:
+            if re.match(r"S[1-6] ", hit):
+                span = repair_mod.resolve_s2_span(text, hit) \
+                    if hit.startswith("S2 ") else repair_mod.resolve_s1_span(text, hit)
+                if span is not None:
+                    return (span[0], span[1] - span[0])
+            m = re.search(r"battery marker word \(L10-1\) '([^']+)'", hit)
+            if m:
+                word = m.group(1)
+                wm = re.search(r"\b%s\b" % re.escape(word), text, re.IGNORECASE)
+                if wm:
+                    return (wm.start(), wm.end() - wm.start())
+            sec = re.search(r"aphorism budget: section '(.*)' carries", hit)
+            if sec:
+                for name, units in repair_mod.aphorism_sections(text):
+                    if name == sec.group(1) and units:
+                        return (units[0][0][0], units[-1][0][1] - units[0][0][0])
+        if hit in pos_map:
+            pos = pos_map[hit]
+            span = pat_spans.get(hit)
+            if span is not None and span[0] == pos:
+                return (pos, span[1] - span[0])
+            span = rule_spans.get(hit)
+            if span is not None and span[0] == pos:
+                return (pos, span[1])
+            near = _near_repr(hit)
+            length = _wing_len(text, pos, near) if near is not None else None
+            if length is not None:
+                return (pos, length)
+        locates = locate_hit_lines(lines, hit, pos_map, runs)
+        if locates:
+            idx = locates[0]
+            start = len("\n".join(lines[:idx])) + (1 if idx else 0)
+            return (start, len(lines[idx]))
+    except Exception:
+        return None
+    return None
+
+
 # ---------------- the fit-drop component ----------------
 
 def fit_drop(text, bands, rows, battery_mod):
@@ -585,14 +725,18 @@ def _slot(value, fmt, label, note):
     return "%s %s" % (label, shown)
 
 
-def render(ranked, notes):
+def render(ranked, notes, offsets=False):
     """The stdout text: the summary line, the notes, rank 1 under the
-    repair-first head, the rest under the leftovers head."""
+    repair-first head, the rest under the leftovers head. With offsets
+    on, each located row gains one "offset START+LEN" slot (the
+    additive --offsets field; the default output stays byte-identical)."""
     n = len(ranked)
-    summary = ("repair contract: 1 finding ranked. Repair rank 1 only: "
+    summary = ("repair contract: 1 finding ranked. "
+               "Repair all ranked lines in rank order: "
                "one targeted pass, then re-gate. The rest report as "
                "leftovers." if n == 1 else
-               "repair contract: %d findings ranked. Repair rank 1 only: "
+               "repair contract: %d findings ranked. "
+               "Repair all ranked lines in rank order: "
                "one targeted pass, then re-gate. The rest report as "
                "leftovers." % n)
     blocks = [summary] + notes
@@ -614,6 +758,8 @@ def render(ranked, notes):
                 slots.append(_slot(row["drop"], "%.2f z", "fit drop",
                                    row["drop_note"]))
             slots.append("composite %.3f" % row["composite"])
+            if offsets and row.get("offset_span"):
+                slots.append("offset %d+%d" % row["offset_span"])
             chunk.append(" | ".join(slots))
             chunk.append(row["gate_line"])
         blocks.append("\n".join(chunk))
@@ -633,6 +779,9 @@ def main(argv=None):
                         help="the gate fail JSON (stdin when absent)")
     parser.add_argument("--draft", required=True,
                         help="the draft text the gate failed")
+    parser.add_argument("--offsets", action="store_true",
+                        help="additive: per ranked line, also emit the "
+                             "match's offset + length in the draft")
     args = parser.parse_args(argv)
 
     draft_path = Path(args.draft).expanduser()
@@ -679,7 +828,16 @@ def main(argv=None):
         notes.append(NOTE_NO_BATTERY)
 
     ranked = rank(rows, lines, pos_map, runs, clf, bands, battery_mod)
-    sys.stdout.write(render(ranked, notes))
+    if args.offsets:
+        repair_mod = _load_plugin_module("repair_rank_repair",
+                                         "hooks/repair.py")
+        pat_spans = _pattern_hit_spans(tells_mod, draft)
+        rule_spans = _rules_hit_spans(tells_mod, draft)
+        for row in ranked:
+            row["offset_span"] = offset_span(row["hit"], lines, pos_map,
+                                             runs, repair_mod, tells_mod,
+                                             pat_spans, rule_spans)
+    sys.stdout.write(render(ranked, notes, offsets=args.offsets))
     return 0
 
 
