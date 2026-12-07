@@ -36,6 +36,17 @@ claude plugin update uxr-plugin@oliver-tree-ai-marketplace
 
 Then one onboarding pass (`humanizer/learn/VOICE_ONBOARDING.template.md`), after which `/voice <text>` works everywhere. Consumable from any other AI tool by pointing it at `CLAUDE.md` in this repo.
 
+## Install (agent-host runtime, one command)
+
+For a Hermes-style agent host (pre-send/pre-write hooks + scanner shims), a single idempotent script replaces the manual multi-step wiring; safe to re-run on every plugin update (timestamped backups in `~/.hermes/cache/scratch/` if anything is overwritten, dirty-block/clean-pass probes must pass or the script exits 1):
+
+```
+sh scripts/install-runtime.sh                      # with an existing checkout at ~/ai-marketplace
+REPO_DIR=$HOME/ai-marketplace HOOKS_DIR=~/.hermes/agent-hooks sh scripts/install-runtime.sh
+```
+
+First install clones the repo shallow (`--depth 1`) so setup stays fast. `voice-gate.py` (the host-side hook-decision logic) is runtime-owned and never touched by the script; see `humanizer/hooks/HOOKS.md` for what it does.
+
 Runtime voice-rules layer (optional, one step): point the gate at a named-regex YAML (`pattern`, `severity`, optional `fix`, `message`, `allowlist`) per host and every scan adds those standing voice rules on top of the embedded register:
 
 ```
