@@ -19,8 +19,8 @@ LEARNED_DIR="${VOICE_LEARNED_DIR:-$HOME/.hermes/state/humanizer-learned}"
 
 # 1. repo presence (shallow clone keeps first installs quick)
 if [ ! -f "$REPO_DIR/humanizer/hooks/voice_tells.py" ]; then
-  echo "install-runtime: cloning moliver28/ai-marketplace (shallow) -> $REPO_DIR"
-  gh repo clone moliver28/ai-marketplace "$REPO_DIR" -- --depth 1 \
+  echo "install-runtime: cloning moliver28/oliver-tree-ai-marketplace (shallow) -> $REPO_DIR"
+  gh repo clone moliver28/oliver-tree-ai-marketplace "$REPO_DIR" -- --depth 1 \
     || { echo "install-runtime: clone failed; set REPO_DIR to an existing checkout"; exit 1; }
 fi
 
