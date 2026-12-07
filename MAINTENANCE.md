@@ -26,7 +26,7 @@ Pass = zero tokens delivered to the model. Fail = one repair contract that names
 
 ## 6. Verification law (the enforcement that should never be needed)
 
-`python3 scripts/verify.py` must exit 0 after every change, and you must verify the remote tree (`gh api .../git/trees/main?recursive=1`), not the local commit. CI runs the same script on every push and PR: `.github/workflows/verify.yml`. A local pre-commit hook runs it before commit (`git config core.hooksPath scripts/hooks` after clone).
+`python3 scripts/verify.py` must exit 0 after every change, and you must verify the remote tree (`gh api .../git/trees/main?recursive=1`), not the local commit. CI runs the same script on every push and PR: `.github/workflows/verify.yml`. Two lanes (2026-12-07): pre-commit runs the FAST lane (`python3 scripts/verify.py --fast`, embedded/structural checks only, ~1.5s: manifests, drift hash, gate probes, org law, zero-stub, de-personalization); pre-push runs the FULL verify including all subprocess contract suites; CI still runs full verify and remains authoritative. Hooks install with `git config core.hooksPath scripts/hooks` after clone (hooks live in `scripts/hooks/`). A fast run that SKIPS suites reports the skip line; never quote a fast run as full coverage.
 
 ## 8. Auto-update law
 
