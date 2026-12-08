@@ -1,0 +1,5 @@
+Status update on the customer feedback backlog. The queue stood at 212 unresolved items at the start of November. It is down to 96 as of this morning.
+
+That drop mostly came through the triage days run by the support team on the last two Fridays. Response time on new submissions is holding under one business day, which was the goal for the quarter. What remains in the backlog is mostly older feature requests that need an engineering estimate before we can respond.
+
+We are batching those for the product review in December. We expect to clear the remaining administrative items by mid-month. Only the feature requests will remain, and those will move to a public tracker instead of the queue.

@@ -172,8 +172,9 @@ Two more files join the state files above when the loop runs:
   `harvest-bands`. Until then the old budget stays active.
 
 One transient state file joins them (issue #164): `state/revise-loop.json`
-is the improve-mode revise-loop counter (`hooks/revise.py`; at most two
-revision opportunities per /voice run, then a stop report). It holds two
+is the improve-mode revise-loop counter (`hooks/revise.py`; the cap scales
+with the draft's break mass - clamp(ceil(hit_count / 7) + 1, 2, 6), never
+shrinking mid-run - then a stop report). It holds two
 numbers (`cap`, `used`), exists only while a loop is armed, and the
 `--clear` step removes it after a pass, a stop, or the delivery. It moves
 with the same `VOICE_LEARNED_DIR` chain as the files above and never
@@ -371,3 +372,19 @@ MAINTENANCE.md section 10; the gate never spends tokens on vocabulary updates. E
 deterministic and spends zero model tokens; the per-user directory can be relocated with
 `VOICE_LEARNED_DIR` (tests, side-by-side installs; same override contract as `VOICE_RULES_STATE`
 and `VOICE_GATE_LOG`).
+
+## The instrument stamp's learned-state digests (1.13.0, finding AM-15)
+
+Every gate output row carries an `instrument` object whose `learned_digests`
+field holds cheap sha256 file digests of the learned-state files a scan
+consults, keyed by file name (never by path): `voice-rules.json` (the
+runtime state file above), `voice-classifier.json`,
+`voice-tells-vectors.json`, `voice-tells-calibration.json`, and
+`voice-centroid.json`. When none of them exists the field reads the
+literal string `none`. The digests let two scan rows prove instrument
+invariance (same learned state on both sides of a paired comparison) or
+detect a change: a state file edited between the two scans changes its
+digest and voids the pair. `embed-cache.json` is never digested: it is a
+derived cache keyed by content hash, never a state input, so its bounded
+eviction cannot look like a state change. Digests are cached per
+(path, mtime, size); an unchanged file is never re-read.

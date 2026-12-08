@@ -24,10 +24,20 @@ compression_profile() (method B2, advisory). Detector thresholds and
 bands are never constants here: they load from the learned-state chain
 at scan time (issue #5 data contract; absent state = advisory only).
 
-The gate reads the marker hits only. A battery finding may occupy one of the
-at most 5 family-deduped fail lines; it never adds a sixth, and the pass line
-stays byte-identical (token law, MAINTENANCE.md). Standard library only.
+Wave 6 (athena ruling 2026-12-07, R-V1 + R-F1, APPROVE WITH CONDITIONS)
+adds the two per-paragraph advisory stylometry rows: word_variety_lines()
+(the MATTR-50 floor row) and function_rate_lines() (the stop-list share
+ceiling row). LEARNED-BANDS-ONLY (AM-17): an absent or invalid band
+suppresses the row entirely; there are no embedded defaults. The rows
+are advisory signals, never fail lines, and their paragraph numbering is
+the AM-19 law: non-empty PARA_SPLIT chunks, the same numbering as the
+S-row "(para N" tags.
+
+The gate reads the marker hits only. A battery finding reports as its own
+per-break fail line, under the at most 7 reported lines per pass, and the
+pass line stays byte-identical (token law, MAINTENANCE.md). Standard library only.
 """
+import math
 import re
 import zlib
 
@@ -39,17 +49,29 @@ SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 PARA_SPLIT = re.compile(r"\n\s*\n")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
 ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.*)$")
+# The re-check's conservative superset of the gate's participle-true S3
+# detector (hooks/gate.py S3_PASSIVE + S3_NON_PARTICIPLES; sync target
+# gate.py): it may flag non-participle tails the gate spares, never fewer.
 PASSIVE_RE = re.compile(r"\b(is|are|was|were|be|been|being)\s+\w+(?:ed|en)\b", re.IGNORECASE)
 
 MACHINE = ("amidst cacophony camaraderie continuation fleeting grapple ignite intricate palpable pang prioritize "
            "reminder rut shoutout solace tapestry unease unravel vibrant waft underscore").split()
 GATE_MARKERS = frozenset(w for w in MACHINE if w != "tapestry")
 
+# The battery measure-set version (finding AM-15): the gate's instrument
+# stamp carries it beside the rule-set version, so a paired pre/post scan can
+# prove the same measure set ran on both sides. It mirrors BATTERY_VERSION in
+# learn/voice_battery.py (the single source of truth; the sync pin lives in
+# tests/humanizer/test_improvement_report.py). This module stays the gate-path
+# copy: the gate never imports the full battery (D6a latency law).
+BATTERY_MEASURE_SET_VERSION = "1.3.0"
+
 
 def fast_core(text):
     """The fast core in one pass: token loop (marker words), sentence block,
     paragraph block, character counts. Returns raw counters; the gate turns
-    the marker hits into at most one family-deduped fail line."""
+    each marker hit into its own per-break fail line (at most 7 reported
+    lines per pass)."""
     toks = [w.lower() for w in WORD_RE.findall(text)]
     present = sorted(set(w for w in toks if w in GATE_MARKERS))
     n_long_sent = 0
@@ -340,3 +362,183 @@ def aphorism_budget_hits(text, profile="public", budgets=None):
         hits.append("humanizer 35 aphorism budget: the piece carries %d kicker shapes "
                     "(budget: at most %d per piece)" % (total, per_piece))
     return hits
+
+
+# ---- wave 6 per-paragraph advisory stylometry rows (R-V1 + R-F1) ----
+# athena ruling 2026-12-07, sections 2-6: APPROVE WITH CONDITIONS. Advisory
+# signals only: the gate carries their lines as the ONE additive JSON key
+# "advisory_lines" (absent when no band binds or nothing fires); they never
+# enter reported, instruction, findings, or _family_of, and they never
+# change pass/fail. LEARNED-BANDS-ONLY (AM-17): the pool has zero short-form
+# documents, so no embedded default band ships; an absent or invalid band
+# suppresses the row entirely. Promotion is the owner gate
+# (hooks/harvest.py --approve-bands, k >= 10 to bind).
+
+# MATTR window: byte-identical copy of voice_battery.py MATTR_WINDOW (the
+# single source of truth; the sync pin in test_advisory_rows.py fails the
+# build if the two drift). Window 50 (Kendro et al. 2025, Method section).
+MATTR_WINDOW = 50
+
+# The paragraph prose minimum of both rows (ruling sections 2-3): below one
+# window the MATTR measure degenerates toward whole-text TTR (Covington &
+# McFall 2010, registry S22), so such paragraphs get NO line - absent,
+# never 0.0. A stored band min_tokens below 50 never relaxes this floor
+# (consumer-side validation: the band is refused instead).
+ADVISORY_MIN_TOKENS = 50
+
+# k >= 10 TO BIND (ruling section 3): a band whose stored paragraph count
+# is below 10 is display-only in the harvest report and never binds at
+# scan time; the consumer refuses it here in addition to the promotion
+# filter. Coverage honesty: 95-percent coverage needs k = 59 (Wilks), so a
+# bound band says "learned from your pool", never "covers 95 percent".
+
+
+def _mattr(toks, win=MATTR_WINDOW):
+    """MATTR (Kendro et al. 2025, Method section: the moving-window type-
+    token ratio, window 50): the mean type-token ratio over the sliding
+    window positions."""
+    if not toks:
+        return 0.0
+    if len(toks) < win:
+        return len(set(toks)) / float(len(toks))
+    c = {}
+    for w in toks[:win]:
+        c[w] = c.get(w, 0) + 1
+    total = len(c)
+    for i in range(win, len(toks)):
+        old = toks[i - win]
+        c[old] -= 1
+        if not c[old]:
+            del c[old]
+        w = toks[i]
+        c[w] = c.get(w, 0) + 1
+        total += len(c)
+    return total / (float(len(toks) - win + 1) * win)
+
+
+def _band_number(band, key):
+    """One validated band number: a finite int/float that is not a bool.
+    None otherwise. The loader passes NaN through (float("nan") is a
+    float), so the consumer re-checks finiteness here (math.isfinite);
+    booleans never survive the loader, but a direct call may carry one."""
+    if not isinstance(band, dict):
+        return None
+    v = band.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    if not math.isfinite(v):
+        return None
+    return float(v)
+
+
+def _advisory_para_tokens(text, profile="public"):
+    """[(index, prose tokens)] over the non-empty PARA_SPLIT chunks (AM-19:
+    the index counts these chunks 1..N - the same numbering as the S-row
+    "(para N" tags and repair_rank.paragraph_runs; NOT _aph_units, whose
+    section numbering shifts when heading-only runs exist). Within a chunk
+    only prose lines count: heading lines, list items, and (under the
+    resume profile) ATS labeled lines are exempt (the _aph_units-style
+    exemptions). Tokens are lowercased WORD_RE finds - the fast-core
+    tokenizer stream."""
+    out = []
+    idx = 0
+    for chunk in PARA_SPLIT.split(text):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        idx += 1
+        lines = []
+        for line in chunk.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            if HEADING_RE.match(line) or ITEM_RE.match(line):
+                continue
+            if profile == "resume" and _APH_LABEL.match(line):
+                continue
+            lines.append(line)
+        out.append((idx, [w.lower() for w in WORD_RE.findall("\n".join(lines))]))
+    return out
+
+
+def word_variety_lines(text, band, profile="public"):
+    """R-V1 (athena wave-6 ruling): the per-paragraph word-variety floor
+    row. One advisory line per paragraph whose MATTR (window 50) is STRICTLY
+    below the band floor. Returns [(paragraph index, line)]; the gate
+    merges both rows, orders lowest paragraph index first, and caps the
+    scan at 5 lines.
+
+    Instrument: the pinned MATTR-50 of voice_battery.py (the byte-identical
+    _mattr mirror above; sync-pinned by test). Provenance caveat, mandatory
+    (Bestgen 2025): MATTR weighting is position-dependent; MATTR-as-
+    overall-score is questioned, MATTR-as-local-fluctuation measure is
+    called excellent. This row reads a local unit against the author's own
+    per-paragraph distribution - the same estimator on both band and scan
+    sides - which sits on the supported side. The row is advisory only and
+    never becomes a fail line at this grain.
+
+    Band law (learned-bands-only, AM-17): the band dict must carry a valid
+    finite "floor" with 0 < floor < 1, "min_tokens" >= 50 (a smaller stored
+    value never relaxes the ruled floor - it refuses the band), and
+    "k" >= 10 to bind; any other case returns [] (no line, no computation).
+    The floor is learned from the user's own pool (say "learned floor from
+    your own pool", never "certified bound")."""
+    floor = _band_number(band, "floor")
+    if floor is None or not 0.0 < floor < 1.0:
+        return []
+    min_tokens = _band_number(band, "min_tokens")
+    if min_tokens is None or min_tokens < ADVISORY_MIN_TOKENS:
+        return []
+    k = _band_number(band, "k")
+    if k is None or k < 10.0:
+        return []
+    out = []
+    for idx, toks in _advisory_para_tokens(text, profile):
+        if len(toks) < min_tokens:
+            continue
+        m = _mattr(toks)
+        if m < floor:
+            out.append((idx, "advisory: para %d word variety %.2f is below "
+                        "your floor %.2f (MATTR, window 50, %d words)"
+                        % (idx, m, floor, len(toks))))
+    return out
+
+
+def function_rate_lines(text, band, profile="public"):
+    """R-F1 (athena wave-6 ruling): the per-paragraph function-word-rate
+    ceiling row. One advisory line per paragraph whose stop-list share over
+    the pinned STOPWORDS is STRICTLY above the band ceiling. Same return
+    shape, paragraph numbering, minimum, cap, and suppression law as
+    word_variety_lines (with "ceiling" in place of "floor").
+
+    Construct caveat, mandatory: STOPWORDS is the shared 119-word stop
+    list, not a curated most-frequent-word attribution list, so the
+    construct is stop-list share over the shared list; the band is
+    pool-derived with the identical list on both sides, so the construct
+    is self-consistent. Register and topic shift the rate (situation
+    buckets partially absorb this; the line prints against the band that
+    resolved for this scan's situation). Token granularity is coarse at
+    this n: advisory only, never a fail line. The ceiling is learned from
+    the user's own pool, never a certified bound."""
+    if not isinstance(band, dict):
+        return []
+    ceiling = _band_number(band, "ceiling")
+    if ceiling is None or not 0.0 < ceiling < 1.0:
+        return []
+    min_tokens = _band_number(band, "min_tokens")
+    if min_tokens is None or min_tokens < ADVISORY_MIN_TOKENS:
+        return []
+    k = _band_number(band, "k")
+    if k is None or k < 10.0:
+        return []
+    out = []
+    for idx, toks in _advisory_para_tokens(text, profile):
+        if len(toks) < min_tokens:
+            continue
+        n_stop = sum(1 for t in toks if t in STOPWORDS)
+        rate = n_stop / float(len(toks))
+        if rate > ceiling:
+            out.append((idx, "advisory: para %d function-word share %.2f is "
+                        "above your ceiling %.2f (%d of %d words on your"
+                        " stop list)" % (idx, rate, ceiling, n_stop, len(toks))))
+    return out

@@ -27,7 +27,7 @@ B. skip honesty (findings suppressed, never a fake clean pass)
       render-marker contract cannot be defeated by the mode.
 C. improve resolves to warn at the hook (named check; equality proof).
 D. the improve revise-loop cap helper (hooks/revise.py, command flow)
-   1. The cap constant is 2; the module imports stdlib only.
+   1. The cap constants: CAP_DEFAULT 2, CAP_MAX 6; stdlib-only imports.
    2. --start arms a fresh loop (counter 0) in the relocated state dir.
    3. --status reads the counter; no state reads one honest line.
    4. The --next ladder: two revision opportunities (exit 0, "1 of 2"
@@ -128,8 +128,12 @@ with tempfile.TemporaryDirectory() as td:
     ck(all(r.returncode == 0 for r in runs.values()),
        "warn: the clean text exits 0 under unset/warn/improve/unknown")
     ck(len(set(outs.values())) == 1
-       and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
-       "warn: the pass line is byte-identical under unset/warn/improve/unknown",
+       and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
+       "warn: the pass line is byte-identical under unset/warn/improve/unknown "
+       "(the one additive key is the 1.15.0 instrument stamp, AM-15)",
        repr(sorted(set(outs.values()))))
     fruns = {m: run_gate(SLOPPY, tdp, m) for m in
              (None, "warn", "improve", "totally-unknown-value")}
@@ -160,7 +164,8 @@ with tempfile.TemporaryDirectory() as td:
            f"skip={j.get('hit_count')} warn={warn_j['hit_count']}")
         ck("instruction" not in j and "findings" not in j
            and "REPAIR" not in skip_fail.stdout
-           and list(j) == ["status", "surface", "hit_count", "tokens_to_model"],
+           and list(j) == ["status", "surface", "hit_count", "tokens_to_model",
+                           "instrument"],
            "skip: the skip JSON carries no instruction, no findings, no REPAIR text")
     except Exception as e:
         ck(False, "skip: skip JSON parse on telling text", repr(e))
@@ -186,7 +191,10 @@ with tempfile.TemporaryDirectory() as td:
         ck(r_pad.returncode == 0 and json.loads(r_pad.stdout)["status"] == "skip",
            "skip: value reads case-insensitively with spaces dropped")
         ck(r_low.returncode == 0 and r_low.stdout.strip()
-           == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+           == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+               '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
+               '"learned_digests": "none", "surface": "public", "situation": "public", '
+               '"profile": "public"}}',
            "warn: a cased warn value stays byte-identical to unset")
     except Exception as e:
         ck(False, "skip: cased value parse", repr(e))
@@ -234,8 +242,9 @@ with tempfile.TemporaryDirectory() as td:
 vt_self = None
 if REVISE.is_file():
     vt_self = load_module("modes_revise", REVISE)
-ck(vt_self is not None and getattr(vt_self, "CAP", 0) == 2,
-   "cap: the helper exists and the cap constant is 2")
+ck(vt_self is not None and getattr(vt_self, "CAP_DEFAULT", 0) == 2
+   and getattr(vt_self, "CAP_MAX", 0) == 6,
+   "cap: the helper exists and the cap constants are CAP_DEFAULT 2 / CAP_MAX 6")
 if REVISE.is_file():
     tree = ast.parse(REVISE.read_text(encoding="utf-8"))
     top_imports = set()

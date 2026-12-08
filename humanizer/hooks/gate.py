@@ -5,7 +5,7 @@ Contract (token economy):
 - Deterministic scan only (regex tell scan from hooks/voice_tells.py + an ASD-STE100 layer + the battery fast core of learn/voice_battery_core.py). Zero LLM tokens to evaluate.
 - Surfaces: --surface public (default: tell scan + STE) or --surface chat (STE always enforced; the onboarding STE row decides whether public mode also carries STE).
 - PASS: emit {"status": "pass", "tokens_to_model": 0} and stop. The model is never re-engaged.
-- FAIL: emit the violated pattern labels (one line each, max 5) with nearby context, plus one instruction
+- FAIL: emit the violated pattern labels (one line each, at most 7) with nearby context, plus one instruction
   block: patch in place, do not regenerate, do not re-emit the full text. One fix line per distinct pattern.
 - DOMAIN CLASSES (issue #163; additive, flag-only): one pre-scan pass tags every pattern finding with a
   domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
@@ -15,7 +15,7 @@ Contract (token economy):
   three values, default warn:
     warn    findings raised once. The default; byte-identical to the pre-mode gate.
     improve the /voice revise-loop mode. It resolves to warn HERE (findings raised once per scan);
-            the loop and its two-revision cap live in the command flow with hooks/revise.py,
+            the loop and its mass-aware revision cap live in the command flow with hooks/revise.py,
             never in this hook. Zero model tokens on the gate path either way.
     skip    findings suppressed for this pass. The scan still runs; the gate answers exit 0 with
             {"status": "skip", "hit_count": N, ...}: a skipped pass is visibly a skipped pass,
@@ -42,6 +42,70 @@ Contract (token economy):
   registered family is a config error (one stderr line, exit 2). No default
   exceptions ship: the mechanism only. voice_check.py ignores this key: the
   render-marker contract is not waivable by the exceptions file.
+- INSTRUMENT STAMP (finding AM-15; 1.13.0): every scan output row (pass, fail,
+  skip) carries an additive "instrument" object: ruleset_version (the plugin
+  manifest version, the shipped rule set's version), battery_version (the
+  battery measure-set version from learn/voice_battery_core.py), learned_digests
+  (cheap sha256 file digests of the learned-state files the scan consults: the
+  runtime rules state, the classifier artifact, the exemplar vectors, the
+  calibration table, and the clean-corpus centroid; the literal string "none"
+  when no learned-state file is loaded; the embed cache is excluded - it is a
+  derived cache keyed by content hash and never changes a number), plus
+  surface, situation, and profile. From two scan rows alone one can prove
+  instrument invariance (same rule set, same measure set, same learned state)
+  or detect a change. This is the hard precondition for the paired improvement
+  report below: a rule-set or learned-state change between the two scans voids
+  the pair (measurement invariance). The stamp is additive JSON on the machine
+  channel; it never changes pass/fail and it never changes delivered text.
+- TOO-SHORT FLOOR (ruling P3, 2026-12-05): the improvement report binds the
+  CLAIM layer only. The floor is the constant 5 words, counted with the gate
+  tokenizer ([A-Za-z0-9']+) over the whole output (all sentences summed, not
+  per sentence). The gate keeps scanning, repairing, and answering every text
+  unchanged: nothing is refused, pass/fail never reads the floor, and sub-floor
+  runs still log raw counts (logging is not claiming). Wherever the improvement
+  report would claim a delta on a sub-floor text, it emits the exact line
+  "too short to measure: N words < 5" instead. Declared limit: non-Latin
+  scripts read 0 tokens under this tokenizer and get the same honest line (a
+  known English-facing limit; owned convention).
+- PAIRED IMPROVEMENT REPORT (rulings P1+P4, 2026-12-05; --pair-from FILE):
+  FILE is the turn's first gate fail JSON as the flow saved it. When this scan
+  is a CLEAN pass (status pass, no hits, no suppressed-only pass) and the pair
+  file is a valid gate fail JSON, the passing row carries an additive
+  "improvement" object reporting the paired event deltas in the APPROVED
+  GRAMMAR ONLY. The ruling's section 3 claim-grammar tables, verbatim:
+
+  Allowed at n=1 (event claims; exact integers or booleans from the paired scans)
+
+  | Claim form | Example shape | Source row |
+  |---|---|---|
+  | Gate outcome flip | "gate now passes" / "fail → pass" | gate exit 4 → 0 |
+  | Repair hits to zero | "repair hits: 6 → 0" | `hit_count` (untruncated) |
+  | Named-row count deltas | "3 marker-word tells removed"; "S6 intensifier hits: 2 → 0"; "S1 long sentences: 1 → 0"; "passive markers: 1 → 0" | fast-core and STE counts |
+  | Family-35 budget deltas [audit-gated, AM-13] | "kickers: 2 → 1 (budget 1 per section)" | family-35 counts |
+  | The combined improvement claim | "k tells removed (families: ...); gate now passes" | the n=1 primary form |
+  | Honest no-change rows | "no change on rows X, Y" | measured, did not move |
+
+  Forbidden at n=1
+
+  | Claim form | Why forbidden |
+  |---|---|
+  | Averages, rates, percentages ("improves X by Y percent"; "0.5 tells on average") | population statistics; need k outputs and a floor |
+  | Any corpus-row value for one output (MATTR, TTR, contraction rate, variability ratios, MMD) | P2; rows read absent below their minimums; MMD is a two-sample test |
+  | Classifier or p_ai or "reads more human" claims | advisory-only in 1.1.0; uncalibrated; `voice_delta` field name-collided (AM-14) |
+  | "The system improves text" / "typically" / "always" | effectiveness claim; pooled only |
+  | Any claim about a future output | nothing measured |
+
+  (The ruling's third table, Pooled-only, governs the A/B path, never this
+  per-output block.) Deltas read hit_count and family_counts - never
+  `reported`, which is budget-truncated (AM-12). Family-35 rows carry the
+  audit-gated label and stay descriptive until the owner hand-audit passes
+  (AM-13). Advisory fields (p_ai, voice_delta - which is the classifier swing,
+  not Burrows' Delta, AM-14) never appear in the block. A pair whose instrument
+  stamps differ, or whose pre-scan row carries no stamp, is void: the block
+  says so and reports no deltas. An unreadable pair file warns once on stderr
+  and the gate answers normally without a block (fail-open; the scan outcome
+  never depends on the pair file). Pooled claims need the ruled floors and
+  live outside this hook.
 - ERROR (scan unavailable): fail-open: every layer degrades, the gate emits the normal pass line and exits 0 (deliver); a usage problem exits 2 with a stderr line.
 
 Advisory signals (v1.1.0, issue #127 Tiers 1+2; zero model tokens; both
@@ -58,6 +122,14 @@ surfaces; every step fails open, so absent artifacts simply mean absent fields):
   (learn/train_voice_classifier.py) when learned/voice-classifier.json exists.
   Advisory only in 1.1.0: the classifier NEVER blocks delivery by itself;
   threshold action comes after the owner reviews score distributions.
+- "advisory_lines" (wave 6; athena ruling 2026-12-07, learned-bands-only
+  AM-17): at most 5 per-paragraph stylometry advisory lines (the MATTR-50
+  word-variety floor row R-V1 and the stop-list share ceiling row R-F1,
+  computed in learn/voice_battery_core.py), present only when a valid
+  learned band (k >= 10) resolves for this scan's situation and something
+  fires. Advisory data only: never a fail line, never in reported,
+  instruction, findings, or _family_of; pass/fail and every existing byte
+  of the row are unchanged.
 
 ASD-STE100 layer (simplified-technical-English checks, keep rules minimal and mechanical):
 S1 sentence length: no sentence over 20 words.
@@ -67,10 +139,10 @@ S4 inflated verb chains: "is used to/it should be noted/in order to" style fille
 S5 -ing chains: two or more present participles in one sentence; convert to main verbs.
 S6 approved-word discipline: flag the classic banned adverbs/vague intensifiers (e.g. "very", "really", "basically") and undefined pronoun-style references ("this/these" with no noun within 3 words).
 
-Usage: python3 gate.py [--surface chat|public] [--source FILE] [--file FILE] < <text-file>; or point a pre-delivery hook at it.
+Usage: python3 gate.py [--surface chat|public] [--source FILE] [--file FILE] [--pair-from FAIL-JSON] < <text-file>; or point a pre-delivery hook at it.
 Exit codes: 0 pass/error, 4 fail (instruction block on stdout), 2 usage.
 """
-import fnmatch, json, os, re, importlib.util, sys
+import fnmatch, hashlib, json, os, re, importlib.util, sys
 from pathlib import Path
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,7 +155,11 @@ try:
 except Exception:
     _TELLS_OK = False
 
-MAX_PATTERNS = 5
+# One line per break, at most 7 reported lines: the short-text A/B wave
+# (k=40, raw 0/40 -> final 13/40) showed family grouping named one break per
+# family per pass while the failing L2 drafts carry 6-11 breaks, so two
+# passes could not clear them.
+MAX_PATTERNS = 7
 
 # Gate mode (issue #164): the findings posture for this pass. One env key,
 # exactly three values, default warn. improve resolves to warn here (the
@@ -93,6 +169,18 @@ MAX_PATTERNS = 5
 GATE_MODE_ENV = "VOICE_GATE_MODE"
 GATE_MODES = ("warn", "improve", "skip")
 DEFAULT_GATE_MODE = "warn"
+
+# Too-short floor (ruling P3, 2026-12-05): the constant 5 words, counted with
+# the gate tokenizer over the whole output (all sentences summed, not per
+# sentence). It binds the CLAIM layer only (the improvement report); the scan,
+# the repair contract, and the answer never read it, and sub-floor runs still
+# log raw counts (logging is not claiming). Non-Latin scripts read 0 tokens
+# under this tokenizer and get the same honest line (owned convention).
+TOO_SHORT_FLOOR = 5
+# The gate word tokenizer: the same pattern ste_hits() counts per sentence,
+# here applied over the whole output for the floor count and the fail row's
+# "words" field.
+WORD_TOKEN_RX = re.compile(r"[A-Za-z0-9']+")
 
 
 def gate_mode():
@@ -128,6 +216,33 @@ def _family_of(hit):
         except Exception:
             pass
     return hit.split(" (")[0]
+
+
+def _weave(hits, cap):
+    """One hit per family per round (families in first-appearance order),
+    until cap lines. Keeps every family at least one named line per pass,
+    so tail families (battery marker, humanizer 35) are named even when
+    STE mass exceeds the 7-line cap (2026-12-06 diagnosis: h35 20 raw
+    hits never named on L4)."""
+    queues = {}
+    for h in hits:
+        queues.setdefault(_family_of(h), []).append(h)
+    fams = list(queues)  # dict insertion order = family first-appearance order
+    out = []
+    rnd = 0
+    while len(out) < cap:
+        moved = False
+        for f in fams:
+            if len(out) >= cap:
+                break
+            q = queues[f]
+            if rnd < len(q):
+                out.append(q[rnd])
+                moved = True
+        if not moved:
+            break
+        rnd += 1
+    return out
 
 
 def _registered_families():
@@ -211,6 +326,202 @@ def _sup_row(hit, dom, fam):
     row["suppressed"] = True
     return row
 
+# ---- instrument stamp (finding AM-15; rulings P1/P3/P4, 2026-12-05) ----
+
+_plugin_version_cache = {"key": None, "value": None}
+_digest_cache = {}
+
+
+def _plugin_version():
+    """The shipped rule set's version: the plugin manifest version
+    (.claude-plugin/plugin.json; the version-parity center that verify.py and
+    the contract suites pin). Cached per (path, mtime_ns, size). Reads
+    "unknown" when the manifest is absent or unreadable: a stamp field never
+    fails the scan."""
+    p = Path(_HERE).parent / ".claude-plugin" / "plugin.json"
+    try:
+        info = p.stat()
+        key = (str(p), info.st_mtime_ns, info.st_size)
+    except OSError:
+        key = (str(p), None, None)
+    if _plugin_version_cache["key"] == key:
+        return _plugin_version_cache["value"]
+    value = "unknown"
+    try:
+        v = json.loads(p.read_text(encoding="utf-8")).get("version")
+        if isinstance(v, str) and v:
+            value = v
+    except Exception:
+        value = "unknown"
+    _plugin_version_cache["key"], _plugin_version_cache["value"] = key, value
+    return value
+
+
+def _file_digest(path):
+    """One cheap sha256 file digest, cached per (path, mtime_ns, size): the
+    stat gate means an unchanged file is never re-read, so repeat calls in one
+    process stay free and the gate's timing caps hold. None = absent/unreadable
+    (the file contributes no digest)."""
+    p = Path(path)
+    try:
+        info = p.stat()
+        key = (str(p), info.st_mtime_ns, info.st_size)
+    except OSError:
+        return None
+    if key in _digest_cache:
+        return _digest_cache[key]
+    try:
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+    except Exception:
+        return None
+    _digest_cache[key] = h
+    return h
+
+
+def _learned_digests():
+    """sha256 digests of the learned-state files the scan consults (finding
+    AM-15), keyed by file NAME (never by path: rows and logs must not carry
+    machine paths). Lookup order mirrors the loaders: the runtime rules state
+    (voice_tells.state_path), the classifier artifact, the exemplar vectors
+    (plugin copy first, then the legacy state path, like _load_vectors), the
+    calibration table, and the clean-corpus centroid. The embed cache is
+    excluded on purpose: it is a derived cache keyed by content hash and never
+    changes a number, so its bounded eviction must not void an honest pair.
+    Returns {} when no learned-state file exists; the caller renders the
+    literal "none" for that case."""
+    if not _TELLS_OK:
+        return {}
+    named = [("voice-rules.json", tells.state_path()),
+             ("voice-classifier.json", tells.learned_dir() / "voice-classifier.json"),
+             ("voice-tells-vectors.json", tells.CACHE_PATH),
+             ("voice-tells-vectors.json", tells.LEGACY_VEC_PATH),
+             ("voice-tells-calibration.json", tells.CAL_PATH),
+             ("voice-centroid.json", tells.CENTROID_PATH)]
+    out = {}
+    for name, p in named:
+        if name in out:
+            continue  # first hit in the loaders' lookup order wins
+        d = _file_digest(p)
+        if d:
+            out[name] = d
+    return out
+
+
+def _instrument_stamp(surface, situation, battery_mod=None):
+    """The instrument stamp for this scan (finding AM-15): the additive
+    "instrument" object on every output row (pass, fail, skip). In-memory work
+    and cached file digests only, so the gate's timing caps hold. From two
+    stamped rows one can prove instrument invariance (same rule set, same
+    measure set, same learned state, same surface/situation/profile) or detect
+    a change: the hard precondition for the paired improvement report (ruling
+    P1 condition 1)."""
+    battery_version = "unknown"
+    if battery_mod is not None:
+        battery_version = str(getattr(battery_mod, "BATTERY_MEASURE_SET_VERSION", "unknown"))
+    return {"instrument": {
+        "ruleset_version": _plugin_version(),
+        "battery_version": battery_version,
+        "learned_digests": _learned_digests() or "none",
+        "surface": surface,
+        "situation": situation,
+        "profile": profile,
+    }}
+
+
+def _family_counts(hits):
+    """Untruncated per-family hit counts over the kept (unsuppressed) hits
+    (finding AM-12: the improvement report reads counts, never the
+    budget-truncated `reported` lines). The sum equals the fail row's
+    hit_count. Sparse: a family with no hits carries no row."""
+    counts = {}
+    for h in hits:
+        key = _family_of(h)
+        counts[key] = counts.get(key, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def _read_pair_file(path_text):
+    """The turn's first gate fail JSON from --pair-from FILE, or None on any
+    problem (unreadable, non-JSON, not an object, not a fail, no positive
+    whole-number hit_count; the same validation law as hooks/revise.py).
+    None means no improvement block; the caller warns once on stderr. The scan
+    outcome never depends on the pair file (fail-open, like the exceptions
+    config)."""
+    try:
+        raw = Path(path_text).expanduser().read_text(encoding="utf-8", errors="replace")
+        obj = json.loads(raw)
+    except Exception:
+        return None
+    if not isinstance(obj, dict) or obj.get("status") != "fail":
+        return None
+    hc = obj.get("hit_count")
+    if not isinstance(hc, int) or isinstance(hc, bool) or hc < 1:
+        return None
+    return obj
+
+
+def _pair_too_short(n):
+    """The ruling P3 honest line, exact form: the floor binds the claim, so a
+    sub-floor text carries this line instead of any delta."""
+    return {"too_short": "too short to measure: %d words < %d" % (n, TOO_SHORT_FLOOR)}
+
+
+def _improvement_block(pre, stamp, post_words, post_counts):
+    """The paired improvement block (rulings P1+P4, 2026-12-05): the paired
+    event deltas of one turn's first fail scan and this clean pass, in the
+    APPROVED GRAMMAR ONLY (the ruling section 3 tables quoted verbatim in the
+    module docstring). Event integers and the arrow forms only: no averages,
+    rates, or percentages; no corpus-row values for one output (MATTR, TTR,
+    contraction rate, variability ratios, MMD; a per-output report renders such
+    rows absent below their row minimums - they never appear in this block);
+    no classifier or advisory fields (p_ai, voice_delta - the classifier swing,
+    not Burrows' Delta, AM-14); no effectiveness or future-output wording (P4).
+    Deltas read hit_count and family_counts, never the budget-truncated
+    `reported` (AM-12). Family-35 deltas carry the audit-gated label until the
+    owner hand-audit passes (AM-13). Check order: the floor (P3) first - below
+    five words on either side no measurement is possible - then instrument
+    invariance (P1 condition 1), then the event deltas."""
+    if not isinstance(post_words, int) or isinstance(post_words, bool) \
+            or post_words < TOO_SHORT_FLOOR:
+        return _pair_too_short(post_words if isinstance(post_words, int) else 0)
+    pre_stamp = pre.get("instrument")
+    if not isinstance(pre_stamp, dict) or pre_stamp != stamp.get("instrument"):
+        # Measurement invariance (ruling P1 condition 1): a rule-set,
+        # measure-set, or learned-state change between the two scans voids the
+        # pair. A pre-stamp row (no instrument object) voids the same way.
+        return {"void": "instrument changed between scans; the pair is void"}
+    pre_words = pre.get("words")
+    if not isinstance(pre_words, int) or isinstance(pre_words, bool) \
+            or pre_words < TOO_SHORT_FLOOR:
+        return _pair_too_short(pre_words if isinstance(pre_words, int) else 0)
+    pre_counts = pre.get("family_counts")
+    if not isinstance(pre_counts, dict):
+        pre_counts = {}
+    rows = {}
+    no_change = []
+    fam35 = None
+    for fam in sorted(pre_counts):
+        before = pre_counts[fam]
+        after = post_counts.get(fam, 0)
+        if before == after:
+            no_change.append(fam)
+        elif fam == "humanizer 35":
+            fam35 = "%d \u2192 %d" % (before, after)
+        else:
+            rows[fam] = "%d \u2192 %d" % (before, after)
+    block = {
+        "gate": "fail \u2192 pass",
+        "repair_hits": "%d \u2192 %d" % (pre.get("hit_count", 0), sum(post_counts.values())),
+    }
+    if rows:
+        block["rows"] = rows
+    if no_change:
+        block["no_change"] = "no change on rows " + ", ".join(no_change)
+    if fam35:
+        block["family_35"] = {"hits": fam35,
+                              "note": "audit-gated (AM-13): descriptive until the owner hand-audit passes"}
+    return block
+
 FIX_HINT = (
     ("em dash", "Replace with comma, period, colon, or parentheses in place."),
     ("spaced double hyphen", "Same rewrite as an em dash."),
@@ -243,6 +554,16 @@ profile = "public"  # public | resume (ATS exemptions, humanizer-skill condition
 S6_ADVERBS = r"\b(very|really|basically|actually|literally|definitely|certainly)\b"
 S4_FILLER = r"\b(in order to|it should be noted that|it is important to note that|is used to)\b"
 S3_PASSIVE = r"\b(is|are|was|were|be|been|being)\s+\w+(?:ed|en)\b"
+S5_NON_PARTICIPLES = frozenset((
+    "anything", "building", "booking", "ceiling", "cooling", "during",
+    "everything", "fitting", "flooring", "heating", "loading", "listening",
+    "morning", "nothing", "pairing", "printing", "recycling", "shipping",
+    "spring", "thing", "wedding",
+))
+S3_NON_PARTICIPLES = frozenset((
+    "eighteen", "eleven", "fifteen", "fourteen", "nineteen", "often", "open",
+    "seven", "seventeen", "sixteen", "ten", "then", "thirteen", "when",
+))
 
 def ste_hits(text):
     hits = []
@@ -283,7 +604,9 @@ def ste_hits(text):
             if wc > S1_MAX_WORDS and not exempt:
                 hits.append(f"S1 sentence over {S1_MAX_WORDS} words ({wc}) (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
-            if len(re.findall(r"\b\w+ing\b", s)) >= 2:
+            # S5 counts present participles only (S5_NON_PARTICIPLES = noun/function-word
+            # -ing forms; 2026-12-06 diagnosis: 40 of 66 visible tokens were noun/function uses).
+            if sum(1 for t in re.findall(r"\b\w+ing\b", s) if t.lower() not in S5_NON_PARTICIPLES) >= 2:
                 hits.append(f"S5 two or more -ing forms in one sentence (para {pi+1}, sent {si+1} near: '"
                             + s[:60] + "...')")
             if exempt:
@@ -294,6 +617,9 @@ def ste_hits(text):
                 (S6_ADVERBS, "S6 vague intensifier", "S6 delete the vague intensifier or state the degree concretely."),
             ):
                 for m in re.finditer(rx, s, re.IGNORECASE):
+                    # S3 passive needs a participle tail (S3_NON_PARTICIPLES); 'is when'/'is open' are not passive.
+                    if rx is S3_PASSIVE and m.group(0).split()[-1].lower() in S3_NON_PARTICIPLES:
+                        continue
                     hits.append(f"{tag} (para {pi+1}, sent {si+1} near: '..." + s[max(0,m.start()-15):m.end()+15] + "...') [fix: " + fixnote + "]")
                     break
             if re.search(r"\b(this|these)\s+(?![a-z])", s):
@@ -349,9 +675,10 @@ def _battery_layer(raw):
     budget) and run its fast core: token loop, sentence block, paragraph
     block, character counts in one pass (no diversity index, no profile
     distance). The gate turns only the L10-1 marker-word hits into gate
-    hits, one line per distinct word; the family dedup below collapses
-    them to at most ONE fail line, never a sixth, and the pass line stays
-    byte-identical. The aphorism budget lines follow the same dedup law:
+    hits, one line per distinct word; the report cap (at most
+    MAX_PATTERNS lines, one per break) bounds the total, and the pass
+    line stays byte-identical. The aphorism budget lines follow the same
+    per-break law:
     the mechanical counter enforces the skill's own budget (max one kicker
     per section, at most three per piece), with the learned-state
     'aphorism' band as the budget override after the user approves the
@@ -401,7 +728,19 @@ def _classifier_score(text):
         _log_gate("classifier_skip", {"err": repr(e)})
         return None
 
-def _advisory_signals(raw, source_path, battery_mod=None):
+def _advisory_band(bands, name, situation):
+    """Band resolution at scan time (wave-6 ruling section 3): the
+    per-situation band "name@situation" first, else the bare "name",
+    else None (the advisory row is suppressed entirely - learned-bands-
+    only, AM-17; there are no embedded defaults)."""
+    band = bands.get("%s@%s" % (name, situation))
+    if band is None:
+        band = bands.get(name)
+    return band if isinstance(band, dict) else None
+
+
+def _advisory_signals(raw, source_path, battery_mod=None, situation="public",
+                      profile="public"):
     """Zero-token advisory fields for the gate JSON (both surfaces). Every
     step fails open: absent artifacts or no embedder -> absent fields.
     Wave H-C adds two band-gated advisory fields (they appear only when the
@@ -409,7 +748,18 @@ def _advisory_signals(raw, source_path, battery_mod=None):
     byte-identical while uncalibrated; neither ever changes pass/fail):
     cycling_pairs (family 11, chunk-pair divergence on the existing chunk
     vectors and content sets) and compression_profile (family support,
-    per-paragraph zlib profile)."""
+    per-paragraph zlib profile).
+    Wave 6 adds the two per-paragraph stylometry rows as the ONE additive
+    key "advisory_lines" (absent when no band binds or nothing fires):
+    word_variety_lines (the MATTR-50 floor row) and function_rate_lines
+    (the stop-list share ceiling row) from learn/voice_battery_core.py,
+    resolved against the scan's situation (the @situation band first, then
+    the bare band). Learned-bands-only (AM-17): an absent or invalid band
+    suppresses the key entirely. The lines ride pass, fail, and skip rows,
+    never enter reported/instruction/findings/_family_of, and never change
+    pass/fail. At most 5 lines per scan, lowest paragraph index first
+    (within one paragraph the word-variety row precedes the function-rate
+    row)."""
     if not _TELLS_OK:
         return {}
     advisory = {}
@@ -449,6 +799,24 @@ def _advisory_signals(raw, source_path, battery_mod=None):
                                              "preview": preview}
     except Exception as e:
         _log_gate("vec_skip", {"err": f"hc advisory: {e!r}"})
+    # Wave 6 advisory rows: fail-open, own try block (a row failure never
+    # touches the H-C fields above, and no failure here ever fails the
+    # scan - the _battery_layer precedent).
+    try:
+        bands = (tells.effective_rules().get("bands") or {})
+        rows = []
+        if battery_mod is not None:
+            wband = _advisory_band(bands, "word_variety", situation)
+            if wband is not None:
+                rows.extend(battery_mod.word_variety_lines(raw, wband, profile))
+            fband = _advisory_band(bands, "function_rate", situation)
+            if fband is not None:
+                rows.extend(battery_mod.function_rate_lines(raw, fband, profile))
+        if rows:
+            rows.sort(key=lambda t: t[0])  # lowest paragraph index first
+            advisory["advisory_lines"] = [line for _idx, line in rows[:5]]
+    except Exception as e:
+        _log_gate("vec_skip", {"err": f"advisory rows: {e!r}"})
     return advisory
 
 def main():
@@ -483,6 +851,15 @@ def main():
         if not scanned_path or not Path(scanned_path).expanduser().is_file():
             print("usage: --file FILE must point to a readable text file", file=sys.stderr)
             return 2
+    # --pair-from FILE (rulings P1+P4, 2026-12-05): the turn's first gate fail
+    # JSON, as the command flow saved it. The flag only enriches a CLEAN pass
+    # with the paired improvement report; the scan outcome never depends on it.
+    # An unreadable or invalid file warns once on stderr and the gate answers
+    # normally without a block (fail-open, the exceptions-file precedent).
+    pair_path = None
+    if "--pair-from" in argv:
+        i = argv.index("--pair-from"); pair_path = argv[i+1] if i+1 < len(argv) else None
+        argv = [a for j, a in enumerate(argv) if j not in (i, i+1)]
     raw = sys.stdin.read()
     if not raw.strip() and scanned_path:
         try:
@@ -538,8 +915,9 @@ def main():
     except Exception:
         pass
     # battery fast core (L10-1 marker words) + aphorism budget (family 35),
-    # both surfaces; family dedup below caps each contribution at one fail
-    # line, and the pass line stays byte-identical.
+    # both surfaces; their hits report as per-break lines like every other
+    # hit (one line per distinct marker word, one line per over-budget
+    # section), and the pass line stays byte-identical.
     battery_hits, aphorism_hits, battery_mod = _battery_layer(raw)
     hits = list(hits) + battery_hits + aphorism_hits
     # Voice-rules layer (daneel_style_rules.yaml adapter): the local voice rules
@@ -559,14 +937,22 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
-    advisory.update(_advisory_signals(raw, source_path, battery_mod))
+    advisory.update(_advisory_signals(raw, source_path, battery_mod,
+                                      situation, profile))
+    # Instrument stamp (AM-15) + whole-output word count (P3 floor law): both
+    # computed once per scan, in-memory + cached file digests, so the timing
+    # caps hold. The stamp rides every row; the word count rides the fail row
+    # (the improvement report reads it from the pair file on the pass side).
+    stamp = _instrument_stamp(surface, situation, battery_mod)
+    n_words = len(WORD_TOKEN_RX.findall(raw))
     # Mode branch (issue #164): skip suppresses the findings for this pass.
     # The scan still ran; the count rides the honest skip JSON (never a fake
     # clean pass, no instruction, no findings). warn and improve fall through
     # to the unchanged pass/fail path below, byte-identical.
     if gate_mode() == "skip":
         print(json.dumps({"status": "skip", "surface": surface,
-                          "hit_count": len(hits), "tokens_to_model": 0, **advisory}))
+                          "hit_count": len(hits), "tokens_to_model": 0,
+                          **stamp, **advisory}))
         return 0
     # File-exceptions partition (issue #169): a family-level filter on the
     # findings list; the scan itself is untouched. Only a known path under a
@@ -589,22 +975,31 @@ def main():
         sup_keys = set(sup_hits)
         kept_hits = [h for h in hits if h not in sup_keys]
     if not hits:
-        print(json.dumps({"status": "pass", "surface": surface, "tokens_to_model": 0, **advisory})); return 0
+        # Clean pass. With --pair-from, the row carries the paired improvement
+        # report (P1/P4): the additive block only; the delivered answer never
+        # changes and the scan outcome never reads the pair file.
+        row = {"status": "pass", "surface": surface, "tokens_to_model": 0,
+               **stamp, **advisory}
+        if pair_path:
+            pre = _read_pair_file(pair_path)
+            if pre is None:
+                print("voice gate: --pair-from %s is not a readable gate fail JSON; "
+                      "no improvement report" % pair_path, file=sys.stderr)
+            else:
+                row["improvement"] = _improvement_block(pre, stamp, n_words, {})
+        print(json.dumps(row)); return 0
     if suppressing and not kept_hits:
         # A fail whose every finding is suppressed is a PASS that visibly
         # carries the suppressed rows (never a fake clean pass): the count
         # note lives in the JSON only (suppressed_count), never on a human
-        # pass line.
+        # pass line. No improvement report here: the rows did not move, they
+        # are suppressed, so no paired delta may claim them.
         rows = [_sup_row(h, dom, _family_of(h)) for h in sup_hits]
         print(json.dumps({"status": "pass", "surface": surface,
-                          "tokens_to_model": 0, **advisory,
+                          "tokens_to_model": 0, **stamp, **advisory,
                           "suppressed_count": len(sup_hits), "findings": rows}))
         return 0
-    family = {}
-    for h in hits:
-        key = " ".join(h.split("(")[0].split()[:2])
-        family.setdefault(key, h)
-    reported = list(family.values())[:MAX_PATTERNS]
+    reported = _weave(hits, MAX_PATTERNS)
     # Suppressed findings keep their instruction lines, visibly tagged; an
     # unsuppressed line is byte-identical to the pre-exceptions line.
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")
@@ -617,7 +1012,13 @@ def main():
     out = {
         "status": "fail", "surface": surface, "hit_count": len(kept_hits),
         "reported": len(reported), "instruction_char_budget": 900,
-        "instruction": instruction, **advisory,
+        "instruction": instruction, **stamp,
+        # The pairing fields (P1/P4): the whole-output word count (the P3
+        # floor reads it on the pass side) and the untruncated per-family
+        # counts (AM-12; the sum equals hit_count). Additive machine-channel
+        # keys; `reported` stays the budget-truncated line count.
+        "words": n_words, "family_counts": _family_counts(kept_hits),
+        **advisory,
     }
     if sup_hits:
         out["suppressed_count"] = len(sup_hits)

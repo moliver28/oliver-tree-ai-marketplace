@@ -75,12 +75,23 @@ nothing runs at install time except the host's own plugin loader.
 
 - The delivery gate `hooks/gate.py` runs on every generated surface: pass =
   zero tokens delivered (the model is never re-engaged); fail = one repair
-  contract naming at most 5 family-deduped patterns with patch-in-place
-  instructions; scan error = fail-open (deliver). Advisory signals:
+  contract naming one line per break, at most 7 reported lines, with
+  patch-in-place instructions; scan error = fail-open (deliver). Advisory signals:
   `voice_fit` (clean-corpus centroid cosine), `source_fidelity` (with
   `--source FILE`) and the classifier's `p_ai`/`voice_delta` appear in the
   JSON only when their learned artifacts exist, cost zero model tokens, and
   never change pass/fail in 1.1.0.
+- The repair flow is mechanical first (wave 5): on a fail, `hooks/repair.py`
+  clears the mechanical families (S1 sentence splits, S2 paragraph breaks,
+  battery-marker deletions, humanizer 35 kicker deletions) with zero
+  inference, then the gate re-scans; only the residual named lines reach the
+  model, and the model answers with replacement phrases that
+  `hooks/apply_replacements.py` splices byte-exactly (all-or-nothing). The
+  ranker `learn/repair_rank.py` orders the contract; with `--offsets` it also
+  emits each match's offset + length for the splice. The mechanical fix
+  pass is not a revision; the revision cap counts model passes only.
+  preserve.py guards the protected material after every pass, mechanical
+  passes included. The full contracts live in `hooks/HOOKS.md`.
 - `/voice` applies the profile and gates the result. `/voice --dry` gates the
   raw text only. Nothing in the gate loop calls a model.
 

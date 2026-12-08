@@ -99,6 +99,12 @@ MIX = "The pilot \u2014 a quiet one \u2014 leaned on a seamless stack and finish
 # One battery marker word only ("solace" is in the marker list, in no regex
 # label, and the sentence stays short and active).
 MARKER = "The pilot found solace in the quiet build window and finished early."
+# Two battery marker words ("solace", "reminder") plus the em dash and the
+# banned word: the per-break suppressed-tagging fixture (F2). The sentences
+# stay short and active, so no other family joins.
+MIXMARK = ("The pilot found solace in the quiet build window and finished early. "
+           "The pilot read a reminder about the launch. The pilot \u2014 a quiet one \u2014 "
+           "leaned on a seamless stack.")
 # Four STE rows: S1 (22 words), S3 ("was completed"), S4 ("in order to"),
 # S6 ("really"). No battery marker word.
 STEXT = ("The configuration was completed in order to provide a really robust "
@@ -148,7 +154,10 @@ with tempfile.TemporaryDirectory() as td:
     f.write_text(CLEAN, encoding="utf-8")
     r = run_gate(tdp, None, path=f)
     ck(r.returncode == 0 and r.stdout.strip()
-       == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+       == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
        "absent: the unset key keeps the exact plain pass JSON on a --file run",
        repr(r.stdout[:80]))
     cfg = write_cfg(tdp, {})
@@ -270,7 +279,7 @@ with tempfile.TemporaryDirectory() as td:
            "visible-pass: every carried row reads suppressed true (never a fake clean pass)")
         ck("instruction" not in j and "REPAIR" not in r.stdout,
            "visible-pass: no instruction and no REPAIR text on the visible pass")
-        ck(list(j) == ["status", "surface", "tokens_to_model",
+        ck(list(j) == ["status", "surface", "tokens_to_model", "instrument",
                        "suppressed_count", "findings"],
            "visible-pass: the JSON keys are the pass keys plus the two fields",
            repr(list(j)))
@@ -327,12 +336,47 @@ with tempfile.TemporaryDirectory() as td:
         f2.write_text(CLEAN, encoding="utf-8")
         r_c = run_gate(tdp, cfg, path=f2)
         ck(r_c.returncode == 0 and r_c.stdout.strip()
-           == '{"status": "pass", "surface": "public", "tokens_to_model": 0}',
+           == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
+           '"instrument": {"ruleset_version": "1.15.0", "battery_version": "1.3.0", '
+           '"learned_digests": "none", "surface": "public", "situation": "public", '
+           '"profile": "public"}}',
            "lines: the human pass line stays byte-identical under an active "
            "config with nothing suppressed",
            repr(r_c.stdout[:80]))
     except Exception as e:
         ck(False, "lines: parse", repr(e))
+
+# F2. per-break suppressed tagging (1.14.0, short-text wave): every suppressed
+# hit keeps its own tagged line next to the kept plain lines -------------------------
+with tempfile.TemporaryDirectory() as td:
+    tdp = pathlib.Path(td)
+    legacy = tdp / "legacy"
+    legacy.mkdir()
+    f = legacy / "draft.md"
+    f.write_text(MIXMARK, encoding="utf-8")
+    cfg = write_cfg(tdp, {"battery marker": [MATCH_GLOB]})
+    r = run_gate(tdp, cfg, path=f)
+    try:
+        j = json.loads(r.stdout)
+        ins = j.get("instruction", "")
+        tag_lines = [ln for ln in ins.splitlines() if ln.strip().startswith("- ")
+                     and ln.rstrip().endswith("[suppressed]")]
+        plain_lines = [ln for ln in ins.splitlines() if ln.strip().startswith("- ")
+                       and not ln.rstrip().endswith("[suppressed]")]
+        ck(r.returncode == 4 and j["status"] == "fail"
+           and j.get("suppressed_count") == 2 and j.get("hit_count") == 2,
+           "lines2: two suppressed battery hits count once each in suppressed_count, "
+           "and the kept hits alone carry the fail",
+           f"suppressed={j.get('suppressed_count')} hits={j.get('hit_count')}")
+        ck(len(tag_lines) == 2 and len(plain_lines) == 2
+           and all("battery marker" in ln for ln in tag_lines)
+           and j.get("reported", 0) == 4,
+           "lines2: each suppressed hit keeps its own ' [suppressed]' line beside "
+           "the kept plain lines (per-break repair naming)")
+        ck("solace" in " ".join(tag_lines) and "reminder" in " ".join(tag_lines),
+           "lines2: both suppressed marker words stay named (one line per break)")
+    except Exception as e:
+        ck(False, "lines2: parse", repr(e))
 
 # G. config errors ---------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as td:
@@ -479,8 +523,8 @@ if GATE.is_file():
             top_imports |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom):
             top_imports.add(node.module)
-    ck(top_imports <= {"fnmatch", "importlib.util", "json", "os", "re",
-                       "sys", "pathlib"},
+    ck(top_imports <= {"fnmatch", "hashlib", "importlib.util", "json", "os",
+                       "re", "sys", "pathlib"},
        "imports: the gate imports stdlib only (fnmatch joins the pin set)",
        str(sorted(top_imports)))
 

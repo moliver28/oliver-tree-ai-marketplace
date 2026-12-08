@@ -16,10 +16,17 @@ shapes are the contract, pinned by tests/humanizer/test_preserve.py):
   bold spans   **text**                same line only
   code spans   `text`                  same line only
   headings     # through ######        level + text (level is part of the item)
-  numbers      42, 3.5, 1,000          a digit run; the char before the first
-                                       digit is not a letter, digit, dot, or
-                                       slash (so v2, L10-18, paths, and dates
-                                       beyond the leading year do not match)
+  numbers      42, 3.5, 1,000          a digit run ending on a digit; the
+                                       char before the first digit is not
+                                       a letter, digit, dot, or slash (so
+                                       v2, L10-18, paths, and dates beyond
+                                       the leading year do not match). A
+                                       comma adjacent to a number is prose
+                                       punctuation (a list comma), never
+                                       part of the capture: "22," captures
+                                       "22"; digits, thousands separators
+                                       (1,234), and decimals (3.5) stay
+                                       protected verbatim.
   quantities   a number + unit:        unit list is fixed and case-sensitive:
                5 ms, 3 GB, 34%         ms, us, s, KB, MB, GB, TB, words,
                                        tokens, rows, tests, patterns, and a
@@ -93,7 +100,7 @@ RE_HEADING = re.compile(r"^(#{1,6})\s+(.+)$", re.MULTILINE)
 RE_QTY = re.compile(
     r"(?<![\w./-])(\d[\d,]*(?:\.\d+)?)(?:\s+(ms|us|s|KB|MB|GB|TB|words|tokens"
     r"|rows|tests|patterns)|%)(?![A-Za-z])")
-RE_NUMBER = re.compile(r"(?<![\w./-])(\d[\d,]*(?:\.\d+)?)")
+RE_NUMBER = re.compile(r"(?<![\w./-])(\d[\d,]*\d(?:\.\d+)?|\d(?:\.\d+)?)")
 RE_CIT_PAREN = re.compile(r"\(([A-Z][A-Za-z.'\-]{0,60}?,?\s(?:19|20)\d{2})\)")
 
 # Fixed report order for the categories (stable, deterministic).

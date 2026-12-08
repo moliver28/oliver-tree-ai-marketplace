@@ -839,6 +839,29 @@
     ],
     "reason": "Wave H-C PDF opt-in extra (formats issue #167, owner amendment 2026-11-27: the end user installs only what they need): learn/pdf_text.py (the lazy pypdf text-layer reader; floor pin pypdf >= 7.2.0 documented, no ceiling pin; the manifest schema carries no optional-dependencies key, so the extra is documented and the import stays lazy) and the two report wiring branches (.pdf candidate and --samples, graceful skip with the one-line install hint). Default payload law: pypdf itself never ships and the default install path is byte-identical; the lazy-path code is 114 net humanizer lines by the same git numstat convention (62 in pdf_text.py, 52 net in the report wiring, docstrings included). The recorded floor counts uxr-plugin/ only; recorded here per the payload-law disclosure duty. The report-path code growth from the method rows was already disclosed under wave hc-gate-methods.",
     "date": "2026-11-27"
+   },
+   {
+    "wave": "chain-waves-4-6",
+    "issue": 200,
+    "delta_lines": 1928,
+    "files": [
+     "humanizer/hooks/repair.py",
+     "humanizer/hooks/apply_replacements.py",
+     "humanizer/hooks/gate.py",
+     "humanizer/hooks/revise.py",
+     "humanizer/hooks/preserve.py",
+     "humanizer/learn/repair_rank.py",
+     "humanizer/learn/voice_battery_core.py",
+     "humanizer/CHANGELOG.md",
+     "humanizer/hooks/HOOKS.md",
+     "humanizer/learn/LEARN-VOICE.md",
+     "humanizer/SKILL.md",
+     "humanizer/learned/README.md",
+     "humanizer/plugin.yaml",
+     "humanizer/.claude-plugin/plugin.json"
+    ],
+    "reason": "Chain waves 4-6 (PRs #198, #199, #200, merged via #200 into develop c813726): +1,928 shipped humanizer lines by the git numstat convention (added lines, base f0b4f62). repair.py 1,043 (the deterministic mechanical-first repair pass), apply_replacements.py 272 (the byte-exact all-or-nothing splice), voice_battery_core.py 195 (the per-paragraph advisory stylometry rows), repair_rank.py 166 (the additive --offsets spans), gate.py 111 (the participle-true S5/S3 detectors and the family interleave), revise.py 57 (the mass-aware revise cap), preserve.py 12 (the number capture ends on a digit), docs + manifests 66 (the mechanical-first flow contracts and the 1.15.0 entry). Argument: the mechanical-first repair clears whole families at zero model tokens; the advisory rows are additive and byte-identical when unbound. The recorded floor counts uxr-plugin/ only, so this growth does not move the floor; recorded here per the payload-law disclosure duty.",
+    "date": "2026-12-07"
    }
   ],
   "golden_path_growth": null
