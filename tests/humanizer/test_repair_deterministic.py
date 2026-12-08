@@ -68,6 +68,9 @@ J. exit codes: 0 (a fix applied), 3 (all residual), 2 (usage: a missing
    draft, a report that is not a fail JSON, a report that is not JSON).
 K. in-place default vs --out: the default overwrites the draft; --out
    writes a second copy and leaves the draft untouched.
+L. hardening: a marker-family line that does not match the marker's
+   quoted-word shape routes to residual (fail closed, byte-identical
+   draft, exit 3), never a traceback.
 
 Every gate line in the fixtures carries the gate's real line shapes (the
 same shapes hooks/gate.py emits), so the parsers resolve against the
@@ -527,6 +530,20 @@ with tempfile.TemporaryDirectory() as td:
     ck(r.returncode == 0 and dp.read_text(encoding="utf-8") == D1_WANT,
        "K1: the in-place default overwrites the draft",
        f"exit={r.returncode}")
+
+# ---- L. the unmatchable-shape guard (compliance wave) ----
+
+BAD_MARKER = ("- battery marker word (L10-1) ignite (para 1, sent 1 near:"
+              " 'ignite the tapestry') -> Delete the marker word; the"
+              " sentence stays grammatical without it.")
+r = run_repair(fail_json(BAD_MARKER), "Please ignite the tapestry today.")
+ck(r.returncode == 3 and "- residual:" in r.stdout and "- fixed:" not in r.stdout,
+   "L1: a malformed marker line routes to residual, no traceback",
+   f"exit={r.returncode} err={r.stderr[-200:]!r} out={r.stdout[-200:]!r}")
+ck(r.out_path.read_text(encoding="utf-8") == "Please ignite the tapestry today.",
+   "L1b: the guard leaves the draft byte-identical",
+   repr(r.out_path.read_text(encoding="utf-8")))
+r.td.cleanup()
 
 print(f"\ndeterministic mechanical repair contract: {len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

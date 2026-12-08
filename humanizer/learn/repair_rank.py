@@ -462,7 +462,6 @@ def position_map(lines, tells_mod):
 # ---------------- the --offsets spans (additive, wave 5) ----------------
 
 _NEAR_SPAN_RX = re.compile(r"\(near: ('(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\)")
-_MARKER_WORD_RX = re.compile(r"battery marker word \(L10-1\) '([^']+)'")
 _NEAR_WING = 25      # the scanner's own near-context wing (voice_tells.py)
 
 
