@@ -76,8 +76,8 @@ Protocol position (the shipped flow): gate fail -> repair.py (this
 pass) -> re-scan -> only the residual named lines go to the model under
 the repair-all-named law -> the model returns phrase replacements ->
 hooks/apply_replacements.py splices them byte-exactly -> preserve.py
-guards the result. A mechanical pass counts as a revision round under
-hooks/revise.py, same as a model pass (the bound stays honest).
+guards the result. The mechanical fix pass is not a revision; the
+revision cap counts model passes only (issue #164).
 
 Usage:
   python -I repair.py --report <fail.json> --draft <draft.txt> [--out <path>]
@@ -925,6 +925,8 @@ def try_line(hit, edits, base, original):
     # humanizer 35: section line first, then the piece-total line.
     sec = _H35_SECTION_RX.search(hit)
     pie = _H35_PIECE_RX.search(hit)
+    if not (sec or pie):
+        return "residual"   # an unmatchable marker/h35 shape: fail closed
     proj = edits.rebuild()
     if sec:
         name, budget = sec.group(1), int(sec.group(2))

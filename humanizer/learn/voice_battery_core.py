@@ -49,6 +49,9 @@ SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 PARA_SPLIT = re.compile(r"\n\s*\n")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
 ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.*)$")
+# The re-check's conservative superset of the gate's participle-true S3
+# detector (hooks/gate.py S3_PASSIVE + S3_NON_PARTICIPLES; sync target
+# gate.py): it may flag non-participle tails the gate spares, never fewer.
 PASSIVE_RE = re.compile(r"\b(is|are|was|were|be|been|being)\s+\w+(?:ed|en)\b", re.IGNORECASE)
 
 MACHINE = ("amidst cacophony camaraderie continuation fleeting grapple ignite intricate palpable pang prioritize "
