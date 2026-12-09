@@ -407,7 +407,7 @@ with tempfile.TemporaryDirectory() as td:
                        capture_output=True, text=True, env=env)
     ck(r.returncode == 0
        and r.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.15.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.15.1", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}}',
        "gate: a one-kicker text passes with the byte-identical pass line (no bands)",
        r.stdout.strip())

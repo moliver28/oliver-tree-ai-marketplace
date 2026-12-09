@@ -208,7 +208,7 @@ RATE_BAND = {"ceiling": 0.45, "min_tokens": 50, "quantile": 0.9, "k": 12.0}
 # ---- pre-wave goldens (captured at 2565f65, before the wave) -----------------
 
 GOLD_PASS_NOSTATE = ('{"status": "pass", "surface": "public", "tokens_to_model": 0,'
-                     ' "instrument": {"ruleset_version": "1.15.0", "battery_version":'
+                     ' "instrument": {"ruleset_version": "1.15.1", "battery_version":'
                      ' "1.3.0", "learned_digests": "none", "surface": "public",'
                      ' "situation": "public", "profile": "public"}}')
 
@@ -222,7 +222,7 @@ GOLD_FAIL_NOSTATE = ('{"status": "fail", "surface": "public", "hit_count": 1,'
                      " audit tapestry shows the plan.') -> Rewrite that phrase"
                      " plainly, in the profile's voice, same length intent."
                      ' [domain: prose]", "instrument": {"ruleset_version":'
-                     ' "1.15.0", "battery_version": "1.3.0", "learned_digests":'
+                     ' "1.15.1", "battery_version": "1.3.0", "learned_digests":'
                      ' "none", "surface": "public", "situation": "public",'
                      ' "profile": "public"}, "words": 126, "family_counts":'
                      ' {"banned": 1}, "findings": [{"hit": "banned word'
@@ -230,7 +230,7 @@ GOLD_FAIL_NOSTATE = ('{"status": "fail", "surface": "public", "hit_count": 1,'
                      " the plan.')\", \"domain\": \"prose\"}]}")
 
 GOLD_PASS_BAND = ('{"status": "pass", "surface": "public", "tokens_to_model": 0,'
-                  ' "instrument": {"ruleset_version": "1.15.0", "battery_version":'
+                  ' "instrument": {"ruleset_version": "1.15.1", "battery_version":'
                   ' "1.3.0", "learned_digests": {"voice-rules.json":'
                   ' "04f12c42cef0fe9afdbbe7c827925bd61ff48446e51c40e61a7b3a9ac31c7871"},'
                   ' "surface": "public", "situation": "public", "profile": "public"}}')
@@ -245,7 +245,7 @@ GOLD_FAIL_BAND = ('{"status": "fail", "surface": "public", "hit_count": 1,'
                   " audit tapestry shows the plan.') -> Rewrite that phrase"
                   " plainly, in the profile's voice, same length intent."
                   ' [domain: prose]", "instrument": {"ruleset_version":'
-                  ' "1.15.0", "battery_version": "1.3.0", "learned_digests":'
+                  ' "1.15.1", "battery_version": "1.3.0", "learned_digests":'
                   ' {"voice-rules.json":'
                   ' "04f12c42cef0fe9afdbbe7c827925bd61ff48446e51c40e61a7b3a9ac31c7871"},'
                   ' "surface": "public", "situation": "public", "profile":'

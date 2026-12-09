@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.15.1] - 2026-12-09
+
+Owner law (2026-12-08): "the end user should not install tests - they install only what they need". The LinkedIn battery test material left the shipped payload. Tests are dev-side only (repo-root tests/). The marketplace ships the plugin source recursively, so the test dir rode inside every install until this patch.
+
+### Removed
+- `learn/linkedin/tests/`: the battery runner (`run_linkedin_battery.py`), the two brief fixtures, the V_FIXTURES registry-fixture doc, and the two goldens (`expected/default_s_v1.checker.json`, `expected/test_V1.render.md`). The removal shrinks the shipped payload by 6 files. The fixtures were synthetic registry fixtures and carry no personal data. No shipped code referenced them; the three doc pointers move in the same patch.
+
+### Changed
+- Version pins move to 1.15.1 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, this changelog, the verify.py pin) and the contract-suite pins that assert them. The frozen re-run evidence fixtures keep their 1.15.0 stamp on purpose: they record the ruleset at capture time.
+
 ## [1.15.0] - 2026-12-06
 
 The long-form repair throughput wave: detector precision (S5 + S3 false-positive mass), family-interleave naming, the mass-aware revise cap, and the repair-all-named law. Evidence (the long-form A/B campaign at 1.14.0, k=20 L3/L4 drafts): finals passed L3 1/10 and L4 0/10 while L1/L2 stayed 10/10, raw L3/L4 mass was 468 hits (S1 214, S3 90, S5 74, S2 53, humanizer-35 28, battery marker 2), and 16 of the 20 drafts carried more raw hits than the shipped 2 x 7 named lines could ever name (raw hit_count > 14), so the level could not clear arithmetically. Root causes (read off the shipped gate): the S5 counter flagged any two `\w+ing` tokens per sentence and 40 of 66 visible ones were noun/function-word uses (ceiling, morning, during, ...); the S3 passive heuristic fired on be-form + non-participle tails (`is when`, `is open`, `was fifteen`; 5 of 60 named tails); `reported = hits[:MAX_PATTERNS]` read insertion order, and the register -> STE -> battery assembly order put humanizer-35 (20 raw hits) and the battery marker past line 7 on every L4 pass - both families starved unnamed while S1 filled the report; the revise loop's flat `CAP = 2` granted two passes regardless of the fail row's mass; and the repair law spent the one pass on the rank-1 line only. The untruncated counts kept riding beside the truncated lines (AM-12) throughout; the scan's rule set changes exactly where named below; battery_version stays 1.3.0 (row set unchanged).
