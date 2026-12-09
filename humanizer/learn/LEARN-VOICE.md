@@ -191,13 +191,6 @@ convention, and the D2 advisory rows. The tools are
 
 `learn/linkedin/` carries the LinkedIn rendering + checking stack
 (`linkedin_render.py`, `linkedin_voicebook_check.py`, `linkedin_lever_check.py`,
-`templates/`, `tests/linkedin/run_linkedin_battery.py`). See
+`templates/`). See
 `learn/linkedin/README.md` for the derivation procedure. The verification
-battery is deterministic and runnable by hand:
-
-```
-python3 humanizer/learn/linkedin/tests/linkedin/run_linkedin_battery.py
-```
-
-Exit 0 = every gate cell green against the committed goldens. It is not wired
-into `scripts/verify.py`; run it when touching the linkedin module.
+battery is dev-side only. It does not ship with the plugin.

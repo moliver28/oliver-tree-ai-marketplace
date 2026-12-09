@@ -151,13 +151,8 @@ all-green full runs, not one.
 
 ## Verification battery
 
-`python3 tests/linkedin/run_linkedin_battery.py` (from this folder) runs the
-full gate set: the 12-cell matrix, the TAGLINE registry proof, the
-portable-config matrix, default-path goldens, the plugin gate invariants, and
-the selection checks. Exit 0 = all green. Regenerate
-`tests/linkedin/expected/` goldens only after a deliberate change to briefs,
-skeletons or checker semantics. The battery is runnable by hand; it is not
-wired into `scripts/verify.py`.
+The verification battery is dev-side only. It does not ship with the plugin,
+and it is not wired into `scripts/verify.py`.
 
 ## Deliverable
 
