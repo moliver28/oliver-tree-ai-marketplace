@@ -527,12 +527,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.15.0"},
+ck(versions == {"1.15.1"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.11.0 entry")
-ck('"1.15.0"' in verify_src,
+ck('"1.15.1"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # the default-flow pin: the refreshed #166 fixtures carry the new flag block,
