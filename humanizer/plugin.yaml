@@ -1,6 +1,6 @@
 plugin:
   name: humanizer-voice
-  version: 1.15.1
+  version: 1.16.0
   description: Learned voice profile + quiet delivery gate; user surface is the /voice command only.
   author: moliver28
   entry: SKILL.md
@@ -12,13 +12,13 @@ plugin:
   setup:
     command: /voice-setup (learn/voice_setup.py; the install experience: machine bench, level picker, per-situation bands with layer-2 factors, plain-words report; state in learned/state/, user-local)
   hooks:
-    gate: hooks/gate.py (deterministic regex scan + battery fast core of learn/voice_battery_core.py; pass = silence/zero tokens; fail = repair contract naming up to 5 family-deduped patterns with in-place fix hints, at most one of them a battery marker line; scan error = fail-open; --source FILE adds source_fidelity, voice_fit and classifier signals appear when their learned artifacts exist, advisory only, never blocking)
+    gate: hooks/gate.py (deterministic regex scan + battery fast core of learn/voice_battery_core.py + the four-scan measures block of hooks/gate_measures.py; pass = silence/zero tokens; fail = repair contract naming up to 5 family-deduped patterns with in-place fix hints, at most one of them a battery marker line; scan error = fail-open; --source FILE adds source_fidelity, voice_fit and classifier signals appear when their learned artifacts exist, advisory only, never blocking; the opt-in VOICE_STYLE_EMBED extra adds the style_match advisory field and self-installs on first enable)
     harvest: hooks/harvest.py (wave G6, consent-gated, default OFF: appends accepted drafts from the configured accepted_dir to the user's local reference pool with provenance rows, rebuilds the derived measurements through the shared regenerate pass with zero model calls, holds any budget-band change as a pending row until --approve-bands promotes it; with the flag off it reads one settings file and exits 0; contract section "Passive harvest" in hooks/HOOKS.md)
     contract: hooks/HOOKS.md
   learn:
     onboard: learn/VOICE_ONBOARDING.template.md
-    tools: [learn/build_voice_profile.py, learn/calibrate.py, learn/distill_phrases.py, learn/voice_vector_build.py, learn/train_voice_classifier.py, learn/edit_learning.py, learn/acceptance_check.py, learn/voice_fit.py, learn/voice_battery_report.py, learn/voice_setup.py, learn/regenerate.py, learn/contextual_notes.py, learn/voice_brief.py, learn/repair_rank.py, learn/voice_retrieval.py, learn/voice_rerank.py, learn/voice_store.py, learn/voice_steer.py, learn/voice_adapter.py, learn/voice_decode.py]
-    libraries: [learn/voice_battery.py, learn/voice_battery_core.py, learn/pdf_text.py]
+    tools: [learn/build_voice_profile.py, learn/calibrate.py, learn/distill_phrases.py, learn/voice_vector_build.py, learn/train_voice_classifier.py, learn/edit_learning.py, learn/acceptance_check.py, learn/voice_fit.py, learn/voice_battery_report.py, learn/voice_setup.py, learn/regenerate.py, learn/contextual_notes.py, learn/voice_brief.py, learn/repair_rank.py, learn/voice_retrieval.py, learn/voice_rerank.py, learn/voice_store.py, learn/voice_steer.py, learn/voice_adapter.py, learn/voice_decode.py, learn/voice_authorship.py]
+    libraries: [learn/voice_battery.py, learn/voice_battery_core.py, learn/pdf_text.py, hooks/gate_measures.py, hooks/style_embed.py, data/ (shipped derived tables + lexicon, see data/PROVENANCE.md)]
     procedure: learn/LEARN-VOICE.md
   surfaces:
     user_facing: [/voice, /voice-fit, /voice-setup]

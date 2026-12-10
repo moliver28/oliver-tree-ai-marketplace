@@ -110,7 +110,7 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # key); voice_check.py and voice_tells.py stay byte-identical to the wave-6
 # base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "27ee7d7f6a5ba2d4872db767388482c43fa79ee5f5038ab255f63f65536b4d9f",
+    "gate.py": "2f154b5913b9a589ab5f2740c47085a3d7b6d880d66fabe0bdb6064016c79156",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
 }
@@ -609,12 +609,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.15.1"},
+ck(versions == {"1.16.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.8.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.8.0 entry")
-ck('"1.15.1"' in verify_src,
+ck('"1.16.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # G. usage + exit codes + imports --------------------------------------------------

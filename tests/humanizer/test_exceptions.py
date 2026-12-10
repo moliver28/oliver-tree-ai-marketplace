@@ -155,9 +155,11 @@ with tempfile.TemporaryDirectory() as td:
     r = run_gate(tdp, None, path=f)
     ck(r.returncode == 0 and r.stdout.strip()
        == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.15.1", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.16.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
-           '"profile": "public"}}',
+           '"profile": "public"}, '
+           '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
+           '"conc_cov": 77.8, "conc_n": [9, 7]}}',
        "absent: the unset key keeps the exact plain pass JSON on a --file run",
        repr(r.stdout[:80]))
     cfg = write_cfg(tdp, {})
@@ -280,7 +282,7 @@ with tempfile.TemporaryDirectory() as td:
         ck("instruction" not in j and "REPAIR" not in r.stdout,
            "visible-pass: no instruction and no REPAIR text on the visible pass")
         ck(list(j) == ["status", "surface", "tokens_to_model", "instrument",
-                       "suppressed_count", "findings"],
+                       "measures", "suppressed_count", "findings"],
            "visible-pass: the JSON keys are the pass keys plus the two fields",
            repr(list(j)))
     except Exception as e:
@@ -337,9 +339,11 @@ with tempfile.TemporaryDirectory() as td:
         r_c = run_gate(tdp, cfg, path=f2)
         ck(r_c.returncode == 0 and r_c.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.15.1", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.16.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
-           '"profile": "public"}}',
+           '"profile": "public"}, '
+           '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
+           '"conc_cov": 77.8, "conc_n": [9, 7]}}',
            "lines: the human pass line stays byte-identical under an active "
            "config with nothing suppressed",
            repr(r_c.stdout[:80]))

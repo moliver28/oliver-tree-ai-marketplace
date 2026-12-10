@@ -198,7 +198,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.15.1", f"humanizer-voice is at 1.15.1 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming): got {mj.get('version')}")
+        ck(mj.get("version") == "1.16.0", f"humanizer-voice is at 1.16.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -1065,6 +1065,10 @@ MARKER_RE = re.compile(
     r"|not yet implemented|not implemented|coming soon|to be implemented",
     re.IGNORECASE)
 MARKER_EXEMPT = {"catalog.md", "PROVENANCE.md"}  # honest-ledger rows legitimately describe pending states
+# Third-party word-list DATA (1.16.0): the Brysbaert-derived concreteness table and
+# the released Stanford Politeness API lexicon repack carry ordinary English words
+# ("hack", "hacked", ...) as DATA rows; the zero-stub law targets code markers.
+MARKER_EXEMPT_DATA = {"concreteness-derived.json", "politeness-lexicon.json"}
 DEF_STUB_RE = re.compile(
     r"^(?:async\s+)?def\s+\w+\s*\([^)]*\)\s*(?:->[^:]*)?:[ \t]*\n[ \t]+(?:pass|\.\.\.)[ \t]*(?:#.*)?$",
     re.MULTILINE)
@@ -1112,7 +1116,7 @@ for base in sorted(TOP_GROUPS | TOP_PLUGINS):
     if not bp.is_dir():
         continue
     for p in sorted(bp.rglob("*")):
-        if not (p.is_file() and p.suffix.lower() in TEXT_EXTS) or p.name in MARKER_EXEMPT:
+        if not (p.is_file() and p.suffix.lower() in TEXT_EXTS) or p.name in MARKER_EXEMPT                 or p.name in MARKER_EXEMPT_DATA:
             continue
         lines = p.read_text(errors="replace").splitlines()
         for i, line in enumerate(lines, 1):

@@ -1,0 +1,1 @@
+0.8571  # MATTR-50 pool mean over 37 default-voice docs; source: EXTRACT doc-*.txt via gate_scan.pool_mattr_mean; 2026-12-10
