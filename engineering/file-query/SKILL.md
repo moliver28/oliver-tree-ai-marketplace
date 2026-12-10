@@ -1,6 +1,6 @@
 ---
 name: file-query
-description: "Query-first file access: extracts the needed slice (md, JSON, CSV, YAML/TOML) via CLI query tools instead of full reads; in-place CRUD for data files. Use when the user says: 'pull that section', 'query this JSON', 'profile this CSV'."
+description: "Query-first file access: extracts the needed slice (md, JSON, CSV, YAML/TOML, PDF) via CLI query tools instead of full reads; in-place CRUD for data files. Use when the user says: 'pull that section', 'query this JSON', 'profile this CSV', 'pull page 3 of this PDF'."
 version: 0.1.0
 author: Michael Oliver (moliver28)
 license: MIT
@@ -36,7 +36,8 @@ Every ladder step degrades gracefully: if an advanced tool is missing, coreutils
 - **txt / log**: `rg -n -m N -A2 -B2`, `sed -n`, `awk`, `choose`, frequency `sort | uniq -c | sort -rn | head`; wrap bulky outputs with an output compressor such as `rtk` when available.
 - **code**: `rg` + `sed -n`; structural AST search `ast-grep run -p 'return $X' -l python <path> --json=compact | jq`; typed defs need the return annotation in the pattern (`def $F($$$) -> $R`) or an inline rule (`kind: function_definition`); use your agent CLI's LSP/architecture-graph tools when present.
 - **fs-as-DB**: `fselect 'name, size from <dir> where ext = py order by size desc limit 10'`; path listing `fd -e py . <dir>` (never `ls -laR`).
-- **pdf / docx / xlsx / pptx**: the agent CLI's document plugins/MCP (`search_document`/`read_document`), not raw CLI.
+- **pdf**: CLI-first ladder (poppler + mupdf; verified 2026-12-09): 1) metadata `pdfinfo f.pdf` -> 2) TOC `mutool show f.pdf outline` -> 3) slice `pdftotext -f N -l M f.pdf -` (`-layout` keeps columns) -> 4) search `pdftotext f.pdf - | rg -n -m5 pat` (only matches reach context; page numbers via a `pymupdf` `search_for` one-liner when installed) -> 5) full `pdftotext f.pdf -` last. Scanned detect: slice ~1 byte + no `Fonts` section in `mutool info f.pdf` -> OCR/document-plugin route, stop using text tools. `mutool draw/convert` banners go to stderr -> `2>/dev/null`.
+- **docx / xlsx / pptx**: the agent CLI's document plugins/MCP (`search_document`/`read_document`), not raw CLI.
 
 ## Verified recipes
 
@@ -46,6 +47,9 @@ Every ladder step degrades gracefully: if an advanced tool is missing, coreutils
 - **TOML/YAML slice**: `yq -p toml '.project.dependencies' pyproject.toml` | `dasel -i toml 'project.name' < pyproject.toml`
 - **CSV profile (safe on quoted commas/newlines)**: `qsv stats --select col f.csv` or `duckdb -c "SUMMARIZE SELECT * FROM read_csv_auto('f.csv')"`
 - **CSV slice**: `qsv slice --start 0 --len 5 f.csv` or `mlr --csv head -n 5 then cut -f col1,col2 f.csv`
+- **pdf page slice**: `pdftotext -f 3 -l 3 f.pdf -` (form-feed page anchors; `-layout` keeps columns)
+- **pdf TOC**: `mutool show f.pdf outline`
+- **pdf search**: `pdftotext f.pdf - | rg -n -m5 -i pat` (only match lines reach context)
 - **Code AST projection**: `ast-grep run -p 'return $X' -l python src/ --json=compact | jq -c '[.[] | {f:.file, l:.range.start.line, t:.text}]'`
 
 ## Data-scientist exploration protocol (miss nothing)
@@ -85,8 +89,9 @@ FUSE / WinFsp virtual filesystems expose structured files as mounted folders, bu
 
 Check `command -v <tool>` before installing. Missing tools:
 
-- Windows: `scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep`
-- macOS: `brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose`
+- Windows: `scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep poppler mupdf`
+- macOS: `brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose poppler mupdf`
 - Rust toolchain: `cargo install ast-grep-cli mdq`
+- Optional (page-number search): `pip install pymupdf`
 
-Reference-machine versions measured 2026-12-09: jq 1.6, yq v4.54.3, dasel 3.11.2, duckdb v2.0.1, mlr 6.24.0, qsv 30.0.0, mdq 0.10.0, mq 0.11.1, fselect 0.10.5, fd 10.5.2, sd 1.0.0, choose 1.3.7, ast-grep 0.51.3, rg 14.1.1. Measured savings vs raw output: md section 94.7%, JSON slice 99.6%, TOML slice 91-99%, 6.8MB CSV aggregates 99.993%+, Python AST projection 99.97%, filesystem queries 99.6%.
+Reference-machine versions measured 2026-12-09: jq 1.6, yq v4.54.3, dasel 3.11.2, duckdb v2.0.1, mlr 6.24.0, qsv 30.0.0, mdq 0.10.0, mq 0.11.1, fselect 0.10.5, fd 10.5.2, sd 1.0.0, choose 1.3.7, ast-grep 0.51.3, rg 14.1.1, pdftotext/pdfinfo 26.10.0, mutool 1.28.5, qpdf 12.4.2, pymupdf 1.28.2. Measured savings vs raw output: md section 94.7%, JSON slice 99.6%, TOML slice 91-99%, 6.8MB CSV aggregates 99.993%+, Python AST projection 99.97%, filesystem queries 99.6%; PDF (15-page sample, 41KB text baseline): metadata 98.5%, TOC 97.3%, 1-page slice 95.5%, search-to-context 99.2%.
