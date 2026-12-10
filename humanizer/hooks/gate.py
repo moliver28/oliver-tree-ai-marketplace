@@ -22,6 +22,21 @@ Contract (token economy):
             never a fake clean pass. This hook only; voice_check.py ignores the key, so a skipped
             pass can never mint the clean-scan render marker.
   Any other value (unset, empty, unknown) reads warn.
+- STYLE-EMBEDDING EXTRA (opt-in, 1.16.0, default OFF): the VOICE_STYLE_EMBED
+  env key enables the style-match advisory field. OFF (unset, empty, any
+  other value): the gate row is byte-identical to the pre-extra gate and
+  hooks/style_embed.py is never loaded - the onnx stack never imports.
+  ON: the scan adds one additive advisory key "style_match" ({top, cosine,
+  ms}) after the four-scan measure set; the first enabled call installs the
+  plugin-managed venv, the three pinned wheels, and the int8 model bundle
+  into a user-writable cache dir (one-time setup cost, off the draft
+  budget; idempotent re-runs skip completed steps), then answers from the
+  open session (about 15-27 ms per query). Any failure (no network, no
+  wheel, denied write, missing model) skips the field with the reason on
+  the log channel - the gate never breaks. Advisory only: never changes
+  pass/fail, never enters the improvement block. Signal caveat stands:
+  latency PASS is not signal PASS on this corpus; adoption is the owner's
+  call after a STEL-class benchmark.
 - FILE EXCEPTIONS (issue #169): the VOICE_GATE_EXCEPTIONS env key names a
   small JSON file, {"family": ["glob", ...], ..., "all": ["glob", ...]}: one
   family name (or the "all" catch-all) maps to glob patterns. When the scanned
@@ -728,6 +743,75 @@ def _classifier_score(text):
         _log_gate("classifier_skip", {"err": repr(e)})
         return None
 
+STYLE_EMBED_ENV = "VOICE_STYLE_EMBED"
+_STYLE_TRUE = ("1", "on", "true", "yes")
+
+
+def _gate_measures(raw):
+    """The integrated four-scan measure set from hooks/gate_measures.py,
+    one additive advisory dict (or None when the layer is unavailable -
+    fail-open, the battery-layer precedent). Values round for the row:
+    mattr/drop 4 decimals, politeness and concreteness 2, coverage 1,
+    wall-clock 2. Counts stay exact. Absent values drop their key."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "gate_measures_gate", os.path.join(_HERE, "gate_measures.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        r = mod.integrated_scan(text=raw)
+        out = {}
+        if r["pairs"]:
+            out["pairs"] = [[p[0], p[1], round(p[2], 4), p[3]] for p in r["pairs"]]
+        if r["repeats"] is not None:
+            out["repeats"] = r["repeats"]
+        if r["mattr"] is not None:
+            out["mattr"] = round(r["mattr"], 4)
+        if r["drop"] is not None:
+            out["drop"] = round(r["drop"], 4)
+        if r["polite"] is not None:
+            out["polite"] = round(r["polite"], 2)
+        if r["strat"]:
+            out["strat"] = {str(k): v for k, v in sorted(r["strat"].items())}
+        if r["conc_mean"] is not None:
+            out["conc_mean"] = round(r["conc_mean"], 2)
+        if r["conc_cov"] is not None:
+            out["conc_cov"] = round(r["conc_cov"], 1)
+        if r["conc_n"] != (0, 0):
+            out["conc_n"] = list(r["conc_n"])
+        # ms_* stay out of the row: wall-clock is instrumentation, not a
+        # draft measurement, and a timing value would break the gate's
+        # byte-identity pins. The budget proof lives in the contract suite
+        # and the per-call timing in the module's own return dict.
+        return out
+    except Exception as e:
+        _log_gate("measures_skip", {"err": repr(e)})
+        return None
+
+
+def _style_enabled():
+    """The style-embedding extra runs only when its env key reads a true
+    value; the default gate never loads the module (byte-identical row)."""
+    return os.environ.get(STYLE_EMBED_ENV, "").strip().lower() in _STYLE_TRUE
+
+
+def _style_signal(text):
+    """Advisory style-match field from hooks/style_embed.py when the extra
+    is enabled; None (no key) otherwise. The extra lazy-imports the onnx
+    stack only on an enabled call and installs itself into a user-writable
+    cache on first enable (one-time setup cost, off the draft budget);
+    every failure skips the field with the reason on the log channel and
+    the scan answers without it. Advisory only: never changes pass/fail,
+    never enters the improvement block."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "style_embed_gate", os.path.join(_HERE, "style_embed.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.style_signal(text, log=lambda d: _log_gate("style_skip", {"err": d}))
+    except Exception as e:
+        _log_gate("style_skip", {"err": repr(e)})
+        return None
+
 def _advisory_band(bands, name, situation):
     """Band resolution at scan time (wave-6 ruling section 3): the
     per-situation band "name@situation" first, else the bare "name",
@@ -937,8 +1021,27 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
+    # The four-scan measure set (1.16.0, Task A): politeness depth 2,
+    # adjacent-pair overlap, MATTR-50 drop, concreteness - one additive
+    # advisory key "measures" on every row (pass, fail, skip). The scans
+    # run after the battery fast core on the same text with the battery's
+    # sentence boundaries; together they budget at or under 20 ms per draft
+    # (measured: worst fixture draft about 0.6 ms, 659-post median about
+    # 0.27 ms). Every value is a number or the key drops out (absent is
+    # never a silent 0.0). Fail-open: an unavailable measure layer means no
+    # measures key, never a gate error.
+    ms = _gate_measures(raw)
+    if ms is not None:
+        advisory["measures"] = ms
     advisory.update(_advisory_signals(raw, source_path, battery_mod,
                                       situation, profile))
+    # Style-embedding extra (opt-in, default OFF): one additive advisory key
+    # on an enabled call; with the key unset the row is byte-identical to the
+    # pre-extra gate and the extra's module is never loaded (gate-modes law).
+    if _style_enabled():
+        style = _style_signal(raw)
+        if style is not None:
+            advisory["style_match"] = style
     # Instrument stamp (AM-15) + whole-output word count (P3 floor law): both
     # computed once per scan, in-memory + cached file digests, so the timing
     # caps hold. The stamp rides every row; the word count rides the fail row

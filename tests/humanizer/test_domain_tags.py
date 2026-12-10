@@ -226,9 +226,10 @@ with tempfile.TemporaryDirectory() as td:
     try:
         j2 = json.loads(r2.stdout)
         ck(r2.returncode == 0 and j2["status"] == "pass" and "findings" not in j2
-           and list(j2) == ["status", "surface", "tokens_to_model", "instrument"],
-           "flag-only: the pass JSON keeps its shape (no findings key; the one "
-           "additive key is the 1.15.1 instrument stamp, AM-15)")
+           and list(j2) == ["status", "surface", "tokens_to_model", "instrument",
+                            "measures"],
+           "flag-only: the pass JSON keeps its shape (no findings key; the "
+           "additive keys are the 1.16.0 instrument stamp and measures)")
     except Exception as e:
         ck(False, "flag-only: gate pass JSON parse", repr(e))
 

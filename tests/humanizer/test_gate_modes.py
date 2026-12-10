@@ -129,11 +129,13 @@ with tempfile.TemporaryDirectory() as td:
        "warn: the clean text exits 0 under unset/warn/improve/unknown")
     ck(len(set(outs.values())) == 1
        and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.15.1", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.16.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
-           '"profile": "public"}}',
+           '"profile": "public"}, '
+           '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
+           '"conc_cov": 77.8, "conc_n": [9, 7]}}',
        "warn: the pass line is byte-identical under unset/warn/improve/unknown "
-       "(the one additive key is the 1.15.1 instrument stamp, AM-15)",
+       "(the additive keys are the 1.16.0 instrument stamp (AM-15) and the 1.16.0 measures block)",
        repr(sorted(set(outs.values()))))
     fruns = {m: run_gate(SLOPPY, tdp, m) for m in
              (None, "warn", "improve", "totally-unknown-value")}
@@ -165,7 +167,7 @@ with tempfile.TemporaryDirectory() as td:
         ck("instruction" not in j and "findings" not in j
            and "REPAIR" not in skip_fail.stdout
            and list(j) == ["status", "surface", "hit_count", "tokens_to_model",
-                           "instrument"],
+                           "instrument", "measures"],
            "skip: the skip JSON carries no instruction, no findings, no REPAIR text")
     except Exception as e:
         ck(False, "skip: skip JSON parse on telling text", repr(e))
@@ -192,9 +194,11 @@ with tempfile.TemporaryDirectory() as td:
            "skip: value reads case-insensitively with spaces dropped")
         ck(r_low.returncode == 0 and r_low.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-               '"instrument": {"ruleset_version": "1.15.1", "battery_version": "1.3.0", '
+               '"instrument": {"ruleset_version": "1.16.0", "battery_version": "1.3.0", '
                '"learned_digests": "none", "surface": "public", "situation": "public", '
-               '"profile": "public"}}',
+               '"profile": "public"}, '
+               '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
+               '"conc_cov": 77.8, "conc_n": [9, 7]}}',
            "warn: a cased warn value stays byte-identical to unset")
     except Exception as e:
         ck(False, "skip: cased value parse", repr(e))
