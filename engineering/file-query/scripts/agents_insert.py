@@ -4,8 +4,7 @@
 Probes the machine for the query-first CLI toolset, prints the matching
 insert variant, and applies it to a CLAUDE.md / AGENTS.md style file.
 Idempotent: a file already carrying the query-first heading is skipped.
-Insert text is parsed from references/agents-insert.md (single source of
-truth). Stdlib only.
+Insert text is parsed from references/agents-insert.md (SSOT). Stdlib only.
 """
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ from pathlib import Path
 HEADING = "## File Access - query-first"
 REF = Path(__file__).resolve().parents[1] / "references" / "agents-insert.md"
 TOOLS = ["jq", "rg", "yq", "dasel", "mlr", "qsv", "duckdb", "mdq", "mq",
-         "ast-grep", "ast", "difft", "fselect", "fd", "sd", "choose"]
+         "ast-grep", "difft", "fselect", "fd", "sd", "choose"]
 INSTALL = {
     "scoop": "scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep",
     "brew": "brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose",
@@ -62,7 +61,7 @@ def main() -> None:
         missing = [t for t, ok in have.items() if not ok]
         print(f"variant: {variant}")
         if not have["yq"] or not have["ast-grep"] or not have["difft"]:
-            print("no ast-grep/difft/yq -> tested substitutes: ast, jq, mq, ctags (+ coreutils/rg)")
+            print("no ast-grep/difft/yq -> tested substitutes: jq, mq, ctags (+ coreutils/rg)")
         print("missing -> install lines:")
         for line in INSTALL.values():
             print(f"  {line}")
