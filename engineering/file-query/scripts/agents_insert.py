@@ -18,7 +18,7 @@ from pathlib import Path
 HEADING = "## File Access - query-first"
 REF = Path(__file__).resolve().parents[1] / "references" / "agents-insert.md"
 TOOLS = ["jq", "rg", "yq", "dasel", "mlr", "qsv", "duckdb", "mdq", "mq",
-         "ast-grep", "fselect", "fd", "sd", "choose"]
+         "ast-grep", "ast", "difft", "fselect", "fd", "sd", "choose"]
 INSTALL = {
     "scoop": "scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep",
     "brew": "brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose",
@@ -61,6 +61,8 @@ def main() -> None:
             print(f"{'OK ' if ok else '-- '}{t}")
         missing = [t for t, ok in have.items() if not ok]
         print(f"variant: {variant}")
+        if not have["yq"] or not have["ast-grep"] or not have["difft"]:
+            print("no ast-grep/difft/yq -> tested substitutes: ast, jq, mq, ctags (+ coreutils/rg)")
         print("missing -> install lines:")
         for line in INSTALL.values():
             print(f"  {line}")
