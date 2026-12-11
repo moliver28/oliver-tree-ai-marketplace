@@ -20,6 +20,7 @@ Published assets in this repo must originate with us (moliver28 / Hermes Agent /
 | engineering/prompt-engineering (port) | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published |
 | engineering/deliberation (port) | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published (delegate_task language generalized to parallel subagents) |
 | engineering/iit-hci-integration (port) | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published (runtime paths generalized to any agent CLI) |
+| engineering/file-query | Michael Oliver + ZCode agent (zcode), built in zcode runtime 2026-12-08, ported 2026-12-09 | ours, published (original work, no upstream; machine inventory generalized to a PATH probe) |
 | research/academic (port) | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published (internal-workflow marker removed) |
 | research/literature-review (port) | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published |
 | engineering/meta-decision/reference.md | Michael Oliver + ZCode agent (zcode), built in zcode runtime, ported 2026-11-17 | ours, published (full-form companion to the 0.2.0 SKILL.md; additive file, no version bump) |
