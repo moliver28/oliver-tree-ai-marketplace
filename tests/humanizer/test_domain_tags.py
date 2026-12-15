@@ -229,7 +229,7 @@ with tempfile.TemporaryDirectory() as td:
            and list(j2) == ["status", "surface", "tokens_to_model", "instrument",
                             "measures"],
            "flag-only: the pass JSON keeps its shape (no findings key; the "
-           "additive keys are the 1.16.0 instrument stamp and measures)")
+           "additive keys are the 1.16.1 instrument stamp and measures)")
     except Exception as e:
         ck(False, "flag-only: gate pass JSON parse", repr(e))
 

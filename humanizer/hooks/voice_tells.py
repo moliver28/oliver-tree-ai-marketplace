@@ -923,13 +923,114 @@ def _chunks(text, size=1200, cap=12):
     return out[:cap]
 
 
+# ---------------- EM-DASH FORMATTING ALLOWANCES (issue #168) ----------------
+# The em-dash ban stays total for prose; two formatting-use shapes are exempt
+# on every caller that rides the regex layer (the gate, voice_check.py, the
+# host adapters - one scan, so hook and checker cannot drift; the resume
+# profile keeps its own gate-side exemptions). Line-aware, per-dash, stdlib
+# only, deterministic:
+#   (a) bullet-label separator: a bullet line whose em dash ends a short
+#       list-item label before a value (like "- Status" + em dash + " Ready").
+#       Label side (marker end to the dash): non-empty, at most 24 characters
+#       and at most 2 words (bounded length), no sentence-ending punctuation,
+#       no second em dash; the value side must be non-empty. The bullet
+#       convention matches the gate's own ste_hits one ([-* bullet] + space);
+#       clause-sized label sides (a bullet body sentence) fail the bounds and
+#       stay governed.
+#   (b) em-dash-only table cell: a Markdown table row (the line carries a
+#       pipe) whose cell around the dash trims to the dash alone.
+# Prose inside bullets/tables stays governed: a dash inside a bullet body
+# sentence still flags, a table cell with the dash around words still flags,
+# a second dash after an allowed label-value pair still flags, and code or
+# inline-code offsets never take the allowance (the flag-only domain law:
+# the class is reported, never used to skip; the allowances are prose
+# formatting-use shapes). The single em-dash register entry reports the first
+# dash that stays governed, so prose findings outside the two shapes stay
+# byte-identical to the pre-#168 first-match shape.
+_EMDASH_PATTERN_SRC = r"\u2014"       # the register entry source the allowances key on
+_EMDASH_LABEL_MAX_CHARS = 24          # bounded length of the label side ("short label")
+_EMDASH_LABEL_MAX_WORDS = 2
+_EMDASH_BULLET_RX = re.compile(r"^(\s*[-*\u2022]\s+)")
+_EMDASH_SENT_PUNCT = ".!?"
+
+
+def _emdash_line(text, pos):
+    """(line, line_start): the line containing offset pos (rfind/find only,
+    no per-document line list is built)."""
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    if end == -1:
+        end = len(text)
+    return text[start:end], start
+
+
+def _emdash_exempt(text, pos, code_ivs):
+    """Issue #168: True when the em dash at offset pos sits in one of the two
+    formatting-use shapes (bullet-label separator, em-dash-only table cell);
+    False keeps the dash governed. The code-interval helpers live in the
+    domain pre-scan section below and resolve at call time."""
+    if _covers(code_ivs, pos):  # code/inline-code stays governed
+        return False
+    line, line_start = _emdash_line(text, pos)
+    rel = pos - line_start
+    # (b) em-dash-only table cell: the line carries a pipe; the cell holding
+    # the dash must trim to the dash alone. A dash around words stays prose.
+    if "|" in line:
+        off = 0
+        for cell in line.split("|"):
+            if off <= rel < off + len(cell):
+                return cell.strip() == "\u2014"
+            off += len(cell) + 1  # +1: the pipe between cells
+        return False
+    # (a) bullet-label separator: the dash ends a short list-item label
+    # before a non-empty value.
+    m = _EMDASH_BULLET_RX.match(line)
+    if not m or rel < len(m.group(1)):
+        return False
+    label = line[len(m.group(1)):rel].strip()
+    if not label or "\u2014" in label:
+        return False
+    if (len(label) > _EMDASH_LABEL_MAX_CHARS
+            or len(label.split()) > _EMDASH_LABEL_MAX_WORDS):
+        return False
+    if any(ch in label for ch in _EMDASH_SENT_PUNCT):
+        return False
+    return bool(line[rel + 1:].strip())
+
+
+def _emdash_hits(text, rx, label):
+    """The em-dash register entry, per-dash (issue #168): every dash is
+    checked against the two formatting-use allowances and the single entry
+    reports the first dash that stays governed - byte-identical to the
+    pre-#168 first-match shape when the first dash is prose, and a document
+    whose every dash sits in an allowed shape reports no entry. The code
+    intervals build lazily, once per document, only when a dash exists."""
+    code_ivs = None
+    for m in rx.finditer(text):
+        if code_ivs is None:
+            try:
+                code_ivs = _code_intervals(text)
+            except Exception:
+                code_ivs = []  # fail-open: no exclusions, every dash stays governed
+        if not _emdash_exempt(text, m.start(), code_ivs):
+            near = text[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")
+            return [(f"{label} (near: {near!r})", m.start())]
+    return []
+
+
 def regex_hits_with_pos(text):
     """Regex layer with match offsets: [(hit, start)], one entry per compiled
     pattern in register order (first match wins). The hit strings are
     byte-identical to find_regex_hits output (same helper); callers classify
-    the offset with domain_class (issue #163)."""
+    the offset with domain_class (issue #163). The em-dash entry (issue #168)
+    rides per-dash: the two formatting-use allowances are exempt and the
+    entry reports the first dash that stays governed, so prose keeps
+    flagging (every caller that rides this layer sees the same exemptions)."""
     hits = []
     for rx, label in _effective()["compiled"]:
+        if rx.pattern == _EMDASH_PATTERN_SRC:
+            hits.extend(_emdash_hits(text, rx, label))
+            continue
         m = rx.search(text)
         if m:
             near = text[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")
