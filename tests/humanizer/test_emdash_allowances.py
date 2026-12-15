@@ -39,7 +39,7 @@ B. prose stays governed (the allowance bounds, line-aware)
 C. prose golden byte-identity: the fail JSON of a prose-only doc (dashes
    outside the two shapes) is byte-identical to the pre-#168 gate row
    (captured from pristine develop at 62dd7b5, stdin and --file modes
-   identical; the ruleset_version moved 1.16.0 -> 1.16.1 with the manifests,
+   identical; the ruleset_version moved 1.16.2 -> 1.16.2 with the manifests,
    the only expected delta).
 D. determinism: the same input twice prints the same bytes (probes + the
    golden doc). No wall-clock asserts anywhere.
@@ -116,10 +116,10 @@ PROSE_GOLDEN_DOC = ("The first draft carried the old frame " + DASH
 
 # The pre-#168 gate row (captured from pristine develop at 62dd7b5, both
 # stdin and --file modes, byte-identical). The ruleset_version moved
-# 1.16.0 -> 1.16.1 with the manifests in the same patch (the pin law); that
+# 1.16.2 -> 1.16.2 with the manifests in the same patch (the pin law); that
 # substitution is the only expected delta. Raw string: the JSON's own
 # escaping (\n, \u2014) stays literal.
-PROSE_GOLDEN_JSON = r'''{"status": "fail", "surface": "public", "hit_count": 1, "reported": 1, "instruction_char_budget": 900, "instruction": "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. Patch that phrase in place; keep voice, length, and all other text identical. Do not paste the full text back unless the surface forces one final copy.\n- em dash (U+2014): use comma, period, colon or parentheses (near: 'ft carried the old frame \u2014 the revision kept it.  T') -> Replace with comma, period, colon, or parentheses in place. [domain: prose]", "instrument": {"ruleset_version": "1.16.1", "battery_version": "1.3.0", "learned_digests": "none", "surface": "public", "situation": "public", "profile": "public"}, "words": 32, "family_counts": {"em dash": 1}, "measures": {"pairs": [[1, 2, 0.0, 0], [2, 3, 0.0, 0]], "repeats": 0, "polite": 0.03, "strat": {"15": 1}, "conc_mean": 3.47, "conc_cov": 95.5, "conc_n": [22, 21]}, "findings": [{"hit": "em dash (U+2014): use comma, period, colon or parentheses (near: 'ft carried the old frame \u2014 the revision kept it.  T')", "domain": "prose"}]}'''
+PROSE_GOLDEN_JSON = r'''{"status": "fail", "surface": "public", "hit_count": 1, "reported": 1, "instruction_char_budget": 900, "instruction": "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. Patch that phrase in place; keep voice, length, and all other text identical. Do not paste the full text back unless the surface forces one final copy.\n- em dash (U+2014): use comma, period, colon or parentheses (near: 'ft carried the old frame \u2014 the revision kept it.  T') -> Replace with comma, period, colon, or parentheses in place. [domain: prose]", "instrument": {"ruleset_version": "1.16.2", "battery_version": "1.3.0", "learned_digests": "none", "surface": "public", "situation": "public", "profile": "public"}, "words": 32, "family_counts": {"em dash": 1}, "measures": {"pairs": [[1, 2, 0.0, 0], [2, 3, 0.0, 0]], "repeats": 0, "polite": 0.03, "strat": {"15": 1}, "conc_mean": 3.47, "conc_cov": 95.5, "conc_n": [22, 21]}, "findings": [{"hit": "em dash (U+2014): use comma, period, colon or parentheses (near: 'ft carried the old frame \u2014 the revision kept it.  T')", "domain": "prose"}]}'''
 
 
 def gate_env(tdp):
@@ -269,7 +269,7 @@ with tempfile.TemporaryDirectory() as td:
     ck(out == PROSE_GOLDEN_JSON,
        "C the prose-only fail JSON is byte-identical to the pre-#168 gate "
        "row (captured from pristine develop at 62dd7b5; ruleset_version "
-       "moved 1.16.0 -> 1.16.1 with the manifests, the only expected delta)",
+       "moved 1.16.2 -> 1.16.2 with the manifests, the only expected delta)",
        "first mismatch: " + next((f"{a!r} != {b!r} at {i}" for i, (a, b)
                                   in enumerate(zip(out, PROSE_GOLDEN_JSON))
                                   if a != b), "length "
@@ -306,8 +306,12 @@ with tempfile.TemporaryDirectory() as td:
     prose = tdp / "prose.md"
     prose.write_text(BULLET_PROSE, encoding="utf-8", newline="\n")
     env = gate_env(tdp)
-    env["PYTHONUTF8"] = "1"  # the child's locale read of the UTF-8 probe file
-    r1 = subprocess.run([sys.executable, "-I", str(CHECK), "--json",
+    # The child reads the UTF-8 probe files; its locale (cp1252 on Windows)
+    # would mojibake the em dash into the curly-quote rule's trigger. The
+    # old env["PYTHONUTF8"] = "1" was dead: the child runs with -I, which
+    # implies -E and ignores every PYTHON* env var. -X utf8 rides the argv
+    # and survives -I (utf8_mode=1 with ignore_environment=1).
+    r1 = subprocess.run([sys.executable, "-I", "-X", "utf8", str(CHECK), "--json",
                          str(allowed)],
                         capture_output=True, text=True, encoding="utf-8",
                         errors="replace", env=env)
@@ -316,7 +320,7 @@ with tempfile.TemporaryDirectory() as td:
        "E voice_check --json: the allowed bullet-label shape exits 0 as a "
        "clean pass (no em-dash finding)",
        f"exit={r1.returncode} out={r1.stdout[:120]!r}")
-    r2 = subprocess.run([sys.executable, "-I", str(CHECK), "--json",
+    r2 = subprocess.run([sys.executable, "-I", "-X", "utf8", str(CHECK), "--json",
                          str(prose)],
                         capture_output=True, text=True, encoding="utf-8",
                         errors="replace", env=env)

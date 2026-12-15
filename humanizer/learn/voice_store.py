@@ -321,6 +321,16 @@ def _esc(path):
     return str(Path(path).as_posix()).replace("'", "''")
 
 
+def _executemany(db, sql, rows):
+    """One shared executemany with the empty-batch guard (issue #201):
+    duckdb >= 1.5 raises InvalidInputException on an empty parameter list
+    where older releases no-op'd, so every batch call site skips the call
+    when there is nothing to write and both behaviors stay identical.
+    Non-empty batches take the same executemany call as before."""
+    if rows:
+        db.executemany(sql, rows)
+
+
 def _write_mirror(db, root):
     """The four Parquet files at the store root (the canonical
     cross-machine copy; deterministic row order, one write per store
@@ -416,7 +426,7 @@ def _store_put(text, vector, stored_at=None, source=None):
                        [mid, ms, _measure_unit(mid)])
         db.execute("DELETE FROM battery_rows "
                    "WHERE doc_sha256 = ? AND measure_set = ?", [key, ms])
-        db.executemany("INSERT INTO battery_rows VALUES (?, ?, ?, ?)", rows)
+        _executemany(db, "INSERT INTO battery_rows VALUES (?, ?, ?, ?)", rows)
         db.execute("COMMIT")
         _write_mirror(db, store_root())
     finally:
@@ -814,12 +824,12 @@ def merge(ref_dir=None):
         db.execute("BEGIN TRANSACTION")
         for table in MIRROR_TABLES:
             db.execute("DELETE FROM %s" % table)
-        db.executemany("INSERT INTO documents VALUES "
-                       "(?, ?, ?, ?, ?, ?, ?, ?)", merged_docs)
-        db.executemany("INSERT INTO battery_rows VALUES (?, ?, ?, ?)",
-                       merged_brows)
-        db.executemany("INSERT INTO measures VALUES (?, ?, ?)", merged_meas)
-        db.executemany("INSERT INTO pools VALUES (?, ?)", merged_pools)
+        _executemany(db, "INSERT INTO documents VALUES "
+                         "(?, ?, ?, ?, ?, ?, ?, ?)", merged_docs)
+        _executemany(db, "INSERT INTO battery_rows VALUES (?, ?, ?, ?)",
+                     merged_brows)
+        _executemany(db, "INSERT INTO measures VALUES (?, ?, ?)", merged_meas)
+        _executemany(db, "INSERT INTO pools VALUES (?, ?)", merged_pools)
         db.execute("COMMIT")
         _write_mirror(db, root)
     finally:

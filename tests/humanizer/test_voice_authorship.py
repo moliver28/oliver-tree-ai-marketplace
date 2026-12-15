@@ -164,7 +164,15 @@ for si in (0, 50, 99):
         rows = ref_profiles[si]
         idx = (KNOWN + IMPS).index(d)
         dv_shared, dsum_shared = rows[idx]
-        if dv_ref != dv_shared or dsum_shared != sum(dv_ref.values()):
+        # The contract under test is the filtered dict: byte-identical to
+        # score()'s own filtering, so minmax inputs cannot move - that
+        # compare stays exact. The sum side-condition moves to a 1e-9 band:
+        # CPython 3.12+ sum() is Neumaier-compensated for floats while the
+        # profile's dsum loop-accumulates, so the two differ by 1 ulp on
+        # newer interpreters (measured 3.15.2 vs 3.11.15; the dicts and
+        # every score are unaffected - the diffs are (subset, doc) indexes,
+        # not byte offsets, and there is no version stamp in the profile).
+        if dv_ref != dv_shared or abs(dsum_shared - sum(dv_ref.values())) > 1.0e-9:
             deep_bad.append((si, idx))
 ck(not deep_bad, "B: the prebuilt filtered profiles are byte-identical to "
    "score()'s own filtering", "(diffs: %s)" % deep_bad)

@@ -123,7 +123,7 @@ GATE_SHA = {
 }
 VOICE_MD_SHA = "de95dc3ad11446b0c5614f709501fcfd7d5f8bf2b7ec450346efb4fe83b03ab3"
 
-VERSION = "1.16.1"
+VERSION = "1.16.2"
 
 fails = []
 skips = []

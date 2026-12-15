@@ -129,13 +129,13 @@ with tempfile.TemporaryDirectory() as td:
        "warn: the clean text exits 0 under unset/warn/improve/unknown")
     ck(len(set(outs.values())) == 1
        and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.16.1", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.16.2", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}, '
            '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
            '"conc_cov": 77.8, "conc_n": [9, 7]}}',
        "warn: the pass line is byte-identical under unset/warn/improve/unknown "
-       "(the additive keys are the 1.16.1 instrument stamp (AM-15) and the 1.16.1 measures block)",
+       "(the additive keys are the 1.16.2 instrument stamp (AM-15) and the 1.16.2 measures block)",
        repr(sorted(set(outs.values()))))
     fruns = {m: run_gate(SLOPPY, tdp, m) for m in
              (None, "warn", "improve", "totally-unknown-value")}
@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as td:
            "skip: value reads case-insensitively with spaces dropped")
         ck(r_low.returncode == 0 and r_low.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-               '"instrument": {"ruleset_version": "1.16.1", "battery_version": "1.3.0", '
+               '"instrument": {"ruleset_version": "1.16.2", "battery_version": "1.3.0", '
                '"learned_digests": "none", "surface": "public", "situation": "public", '
                '"profile": "public"}, '
                '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
