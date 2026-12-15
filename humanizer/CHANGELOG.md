@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.2] - 2026-12-14
+
+The environment-divergence wave (issues #196, #202, #201): suites green on CI (python 3.11, pinned older duckdb) stay green on owner machines whose environment differs - a warm local Ollama daemon serving nomic-embed-text, duckdb >= 1.5 installed fresh, python-docx present or absent. Three plugin-side or harness-side fixes plus the matching harness hardening; no rule or scan output moves.
+
+### Fixed
+- Issue #196 (hermetic vector-layer probe): `tests/humanizer/test_hc_methods.py` A3 pinned `vector_pass("irrelevant")["chunk_vecs"] is None` (the fail-open shape) in the ambient environment. On a machine where a warm local Ollama serves nomic-embed-text inside `EMBED_TIMEOUT_S` and the learned dir is populated (exactly verify.py's harness posture), the pass legitimately activates and the check reported a non-regression. The one assertion now pins the documented off-switch `VOICE_GATE_VECTOR=off` for its own call (save/set/restore around the single ck; ambient env restored afterwards), so the check is hermetic on every machine while the other checks still exercise the populated learned state they are given.
+- Issue #202 (verify.py hc-suite failure inside the run while green standalone): two harness changes in `scripts/verify.py`. The contract-suite subprocesses (voice_fit, voice_battery, voice_setup, hc_methods, pdf, cross_os) each get their own fresh `VOICE_LEARNED_DIR`/`VOICE_GATE_LOG` sandbox instead of inheriting the harness's one populated learned dir, so no suite sees another's state or a warm-embedder activation from it; and the suite report prints the failure tail (the last 2 output lines) instead of only the summary line, so the failing subtest name is visible. Success output stays byte-identical to the previous shape.
+- Issue #201 (duckdb >= 1.5 empty-batch executemany): `learn/voice_store.py` gains one shared `_executemany` guard (skip the call when the parameter list is empty) used at all five batch call sites (the store write's battery rows; the merge's documents, battery rows, measures and pools). duckdb 1.5 raises `InvalidInputException` on an empty list where older releases no-op'd; non-empty batches take the same executemany call as before, so store records are byte-identical.
+
+### Changed
+- Version pins move to 1.16.2 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION; the 333a9a0 pin-move shape). No hooks-file sha pin moves: gate.py, voice_tells.py and voice_check.py are untouched in this wave.
+- Harness-only (outside the plugin payload): the render_script_docx selftest (`tests/uxr_selftests/render_script_docx.py`) reads the live shipped module's `HAVE_DOCX`/docx handles for its posture decision instead of the stale bind copy, so hosts with python-docx installed run the designed round-trip branch and hosts without it still get the exit-2 + install-hint checks; the shipped `uxr-plugin/scripts/render_script_docx.py` CLI is untouched.
+
 ## [1.16.1] - 2026-12-14
 
 Issue #168: the em-dash formatting-use allowances. The em-dash hard ban stays total for prose; two formatting-use shapes stop flagging in the default profile, built as a line-aware per-dash position check in the scan layer's em-dash entry (`hooks/voice_tells.py`, `regex_hits_with_pos`), so every caller that rides the layer (the gate, `voice_check.py`, the host adapters) sees the same exemptions and the hook and the checker cannot drift.
