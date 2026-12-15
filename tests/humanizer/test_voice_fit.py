@@ -91,16 +91,24 @@ NEW_COPY_DELTA = 0.5225705576206382          # golden, Python 3.11.15 run
 NEW_LOO = [0.47743987181161884, 0.5273983587126476, 0.5949932514834823]
 CAND_WORDS = 122                              # WORD_RE tokens of candidate_text
 DOC_WORDS = [13, 10, 13]
+# The three goldens above are compared inside a 1e-9 band (the sibling-suite
+# convention, cf. test_voice_battery's `abs(x - want) < tol` pins) instead of
+# bit-equality: the stddev path's last-bit rounding moves these values by 1-2
+# ulp between CPython versions (measured 3.11.15 vs 3.15.2 on this fixture),
+# while any real algorithm change moves them by orders more than the band.
+# `used` and `k` are integers and stay exact.
 d, used = vf.delta(vf.function_rates(fx["candidate_text"]), fx["docs_rates"], CAND_WORDS)
-ck(d == NEW_COPY_DELTA and used == 24,
+ck(used == 24 and abs(d - NEW_COPY_DELTA) < 1.0e-9,
    "promoted math: copy delta pin (sample stddev + count floor; was 0.6745024700672055)")
 loo = [vf.delta(fx["docs_rates"][i], fx["docs_rates"][:i] + fx["docs_rates"][i + 1:], DOC_WORDS[i])[0]
        for i in range(len(fx["docs_rates"]))]
-ck(loo == NEW_LOO, "promoted math: per-document leave-one-out deltas bit-equal "
-                   "(was [0.9140271493212669, 1.1857142857142857, 1.4561403508771928])")
+ck(all(abs(a - b) < 1.0e-9 for a, b in zip(loo, NEW_LOO)) and len(loo) == len(NEW_LOO),
+   "promoted math: per-document leave-one-out deltas (1e-9 band; "
+   "was bit-equal [0.9140271493212669, 1.1857142857142857, 1.4561403508771928])")
 ss = vf.sample_self_delta(fx["docs_rates"], DOC_WORDS)
-ck(ss == {"mean": 0.5332771606692496, "k": 3,
-          "min": 0.47743987181161884, "max": 0.5949932514834823},
+ck(ss["k"] == 3 and abs(ss["mean"] - 0.5332771606692496) < 1.0e-9
+   and abs(ss["min"] - 0.47743987181161884) < 1.0e-9
+   and abs(ss["max"] - 0.5949932514834823) < 1.0e-9,
    "promoted math: sample-self row carries mean, k, and the loo range (old mean 1.1852939286375819)")
 
 # 2. Upstream equivalence with acceptance_check.py ----------------------------

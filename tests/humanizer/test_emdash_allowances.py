@@ -306,8 +306,12 @@ with tempfile.TemporaryDirectory() as td:
     prose = tdp / "prose.md"
     prose.write_text(BULLET_PROSE, encoding="utf-8", newline="\n")
     env = gate_env(tdp)
-    env["PYTHONUTF8"] = "1"  # the child's locale read of the UTF-8 probe file
-    r1 = subprocess.run([sys.executable, "-I", str(CHECK), "--json",
+    # The child reads the UTF-8 probe files; its locale (cp1252 on Windows)
+    # would mojibake the em dash into the curly-quote rule's trigger. The
+    # old env["PYTHONUTF8"] = "1" was dead: the child runs with -I, which
+    # implies -E and ignores every PYTHON* env var. -X utf8 rides the argv
+    # and survives -I (utf8_mode=1 with ignore_environment=1).
+    r1 = subprocess.run([sys.executable, "-I", "-X", "utf8", str(CHECK), "--json",
                          str(allowed)],
                         capture_output=True, text=True, encoding="utf-8",
                         errors="replace", env=env)
@@ -316,7 +320,7 @@ with tempfile.TemporaryDirectory() as td:
        "E voice_check --json: the allowed bullet-label shape exits 0 as a "
        "clean pass (no em-dash finding)",
        f"exit={r1.returncode} out={r1.stdout[:120]!r}")
-    r2 = subprocess.run([sys.executable, "-I", str(CHECK), "--json",
+    r2 = subprocess.run([sys.executable, "-I", "-X", "utf8", str(CHECK), "--json",
                          str(prose)],
                         capture_output=True, text=True, encoding="utf-8",
                         errors="replace", env=env)
