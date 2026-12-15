@@ -518,8 +518,8 @@ with tempfile.TemporaryDirectory() as td:
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.15.1", "battery_version": "1.3.0", "learned_digests": "none", '
-       '"surface": "public", "situation": "public", "profile": "public"}}',
+       '{"ruleset_version": "1.16.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '"surface": "public", "situation": "public", "profile": "public"}, "measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, "conc_cov": 77.8, "conc_n": [9, 7]}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
     # per-hit repair naming pins (1.14.0, short-text wave): one instruction line
     # per break, at most MAX_PATTERNS = 7 reported lines per pass.

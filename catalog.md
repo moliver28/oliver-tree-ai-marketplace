@@ -20,6 +20,7 @@ Skills present in the Hermes runtime, triaged against the marketplace scope (por
 | research: dataset-building | list | Mostly portable; internal references block contains corpus-specific recipes. |
 | creative: claude-design, sketch, excalidraw, architecture-diagram | list | Generic and portable but off-marketplace-theme; include if the marketplace broadens beyond voice/work. |
 | machine-learning-pro | list | Generic assistant skill, unreviewed for quality. |
+| engineering: file-query | (ported) | Published at engineering/file-query, 0.1.0. Original work: built 2026-12-08 in the zcode runtime on the owner's machine, ported 2026-12-09; machine inventory generalized to a probe script (engineering/file-query/scripts/agents_insert.py probes PATH and picks the insert variant); measured-savings evidence carried in the reference doc. Origin row in PROVENANCE.md. |
 | everything else (apple/*, hermes/*, messaging/*, smart-home, relationship-crm, job-applications, side-business-gtm, yuanbao, petdex, ...) | exclude | Personal, machine-specific, or Hermes-runtime machinery; out of marketplace scope. |
 
 ## Excluded by scope decision (2026-11-16)

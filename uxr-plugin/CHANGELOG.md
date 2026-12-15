@@ -2,6 +2,12 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.8.3] - 2026-12-14
+
+### Fixed
+
+- The workspace template grounding law (templates/workspace/CLAUDE.md line 9) carried two em dashes; the smoke gate bans dash characters in shipped template text. The paired dashes became parentheses, and the smoke gate passes again (issue 194).
+
 ## [0.8.2] - 2026-12-03
 
 ### Fixed
