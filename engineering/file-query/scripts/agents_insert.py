@@ -17,10 +17,10 @@ from pathlib import Path
 HEADING = "## File Access - query-first"
 REF = Path(__file__).resolve().parents[1] / "references" / "agents-insert.md"
 TOOLS = ["jq", "rg", "yq", "dasel", "mlr", "qsv", "duckdb", "mdq", "mq",
-         "ast-grep", "difft", "fselect", "fd", "sd", "choose"]
+         "ast-grep", "difft", "fselect", "fd", "sd", "choose", "tldr", "jc", "scc"]
 INSTALL = {
-    "scoop": "scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep",
-    "brew": "brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose",
+    "scoop": "scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep poppler mupdf universal-ctags tealdeer jc scc",
+    "brew": "brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose poppler mupdf universal-ctags tealdeer jc scc",
     "cargo": "cargo install ast-grep-cli mdq",
 }
 
