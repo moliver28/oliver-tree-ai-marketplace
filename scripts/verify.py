@@ -126,6 +126,17 @@ def ck(cond, msg):
         fails.append(msg)
 
 
+def _suite_tail(proc):
+    """The reported tail of a contract-suite subprocess run (issue #202).
+    Success keeps the suite's own summary line (byte-identical to the old
+    shape); failure reports the last 2 output lines so the failing subtest
+    name is visible instead of only the failure count."""
+    lines = (proc.stdout or proc.stderr or "").strip().splitlines()
+    if proc.returncode == 0:
+        return lines[-1] if lines else str(proc.returncode)
+    return " | ".join(lines[-2:]) if lines else str(proc.returncode)
+
+
 def _rules_hash(mod):
     """Stable content hash of a voice-tells module's embedded rule data."""
     payload = {"patterns": [[a, b] for a, b in mod.PATTERNS], "exemplars": list(mod.EXEMPLARS)}
@@ -198,7 +209,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.16.0", f"humanizer-voice is at 1.16.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra): got {mj.get('version')}")
+        ck(mj.get("version") == "1.16.2", f"humanizer-voice is at 1.16.2 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard)): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -892,48 +903,54 @@ if not FAST:
                 ck(vf_one.returncode == 0 and isinstance(jone, dict)
                    and jone.get("burrows_delta", {}).get("sample_self") is None,
                    "voice_fit spread rule: a sample corpus too small for leave-one-out reads n/a sample-self")
+                # Issue #202: per-invocation learned-state dirs for the
+                # contract-suite subprocesses. They used to share the harness's
+                # one populated learned dir (and each other's leftovers), so a
+                # previous suite's state - or a warm embedder activating on it -
+                # leaked into the next suite. Each suite now sees its own fresh
+                # dir: the same absent-artifacts posture its standalone run has
+                # (voice_tells resolves VOICE_LEARNED_DIR at import).
+                def _suite_env(name):
+                    learned_suite = tdp / f"learned-{name}"
+                    learned_suite.mkdir()
+                    return {**env_base, "VOICE_LEARNED_DIR": str(learned_suite),
+                            "VOICE_GATE_LOG": str(tdp / f"gate-{name}.log")}
                 r_ct = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_fit.py")],
-                                      capture_output=True, text=True, env=env_base)
-                tail_ct = (r_ct.stdout or r_ct.stderr or "").strip().splitlines()
+                                      capture_output=True, text=True, env=_suite_env("voice-fit"))
                 ck(r_ct.returncode == 0,
                    f"voice_fit contract suite (sitefactory parity / gate no-op / fail-open / stdlib-only): "
-                   f"{tail_ct[-1] if tail_ct else r_ct.returncode}")
+                   f"{_suite_tail(r_ct)}")
                 r_cb = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_battery.py")],
-                                      capture_output=True, text=True, env=env_base)
-                tail_cb = (r_cb.stdout or r_cb.stderr or "").strip().splitlines()
+                                      capture_output=True, text=True, env=_suite_env("voice-battery"))
                 ck(r_cb.returncode == 0,
                    f"voice_battery contract suite (79-row spec / list sizes / tokenizer sync / goldens / "
                    f"profile battery section / gate fast core / report shape / stdlib-only): "
-                   f"{tail_cb[-1] if tail_cb else r_cb.returncode}")
+                   f"{_suite_tail(r_cb)}")
                 r_cs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_setup.py")],
-                                      capture_output=True, text=True, env=env_base)
-                tail_cs = (r_cs.stdout or r_cs.stderr or "").strip().splitlines()
+                                      capture_output=True, text=True, env=_suite_env("voice-setup"))
                 ck(r_cs.returncode == 0,
                    f"voice_setup contract suite (level picker goldens / per-situation bands / two-layer "
                    f"factor shrinkage / CLI exit codes / state files user-local / stdlib-only): "
-                   f"{tail_cs[-1] if tail_cs else r_cs.returncode}")
+                   f"{_suite_tail(r_cs)}")
                 r_hc = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_hc_methods.py")],
-                                      capture_output=True, text=True, env=env_base)
-                tail_hc = (r_hc.stdout or r_hc.stderr or "").strip().splitlines()
+                                      capture_output=True, text=True, env=_suite_env("hc"))
                 ck(r_hc.returncode == 0,
                    f"hc data-contract suite (state bands load at scan / cycling bands advisory / "
                    f"regenerate chain / learn-write audit / clause 1 gate proof): "
-                   f"{tail_hc[-1] if tail_hc else r_hc.returncode}")
+                   f"{_suite_tail(r_hc)}")
                 r_pdf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_pdf_text.py")],
-                                       capture_output=True, text=True, env=env_base)
-                tail_pdf = (r_pdf.stdout or r_pdf.stderr or "").strip().splitlines()
+                                       capture_output=True, text=True, env=_suite_env("pdf"))
                 ck(r_pdf.returncode == 0,
                    f"pdf opt-in extra suite (absent-reader hint / lazy import / graceful-skip "
                    f"report paths; present-reader paths SKIP without pypdf on the machine): "
-                   f"{tail_pdf[-1] if tail_pdf else r_pdf.returncode}")
+                   f"{_suite_tail(r_pdf)}")
                 r_xos = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_cross_os.py")],
-                                       capture_output=True, text=True, env=env_base)
-                tail_xos = (r_xos.stdout or r_xos.stderr or "").strip().splitlines()
+                                       capture_output=True, text=True, env=_suite_env("cross-os"))
                 ck(r_xos.returncode == 0,
                    f"cross-OS contract suite (AST encoding law / EOL-invariant hash guards / "
                    f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
                    f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
-                   f"{tail_xos[-1] if tail_xos else r_xos.returncode}")
+                   f"{_suite_tail(r_xos)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:
@@ -1009,18 +1026,16 @@ if not FAST:
        + str(tracked_g6[:5]))
     r_g6 = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_g6_harvest.py")],
                           capture_output=True, text=True, env={**os.environ})
-    tail_g6 = (r_g6.stdout or r_g6.stderr or "").strip().splitlines()
     ck(r_g6.returncode == 0,
        f"g6 passive-harvest contract suite (consent gate / provenance append / deterministic "
        f"rebuild / advisory refresh / re-approval flow / privacy / stdlib-only): "
-       f"{tail_g6[-1] if tail_g6 else r_g6.returncode}")
+       f"{_suite_tail(r_g6)}")
     r_ccs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_coverage_contract.py")],
                            capture_output=True, text=True, env={**os.environ})
-    tail_ccs = (r_ccs.stdout or r_ccs.stderr or "").strip().splitlines()
     ck(r_ccs.returncode == 0,
        f"coverage-contract suite (real-file green / row-removal, count-drift, status-flip, "
        f"stale-name mutation determinism / pointer resolution / stdlib-only checker): "
-       f"{tail_ccs[-1] if tail_ccs else r_ccs.returncode}")
+       f"{_suite_tail(r_ccs)}")
 
 else:
     ck(True, "contract suites SKIPPED (--fast): deferred to pre-push + CI full verify")

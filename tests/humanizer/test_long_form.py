@@ -315,7 +315,13 @@ with tempfile.TemporaryDirectory() as td:
 # F. the repair-all-named law --------------------------------------------------------
 skill = SKILL_MD.read_text(encoding="utf-8").replace("\r\n", "\n")
 ranker_src = RANKER.read_text(encoding="utf-8").replace("\r\n", "\n")
-ck("repair EVERY gate-named line in rank order in ONE targeted pass" in skill
+# The pin below was born stale: "repair EVERY gate-named line in rank order in
+# ONE targeted pass" exists only in CHANGELOG.md and this file - SKILL.md has
+# never carried it at any commit (git grep). The shipped law surface is the
+# wave-5 repair-flow paragraph's residual line, pinned byte-exact below; the
+# supersession note holds and stays pinned.
+ck("only the residual gate-named lines go to the model under the "
+   "repair-all-named law in rank order in ONE targeted pass" in skill
    and "superseded throughput law per the 2026-12-06 long-form iteration "
        "directive" in skill,
    "law: SKILL.md carries the repair-all-named law with the supersession "

@@ -12,6 +12,8 @@ The gate runs between generation and delivery. It is deterministic code; it neve
 
 Surfaces: `--surface chat` = STE layer only, always on (Discord/Slack/agent replies); `--surface public` = tell scan + STE (or the onboarding STE-mode choice). Same token economy per outcome below.
 
+Em-dash allowances (issue #168): the pattern register's em-dash entry carries two formatting-use exemptions in the scan layer (`hooks/voice_tells.py`; every caller that rides the regex layer - the gate, `voice_check.py`, the host adapters - sees the same exemptions): a bullet-label separator (a bullet line whose dash ends a short label before a non-empty value, like `- Status — Ready`; label side at most 24 characters and 2 words, no sentence-ending punctuation) and an em-dash-only Markdown table cell (the cell trims to the dash alone) do not flag. Everything else stays governed: a dash inside a bullet body sentence, a dash around words in a table cell, a dash in code or inline code, and a second dash after an allowed label-value pair. The single em-dash entry reports the first governed dash, so prose findings outside the two shapes stay byte-identical to the pre-#168 gate.
+
 A note on names (AM-14): the advisory `voice_delta` field is the classifier swing `p_ai - 0.0828` (the fitted voice baseline; `max(0, p_ai - voice_baseline)` in `learn/train_voice_classifier.py`). It is NOT Burrows' Delta, the stylometric distance measure. The same label applies beside the paired improvement report: the improvement block never carries classifier fields, and any text that mentions `voice_delta` beside the report must name it the classifier swing. Docs note only; no code rename.
 
 ## The measures block (1.16.0)

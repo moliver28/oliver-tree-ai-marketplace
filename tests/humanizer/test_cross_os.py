@@ -117,13 +117,13 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # key); voice_check.py, voice_tells.py, and commands/voice.md stay
 # byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "2f154b5913b9a589ab5f2740c47085a3d7b6d880d66fabe0bdb6064016c79156",
+    "gate.py": "b6a5067046df594cdbb7a86320c7a999afdc4ede5af09ebeabc310cbae6c5154",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
-    "voice_tells.py": "e7cbf3ec36797d85b0c3d1c109b93c70c1ed927a3834283a34383f28adc7591a",
+    "voice_tells.py": "5d3d3fbe60af1ac29cc806b720f3572c6a5c3f70d720313142af9847f3f97984",
 }
 VOICE_MD_SHA = "de95dc3ad11446b0c5614f709501fcfd7d5f8bf2b7ec450346efb4fe83b03ab3"
 
-VERSION = "1.16.0"
+VERSION = "1.16.2"
 
 fails = []
 skips = []

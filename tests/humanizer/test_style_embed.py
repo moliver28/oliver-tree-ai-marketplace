@@ -180,8 +180,27 @@ with tempfile.TemporaryDirectory() as td:
                         "VOICE_LEARNED_DIR", "VOICE_GATE_LOG",
                         "VOICE_STYLE_CACHE")}
     env.update({"VOICE_STYLE_EMBED": "1",
+                # The old posture pointed the child at the DEFAULT cache,
+                # whose install state is machine state, so the check could
+                # only pass where that cache did not verify: with a completed
+                # matching venv the enabled row carries style_match (red on a
+                # 3.11 host), with a same-minor different-build venv the child
+                # hard-crashed importing the foreign onnxruntime (access
+                # violation, anaconda 3.11.5 vs a uv-cpython-3.11.15 venv,
+                # child rc 0xC0000005), and on 3.15.2 it passed only by the
+                # version-mismatch accident. An empty temp cache is wrong too:
+                # the frictionless law installs on the first enabled call
+                # (network, minutes, then style_match appears). The offline
+                # deterministic shape: a cache whose venv slot is a plain
+                # file - venv creation fails with its one plain reason on
+                # every interpreter, the enabled gate skips the field and
+                # answers its normal row, which is the fail-open posture
+                # under test.
+                "VOICE_STYLE_CACHE": str(pathlib.Path(td) / "style-cache"),
                 "VOICE_LEARNED_DIR": str(pathlib.Path(td) / "learned"),
                 "VOICE_GATE_LOG": str(pathlib.Path(td) / "gate.log")})
+    (pathlib.Path(td) / "style-cache").mkdir()
+    (pathlib.Path(td) / "style-cache" / "venv").write_text("", encoding="utf-8")
     r = subprocess.run([sys.executable, "-I", str(PLUGIN / "hooks" / "gate.py"),
                         "--surface", "public"],
                        input="Set the timeout.\n\nShip it.",
@@ -189,8 +208,8 @@ with tempfile.TemporaryDirectory() as td:
     row = json.loads(r.stdout)
     ck(r.returncode == 0 and row["status"] == "pass"
        and "style_match" not in row,
-       "D: the enabled gate with an empty cache skips the field and "
-       "answers its normal row (fail-open)", r.stdout[:100])
+       "D: the enabled gate with an unloadable style stack skips the field "
+       "and answers its normal row (fail-open)", r.stdout[:100])
 
 # ---- E. the disabled row keeps its base shape -----------------------------------------
 with tempfile.TemporaryDirectory() as td:

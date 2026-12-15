@@ -11,6 +11,16 @@ Contract (token economy):
   domain class (code / quote / syntax / prose). The class is REPORTED, never used to skip or re-weight:
   the fail JSON gains a "findings" array of {"hit", "domain"} objects (the domain key last), and each
   pattern fix line carries a trailing "[domain: X]" tag. String findings stay byte-identical otherwise.
+- EM-DASH ALLOWANCES (issue #168; default profile, scan layer): the pattern register's em-dash entry
+  carries two formatting-use exemptions in hooks/voice_tells.py (every caller that rides the regex
+  layer - this gate, voice_check.py, the host adapters - so hook and checker cannot drift): a
+  bullet-label separator (a bullet line whose dash ends a short label before a non-empty value, like
+  "- Status <em dash> Ready"; label side at most 24 characters and 2 words, no sentence-ending
+  punctuation) and an em-dash-only Markdown table cell (the cell trims to the dash alone) do not flag.
+  Everything else stays governed: a dash inside a bullet body sentence, a dash around words in a
+  table cell, a dash in code or inline code, and a second dash after an allowed label-value pair.
+  The single em-dash entry reports the first governed dash, so prose findings outside the two shapes
+  stay byte-identical to the pre-#168 gate.
 - MODE (issue #164): the VOICE_GATE_MODE env key sets the findings posture for this pass. Exactly
   three values, default warn:
     warn    findings raised once. The default; byte-identical to the pre-mode gate.

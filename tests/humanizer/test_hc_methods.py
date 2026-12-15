@@ -171,8 +171,24 @@ with tempfile.TemporaryDirectory() as td:
 # A3. vector_pass exposes chunk_vecs, inactive shape included -------------------
 off = vt.vector_pass.__doc__ and "chunk_vecs" in vt.vector_pass.__doc__
 ck(off, "vector layer: vector_pass documents the chunk_vecs output")
-ck(vt.vector_pass("irrelevant")["chunk_vecs"] is None,
-   "vector layer: inactive pass carries chunk_vecs None (fail-open shape)")
+# Issue #196: the pass is inactive only when the layer is off or the embed
+# fails. On a machine with a warm local Ollama serving nomic-embed-text
+# inside EMBED_TIMEOUT_S and a populated learned dir (verify.py's harness),
+# the ambient call legitimately activates and this check would report a
+# non-regression. The documented off-switch is pinned for this one assertion
+# only: the off posture returns exactly the inactive shape under test, on
+# every machine, hermetically. Ambient env is restored afterwards, so the
+# other checks still exercise the populated learned state they are given.
+saved_vector_env = os.environ.pop("VOICE_GATE_VECTOR", None)
+try:
+    os.environ["VOICE_GATE_VECTOR"] = "off"
+    ck(vt.vector_pass("irrelevant")["chunk_vecs"] is None,
+       "vector layer: inactive pass carries chunk_vecs None (fail-open shape)")
+finally:
+    if saved_vector_env is None:
+        os.environ.pop("VOICE_GATE_VECTOR", None)
+    else:
+        os.environ["VOICE_GATE_VECTOR"] = saved_vector_env
 
 # A4. clause 1 at the gate level (state rule fires in the real gate) ------------
 with tempfile.TemporaryDirectory() as td:
@@ -375,7 +391,7 @@ with tempfile.TemporaryDirectory() as td:
                         input=clean_ok, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0
        and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.16.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.16.2", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}, '
        '"measures": {"pairs": [[1, 2, 0.0, 0], [2, 3, 0.0, 0], [3, 4, 0.0, 0]], '
        '"repeats": 0, "polite": 0.0, "conc_mean": 3.57, "conc_cov": 66.7, '

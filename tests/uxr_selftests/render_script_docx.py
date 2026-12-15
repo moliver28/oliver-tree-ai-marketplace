@@ -1,6 +1,16 @@
 from _harness import bind
 
 bind("scripts.render_script_docx", globals())
+import scripts.render_script_docx as _cli
+
+#: bind() copies the shipped module's globals by value, so the module-level
+#: ``HAVE_DOCX = None`` constant lands here as a stale snapshot while
+#: ``_load_docx()`` mutates the shipped namespace the bound functions close
+#: over. The env-divergence failure class: on a host where python-docx is
+#: installed, this selftest misread the stale falsy copy, took the
+#: absent-library branch, and failed two checks against a working renderer
+#: (python 3.15.2 + user-site python-docx, 2026-12-14). Every posture read
+#: below goes through the live module instead of the stale global.
 def _selftest() -> int:
     failures: list[str] = []
 
@@ -41,15 +51,17 @@ def _selftest() -> int:
     check("absent element types are simply not verified", len(absent) == 5,
           f"absent: {absent}")
 
-    # 3. CLI surface without python-docx: render and verify exit 2 with the
-    #    install hint; usage errors exit 2. (With python-docx these become a
-    #    full round trip instead.)
+    # 3. CLI surface follows the machine's live posture. Without python-docx:
+    #    render and verify exit 2 with the install hint; usage errors exit 2.
+    #    With python-docx: a full round trip instead. The branch decision and
+    #    the docx handles read the live shipped module (_cli), not the stale
+    #    bind copy (see the note at the top of this file).
     script = str(Path(__file__).resolve())
     import subprocess
     import tempfile
 
-    _load_docx()
-    if not HAVE_DOCX:
+    _cli._load_docx()
+    if not _cli.HAVE_DOCX:
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "script.md"
             src.write_text(FIXTURE, encoding="utf-8")
@@ -84,10 +96,10 @@ def _selftest() -> int:
             check("verify of the rendered file exits 0",
                   proc.returncode == EXIT_OK, proc.stdout + proc.stderr)
             # Break one note run (not bold): verify must flag it.
-            doc = Document(str(out))
+            doc = _cli.Document(str(out))
             broken = 0
             for paragraph in doc.paragraphs:
-                if _classify_paragraph(paragraph) == "note":
+                if _cli._classify_paragraph(paragraph) == "note":
                     for run in paragraph.runs:
                         run.bold = False
                         broken += 1
@@ -111,7 +123,7 @@ def _selftest() -> int:
         [sys.executable, script, "render", "no-such-file.md", "out.docx"],
         capture_output=True, text=True, timeout=30,
     )
-    if HAVE_DOCX:
+    if _cli.HAVE_DOCX:
         expected = EXIT_USAGE
         hint = ""
     else:
