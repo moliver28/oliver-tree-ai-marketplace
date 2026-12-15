@@ -12,6 +12,7 @@ Private index of reusable system assets for pointing ANY AI tool (Claude, Codex,
 | Prompt engineering | `engineering/prompt-engineering/` | COSTAR prompt optimization with evidence-based technique selection; explains every change it makes. |
 | Deliberation | `engineering/deliberation/` | Multi-perspective stress-test: initial analysis, simulated stakeholder reactions from parallel subagents, refined conclusion. |
 | IIT+HCI integration | `engineering/iit-hci-integration/` | Discovers the agent CLI's components at runtime, maps workflow gaps, wires dual-layer enforcement. |
+| File query | `engineering/file-query/` | Query-first file access: extract exact slices (md sections, JSON fields, CSV, YAML/TOML) via CLI query tools instead of full reads; in-place CRUD; optional one-shot insert of a query-first section into your CLAUDE.md/AGENTS.md. |
 | Academic sourcing | `research/academic/` | Parallel scholarly database search; peer-review status, evidence hierarchy, citation rigor. |
 | Literature review | `research/literature-review/` | FSM-based systematic review protocol: scoping through PRISMA-style reporting. |
 | Decision advisor plugin | `decision-advisor/` | `/decide` and the decision-advisor agent run the meta-decision pipeline on one-way doors; pairs with `engineering/meta-decision/`. |

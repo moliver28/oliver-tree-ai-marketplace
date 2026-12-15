@@ -1041,7 +1041,7 @@ TOP_PLUGINS = {"decision-advisor", "humanizer", "uxr-plugin"}
 TOP_WHITELIST = TOP_GROUPS | TOP_PLUGINS | {"scripts", "tests"}
 LEVEL2_WHITELIST = {
     "business": ["side-business-gtm"],
-    "engineering": ["codebase-inspection", "deliberation", "iit-hci-integration", "llm-integration",
+    "engineering": ["codebase-inspection", "deliberation", "file-query", "iit-hci-integration", "llm-integration",
                     "meta-decision", "node-inspect-debugger", "prompt-engineering", "python-debugpy"],
     "hobby": ["media-taste-algo"],
     "research": ["academic", "document-to-action-items", "grounded-citations", "literature-review",
