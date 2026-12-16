@@ -18,3 +18,8 @@ Guidance for any agent (zcode, claude-code, codex, hermes-style, or other) worki
 ## Tool-effectiveness evidence gate (owner ruling 2026-12-15)
 
 Skill changes that add or change a tool recipe do not merge into develop without measured effectiveness: run each recipe on a real input on the reference machine, record bytes in vs bytes out (percent cut) in the skill's `references/` evidence doc, and cite the doc in the PR body. Absent tools are listed absent with the verified substitute. The evidence doc is repo-side reference material and is NOT part of the end-user-installed payload. Evidence doc for file-query: `engineering/file-query/references/tool-verification.md`.
+
+## Agent latency and parallelism law (owner ruling 2026-12-15)
+
+- Every agent-side capability in this repo (hook, gate, scan, analysis feature) declares a latency budget up front. Measured latency decides placement: within budget runs inline; over budget moves off the hot path (background task, off-peak schedule, async hook). A capability with no measured budget must not run on the hot path — it never slows the harness down.
+- Models working in this repo issue independent tool calls in parallel (batched reads, parallel subagents, single-call orientation chains) and reserve sequential calls for true dependencies.
