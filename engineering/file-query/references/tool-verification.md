@@ -58,3 +58,17 @@ Owner ruling 2026-12-15: recipe changes merge into develop only with measured ef
 5. `yq` v4.54 emits a deprecation WARN about `-p` defaults; `-p toml` recipes still parse correctly.
 6. `rtk` prints a "no hook installed" banner (run `rtk init -g` for automatic wrapping) — output compression itself works (28B for `git log -n 3`).
 7. Absent on this machine (substitutes verified instead): difft, htmlq, pup, rga, parallel, kubectl, docker, aws, pgrep, lsof (win32: `tasklist`/`netstat -ano`); npm recipe verified structurally (ELSPROBLEMS json emitted, 78% under baseline).
+
+## Multi-hop chain measurements (0.2.1, 2026-12-16)
+
+Chains from SKILL.md "Multi-hop combinations", realistic 50-file/30KB python fixture (plus toy-scale caveat: below ~1KB of input the fixed per-hop overhead loses — chains win when inputs are big):
+
+| Chain | Baseline (full read) | Chain output | Cut |
+|---|---|---|---|
+| where-used + what-changed (`rg -l` → `git log` → `git diff -U1`) | 30,117B | 201B | 99.3% |
+| biggest-code + what-it-does (`scc` sort → `ctags -x` → `sed -n`) | 30,117B | 125B | 99.6% |
+| config-value + writer (`yq` slice → `rg -n key`) | 150B | 20B | 87% |
+| dataset profile (`wc -c` → `duckdb SUMMARIZE` → `qsv frequency`) | 10,150B | 3,326B | 67% |
+| CI-failure triage (`rg -m5` error class → `git log -S`) | 10,030B | 289B | 97% |
+
+Session-memory chains (memory index → episodic search → session slice) route through harness MCP tools — not CLI-measurable here; recorded as routing, not a byte measurement.
