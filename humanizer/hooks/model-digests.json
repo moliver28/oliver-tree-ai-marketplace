@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "model": "bge-small-en-v1.5",
+  "publisher": "Xenova",
+  "revision": "ea104dacec62c0de699686887e3f920caeb4f3e3",
+  "recorded": "2026-11-28",
+  "note": "sha256 pin for every hosted artifact the lazy ONNX fallback downloads (issue #171). Verified at download time; a mismatch or a missing digest fails closed (no fetch, no partial install). The model digest matches the Hugging Face LFS record and the served bytes at this revision; the tokenizer digest is computed from the served bytes at this revision (tokenizer.json is a plain git blob upstream, so no LFS sha256 exists for it).",
+  "artifacts": {
+    "onnx/model_quantized.onnx": {
+      "sha256": "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4",
+      "bytes": 34014426,
+      "url": "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3/onnx/model_quantized.onnx"
+    },
+    "tokenizer.json": {
+      "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "bytes": 711396,
+      "url": "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3/tokenizer.json"
+    }
+  }
+}

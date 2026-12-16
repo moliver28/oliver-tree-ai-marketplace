@@ -20,9 +20,7 @@ Files in this directory:
 
 Skeletons beyond V1..V5 are discovered automatically: any `V*.md` file in the
 effective templates dir is renderable (`--variant V6`, fixtures, etc.). The
-verification fixtures live outside this directory, in `../tests/linkedin/`
-(fixtures: V_FIXTURES skeleton + briefs; `expected/` goldens;
-`run_linkedin_battery.py`).
+verification fixtures are dev-side only. They do not ship with the plugin.
 
 Renderer: `linkedin_render.py --variant V{n} --brief FILE --out FILE`
 (deterministic string substitution; exit 1 with the slot names and no output
@@ -225,13 +223,7 @@ With `--template Vn --slots-file brief.json`:
 
 ## Verification battery
 
-`../tests/linkedin/run_linkedin_battery.py` runs the full gate set: 12-cell
-matrix (3 briefs x 4 variants through render + checker + lever), the TAGLINE
-registry proof, the portable-config matrix, default-path golden comparison,
-the plugin gate invariants (hooks/gate.py), and the selection checks
-(determinism, weights sanity, used-kinds demotion). Exit 0 = all green.
-Regenerate `../tests/linkedin/expected/` goldens only after a deliberate
-change to checker semantics or the seeded briefs.
+The verification battery is dev-side only. It does not ship with the plugin.
 
 ## Fail-loudly contract
 

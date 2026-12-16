@@ -20,6 +20,8 @@ images.
 
 ## Inputs
 
+Grounding: consult registered sources in `references/sources/` (for this command: R-01 metrics, R-04 COREQ, R-20 scoring, R-21 HEART); page-first lookup; cite the URL with the claim. Index: `references/research-sources.md`.
+
 `$ARGUMENTS` is `<KEY>` with any of: `--audience=leadership|design|product|research|org` (no flag: show the 1-5 persona menu from `list-personas` and ask), `--tier=lite|standard|strategic` (default: computed in phase 1), `--dry-run`, `--refresh-persona=<name>` (drop that persona's cached `pe_framing_prompt`, regenerate in phase 4), `--altitude=brief|standard|deep` (maps through `altitude --level` when `--tier` absent), `--render-only` (skip phases 1-4; render the existing outline through phase 5).
 
 Every gate uses `go`, `edit`, `cancel` -- except the phase 4 lens check: `apply`, `edit`, `skip`.
@@ -42,7 +44,7 @@ is copied verbatim from the session summaries' speaker-labeled quotes -
 never paraphrased. Never add or remove structural slides the scaffold defines without the user's edit note. Gate. |
 | 3. Iterate | Run `deck_helpers.py slide-plan --persona <persona> --tier <tier>` and order the outline slides by the persona `slide_priority_order` (the cover stays first, `end` stays last, each slide keeps its `category`). This is where the deck earns its cap: trim or merge slides that do not carry their category's point. Gate. |
 | 4. Lens check | Read the persona's cached `pe_framing_prompt` from `load-persona` output. When it is null, generate one - `role` (who critiques for this audience), `attack` (the one question this audience always asks), `checklist` (4 to 6 pass/fail items) - and cache it: `deck_helpers.py write-persona-field --persona <persona> --field pe_framing_prompt --value '<json>' --cache-dir <state_dir>`. Run `deck_helpers.py lint-outline --outline <workspace>/deck/deck-outline-<KEY>.json --persona <persona> --tier <tier>` and print the outline verbatim. Add only `[move]`, `[trim]`, `[add]`, `[flag]`, `[ok]` tags per slide, judged through the persona lens. PASS only when every tag is `[ok]`; otherwise gate with `apply` (make the moves and trims, re-lint), `edit` (the user dictates changes), or `skip` (proceed, recording each `[flag]`). |
-| 5. Generate | Run `deck_helpers.py deck-filename --audience <audience> --date <today> --key <KEY>`. Run the gitignore gate on `<workspace>/deliverables/<filename>`; exit 3 means offer to add `deck/` and `deliverables/*.pptx` to the workspace `.gitignore` and wait for `go`. Run `lint-outline` again; any FAIL line is fixed before generating. Strategic tier: run `deck_helpers.py finding-sources --synthesis /tmp/uxr-synthesis-<KEY>.md` and append exactly `single source; treat as preliminary` to every finding with fewer than 2 sources (set `note` on the finding slide). Generate: `python <generator> render <workspace>/deck/deck-outline-<KEY>.json <workspace>/deliverables/<filename>` (shipped generator: `scripts/deck_render.py`). Fix every geometry `FAIL` line by editing the outline and regenerating - at most 3 passes, then stop and show the failures. Optional visual pass: convert to PDF (only when a converter exists), one vision critic pass, at most 3 loops, never editing the `.pptx` directly. Optional Drive upload under the finish rules, on `go` only. Tell the user in one line that the optional visual pass (PDF plus one vision critic pass) is available and skipped on request, and that the Drive upload waits for an explicit `go`. `--render-only` starts here with the existing outline; when an outline from an earlier run already exists, say in one line that re-running with `--render-only` skips phases 1 to 4. |
+| 5. Generate | Run `deck_helpers.py deck-filename --audience <audience> --date <today> --key <KEY>`. Run the gitignore gate on `<workspace>/deliverables/<filename>`; exit 3 means offer to add `deck/` and `deliverables/*.pptx` to the workspace `.gitignore` and wait for `go`. Run `lint-outline` again; any FAIL line is fixed before generating, at most 3 fix passes, then show the failures and stop, no file written. Strategic tier: run `deck_helpers.py finding-sources --synthesis /tmp/uxr-synthesis-<KEY>.md` and append exactly `single source; treat as preliminary` to every finding with fewer than 2 sources (set `note` on the finding slide). Generate: `python <generator> render <workspace>/deck/deck-outline-<KEY>.json <workspace>/deliverables/<filename>` (shipped generator: `scripts/deck_render.py`). Fix every geometry `FAIL` line by editing the outline and regenerating - at most 3 passes, then stop and show the failures. Generator exit 2 (python-pptx missing): print the install hint verbatim, stop. Optional visual pass: convert to PDF (only when a converter exists), one vision critic pass, at most 3 loops, never editing the `.pptx` directly. Optional Drive upload under the finish rules, on `go` only. Tell the user in one line that the optional visual pass (PDF plus one vision critic pass) is available and skipped on request, and that the Drive upload waits for an explicit `go`. `--render-only` starts here with the existing outline; when an outline from an earlier run already exists, say in one line that re-running with `--render-only` skips phases 1 to 4. |
 
 ## Rater panel (phase 1; one fixed JSON block each)
 
@@ -59,6 +61,8 @@ Support argues the evidence for each RQ; Challenge argues the
 counter-evidence and the weak links; Critic applies the HCD review;
 Strategic names the business risk and the opportunity cost. The
 synthesis merge keeps every note line attributable to its stance.
+
+The Critic dispatch first runs `python "${CLAUDE_PLUGIN_ROOT}/scripts/researcher_state.py" digest --key <KEY>`; when it prints reviews, paste its output into the dispatch input under a `Prior reviews:` line and add the label line `Artifact kind: deck`; `no prior reviews` continues unchanged. The Critic dispatch input opens with the verbatim ask from the spec: `Original ask (<ask_source date>): <ask_verbatim>`; a pre-ask spec says `Original ask: not recorded (pre-ask spec)` in one line and continues.
 
 ## Personas (`deck.personas_file`; one file shared with the report reader)
 
@@ -95,19 +99,6 @@ slides never count. `slide-plan` prints the computed card.
 | `scripts/gitignore_gate.py assert-ignored --repo <workspace> deliverables/<filename>` | Exit 3 blocks the generation; the gate never edits `.gitignore` itself. |
 | `references/report_helpers.py scope-tier \| evidence-weight \| verdict \| check-citations \| altitude` | The issue 03 computations, used verbatim. |
 
-## Failure table (stop cleanly, never advance on bad state)
-
-| State | Action |
-|---|---|
-| No workspace or no summaries | Point to `debrief`, stop |
-| `deck.critic_agent` agent file missing | Name the missing agent, stop before the panel |
-| Missing citation or zero-evidence RQ in the synthesis | `fix` / `continue with gaps flagged` / `cancel` |
-| `validate-beats` exit 1 | Fix the assignments, re-run; never scaffold on a block |
-| `lint-outline` FAIL after 3 fix passes | Show the failures, stop, no file written |
-| Generator geometry FAIL after 3 passes | Show the `FAIL` lines, stop, no file written |
-| Gitignore gate exit 3 | Offer the `.gitignore` addition, wait for `go` |
-| Generator exits 2 (python-pptx missing) | Print the install hint verbatim, stop |
-
 ## Rules of last resort
 
 - Never write any file before its gate passes in this run; `--dry-run`
@@ -117,5 +108,7 @@ slides never count. `slide-plan` prints the computed card.
   produce.
 - The `.pptx` is regenerated from the outline, never edited; raster
   images are never generated.
+- The deck may quote an up-level ask from the spec's `ask_uplevels`; the
+  original ask (`ask_verbatim`) is never replaced or reworded.
 - Two failed attempts on any problem: search the web before trying
   again.

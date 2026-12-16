@@ -118,12 +118,17 @@ def _default_prose():
 
 def _file_hash(paths):
     """Content hash over sorted files (ruling 1): sha256 of the concatenated
-    contents, path-tagged so a renamed file counts as a change."""
+    contents, path-tagged so a renamed file counts as a change. The hash
+    reads the text (universal newlines), not the raw bytes, so the guard is
+    stable across OSs: the same corpus moved between a Windows and a macOS
+    machine (or a NAS share) keeps its hash even when the on-disk line
+    endings differ (cross-OS loop, issue #5 ruling 8)."""
     digest = hashlib.sha256()
     for p in sorted(paths):
         digest.update(str(p).encode("utf-8"))
         digest.update(b"\x00")
-        digest.update(Path(p).read_bytes())
+        digest.update(Path(p).read_text(encoding="utf-8",
+                                        errors="replace").encode("utf-8"))
         digest.update(b"\x00")
     return digest.hexdigest()
 

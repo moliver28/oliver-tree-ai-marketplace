@@ -1,0 +1,14 @@
+#!/bin/sh
+# Marketplace pre-push: FULL verify (the enforcement half of MAINTENANCE.md).
+# The pre-commit hook runs the fast lane; this one keeps push-time law intact:
+# every pushed commit passes the complete contract-suite chain.
+
+cd "$(git rev-parse --show-toplevel)"
+# Prefer the newest available python; CI pins 3.11.
+PY=python3.11
+command -v "$PY" >/dev/null 2>&1 || PY=python3
+"$PY" scripts/verify.py || {
+  echo ""
+  echo "BLOCKED by marketplace full verify (pre-push). Read MAINTENANCE.md and fix before pushing."
+  exit 1
+}

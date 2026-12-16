@@ -5,3 +5,9 @@ __pycache__/
 # Local tool caches, never repo content
 .token-optimizer/
 .mimosa/
+
+tests/evals/grounding/runs/
+
+# humanizer per-user runtime artifacts (zero-commit contract, learned/README)
+humanizer/learned/pool/
+humanizer/learned/state/

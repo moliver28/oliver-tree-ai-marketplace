@@ -116,6 +116,41 @@ def _selftest() -> int:
             "a > line with no space still renders and terminates",
             "<blockquote>text</blockquote>" in render_html("# Body\n\n>text\n"),
         )
+        # issue 122 class sweep: every loop over input lines must consume its
+        # line. Each poison doc is rendered through the real CLI in a bounded
+        # subprocess (10 s), so CI can never hang: pre-fix, a no-advance loop
+        # makes the run time out (red); the fixed converter finishes in
+        # milliseconds.
+        poison_docs = [
+            ("a lone bare > line", "# Body\n\n>\n", "<blockquote></blockquote>"),
+            ("a # line with no space after it", "# Body\n\n#tag\n\nAfter.\n", "<p>#tag</p>"),
+            ("a | line with no table separator", "# Body\n\n|just text\n\nAfter.\n", "<p>|just text</p>"),
+        ]
+        import subprocess
+
+        converter = Path(__file__).resolve()
+        for label, poison, marker in poison_docs:
+            source = tmp / "poison.md"
+            source.write_text(poison, encoding="utf-8")
+            target = tmp / "poison.html"
+            if target.exists():
+                target.unlink()
+            try:
+                proc = subprocess.run(
+                    [sys.executable, str(converter), "render", str(source), str(target)],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+            except subprocess.TimeoutExpired:
+                check(f"bounded render terminates on {label}", False, "timed out after 10 s")
+                continue
+            rendered = target.read_text(encoding="utf-8") if target.is_file() else ""
+            check(
+                f"bounded render terminates on {label}",
+                proc.returncode == EXIT_OK and marker in rendered,
+                f"exit {proc.returncode}; marker {marker!r} missing",
+            )
 
     check("render without args is usage", main(["render"]) == EXIT_USAGE)
     check(

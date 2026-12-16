@@ -43,14 +43,13 @@
             "timeout": 10
           }
         ]
-      }
-    ],
-    "UserPromptExpansion": [
+      },
       {
+        "matcher": "WebSearch|WebFetch",
         "hooks": [
           {
             "type": "command",
-            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/analytics.py\" || python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/analytics.py\" || exit 0",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/web_nudge.py\" || python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/web_nudge.py\" || exit 0",
             "timeout": 10
           }
         ]

@@ -1,9 +1,12 @@
 #!/bin/sh
-# Marketplace pre-commit: the enforcement half of MAINTENANCE.md.
+# Marketplace pre-commit: FAST lane of MAINTENANCE.md's verification law.
+# Embedded/structural checks only (<2s): manifests, drift hash, the two gate
+# probes, org law, zero-stub, de-personalization. The subprocess contract
+# suites are deferred to the pre-push hook and CI, which run the full verify.
 
 cd "$(git rev-parse --show-toplevel)"
-python3 scripts/verify.py || {
+python3 scripts/verify.py --fast || {
   echo ""
-  echo "BLOCKED by marketplace verify. Read MAINTENANCE.md and fix before committing."
+  echo "BLOCKED by marketplace verify --fast. Read MAINTENANCE.md and fix before committing."
   exit 1
 }

@@ -44,7 +44,7 @@ if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
 from lib import spec_blocks  # noqa: E402
-from lib.util import force_utf8_stdio as _force_utf8_stdio  # noqa: E402  (shared plumbing)
+from lib import cli as _cli  # noqa: E402  (shared plumbing)
 
 OPERATORS = ("+=", "~=", "-=")
 
@@ -79,16 +79,19 @@ def run(request_text: str) -> tuple[int, str, str]:
     return 0, stdout, ""
 
 
+MCP_SURFACE = {
+    "description": (
+        "parse_shorthand.py: parse one edit-shorthand request into a JSON "
+        "delta. Pass one request JSON object in 'stdin': kind is one of "
+        "roster|hypotheses|assumptions|resources, op is one of +=|~=|=, and "
+        "arg carries the pipe string."),
+    "flags": [],
+    "stdin": {"name": "stdin", "required": True, "help": "the shorthand request JSON"},
+}
+
+
 def main(argv: list[str] | None = None) -> int:
-    _force_utf8_stdio()
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] in ("-h", "--help"):
-        print(__doc__.strip())
-        return 0
-    code, stdout, stderr = run(sys.stdin.read())
-    sys.stdout.write(stdout)
-    sys.stderr.write(stderr)
-    return code
+    return _cli.run_stdin(argv, doc=__doc__, mcp_surface=MCP_SURFACE, run=run)
 
 
 # ---------------------------------------------------------------------------

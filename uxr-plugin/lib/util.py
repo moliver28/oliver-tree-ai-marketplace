@@ -11,9 +11,11 @@ strings are unchanged. stdlib only; paths via ``Path`` methods.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,8 +67,16 @@ def resolve(path) -> Path:
             return Path(path)
 
 
+#: Universal default root (MO ruling 2026-11-22): one convention on every
+#: OS and every interface. UXR_RESEARCH_DIRS and paths.research_root both
+#: override it; existing workspaces keep working wherever they live.
+DEFAULT_RESEARCH_ROOT = "~/uxr-workspaces"
+
+
 def research_roots(config: dict | None, environ=None) -> list[str]:
-    """Candidate research roots: UXR_RESEARCH_DIRS entries, then the config path."""
+    """Candidate research roots: UXR_RESEARCH_DIRS entries, then the config
+    path, then the universal ~/uxr-workspaces default (overridable, never
+    forced when an override exists)."""
     environ = os.environ if environ is None else environ
     roots: list[str] = []
     for part in str(environ.get(ENV_RESEARCH_DIRS) or "").split(os.pathsep):
@@ -78,6 +88,8 @@ def research_roots(config: dict | None, environ=None) -> list[str]:
             root = value.get("research_root")
             if isinstance(root, str) and root.strip():
                 roots.append(root)
+    if not roots:
+        roots.append(DEFAULT_RESEARCH_ROOT)
     return roots
 
 
@@ -168,3 +180,45 @@ def read_json_arg(
         return json.loads(text)
     except ValueError as exc:
         raise JsonReadError("invalid", path, exc) from exc
+
+
+@contextlib.contextmanager
+def file_lock(path, timeout: float = 5.0, stale_after: float = 10.0):
+    """Best-effort exclusive lock file; yields ``True`` when acquired.
+
+    A lock older than ``stale_after`` seconds is treated as crashed and
+    removed. On timeout the caller proceeds unlocked (hooks fail open);
+    writes stay atomic through temporary-file replacement either way.
+    """
+    lock_path = Path(path)
+    with contextlib.suppress(OSError):
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + timeout
+    fd: int | None = None
+    while True:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > stale_after:
+                    lock_path.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.monotonic() > deadline:
+                break
+            time.sleep(0.05)
+        except OSError:
+            break
+    try:
+        if fd is not None:
+            with contextlib.suppress(OSError):
+                os.write(fd, str(os.getpid()).encode())
+        yield fd is not None
+    finally:
+        if fd is not None:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            with contextlib.suppress(OSError):
+                lock_path.unlink(missing_ok=True)

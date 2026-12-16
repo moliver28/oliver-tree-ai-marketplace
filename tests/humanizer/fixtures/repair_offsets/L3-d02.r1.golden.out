@@ -1,0 +1,17 @@
+repair contract: 4 findings ranked. Repair all ranked lines in rank order: one targeted pass, then re-gate. The rest report as leftovers.
+
+note: no voice classifier is stored; the classifier delta drops from the composite.
+
+note: no voice bands are stored; the paragraph fit drop drops from the composite.
+
+Repair first
+rank 1 | tier 2 | composite 2.000
+- S1 sentence over 20 words (29) (para 6, sent 1 near: 'This sounds minor but it changes the total loop time to abou...') -> Split the sentence at the natural clause; keep both halves under 20 words.
+
+Leftovers (report, do not repair this pass)
+rank 2 | tier 2 | composite 2.000
+- S1 sentence over 20 words (23) (para 7, sent 1 near: 'The tracker app already shows the winter loop as a separate ...') -> Split the sentence at the natural clause; keep both halves under 20 words.
+rank 3 | tier 2 | composite 2.000
+- S1 sentence over 20 words (28) (para 7, sent 2 near: 'Nothing else changes: same driver, same bus, and the same ru...') -> Split the sentence at the natural clause; keep both halves under 20 words.
+rank 4 | tier 2 | composite 2.000
+- S1 sentence over 20 words (33) (para 7, sent 3 near: 'If a school closure or a city snow emergency cancels the loo...') -> Split the sentence at the natural clause; keep both halves under 20 words.

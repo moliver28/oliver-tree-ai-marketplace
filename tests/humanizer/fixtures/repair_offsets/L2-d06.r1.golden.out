@@ -1,0 +1,9 @@
+repair contract: 1 finding ranked. Repair all ranked lines in rank order: one targeted pass, then re-gate. The rest report as leftovers.
+
+note: no voice classifier is stored; the classifier delta drops from the composite.
+
+note: no voice bands are stored; the paragraph fit drop drops from the composite.
+
+Repair first
+rank 1 | tier 1 | composite 3.000
+- humanizer 35 aphorism budget: section '(opening)' carries 3 kicker shapes (budget: at most 1 per section) -> Keep at most one kicker per section (at most three per piece); rewrite the extra kickers as plain sentences.

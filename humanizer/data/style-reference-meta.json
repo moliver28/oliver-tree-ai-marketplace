@@ -1,0 +1,26 @@
+{
+ "model_dir": "F:\\Documents\\ZCode\\.zcode\\.zcode\\worktrees\\2a59\\327dff74-9e0c-4458-81d8-feafbfef5eb0\\.zcode\\agent-tasks\\humanizer-gap-tests\\bench-embed\\scripts\\..\\models\\onnx-styledistance",
+ "model_file": "model_int8.onnx",
+ "hf_id": "StyleDistance/styledistance (ONNX int8 export)",
+ "fallback": "AnnaWegmann/Style-Embedding ONNX int8 (quant cosine 0.9862, n=3)",
+ "quant_cosine_vs_fp32": 0.9174,
+ "quant_cosine_n": 3,
+ "signal_caveat": "content-independence mini-check weak on this corpus; latency PASS is NOT signal PASS; adoption = owner's",
+ "max_seq_length": 512,
+ "n_docs": 37,
+ "n_li_floored": 645,
+ "n_centroids": 4,
+ "centroid_labels": [
+  "defaultvoice:doc-mean-37",
+  "li:bucket:2015-2019",
+  "li:bucket:2020-2022",
+  "li:bucket:2023+"
+ ],
+ "doc_side_s": 4.5,
+ "li_side_s": 31.0,
+ "doc_truncation": "docs longer than max_seq tokens embed the first 512 tokens",
+ "date": "2026-12-10",
+ "_license": "StyleDistance model + centroids derive from StyleDistance/styledistance (HF cardData license: MIT); MIT attribution carried here.",
+ "_signal_caveat": "latency PASS is not signal PASS on this corpus (quant cosine 0.9174, n=3; weak content-independence mini-check); adoption gate = STEL-class benchmark",
+ "_aggregates_only": "centroids are 4 x 768 derived means; the 682 reference vectors stay dev-side (bench-embed); no corpus text ships here"
+}

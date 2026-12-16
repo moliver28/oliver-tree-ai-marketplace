@@ -89,6 +89,20 @@ def buffer_path(state_dir, month: str | None = None) -> Path:
     return Path(state_dir) / f"events-{month}.jsonl"
 
 
+def event_month(now: str | None) -> str | None:
+    """The ``YYYY-MM`` of an event timestamp, else None (no month to take).
+
+    Parses the ISO form the envelope uses for ``ts``; any value that does
+    not parse yields None, so the caller falls back to the wall clock.
+    """
+    if not now:
+        return None
+    try:
+        return datetime.fromisoformat(str(now)).strftime("%Y-%m")
+    except ValueError:
+        return None
+
+
 # ---------------------------------------------------------------------------
 # consent
 # ---------------------------------------------------------------------------
@@ -115,6 +129,26 @@ def analytics_enabled(config: dict | None = None, environ=None, home=None) -> bo
         if not isinstance(analytics, dict) or not analytics.get("enabled"):
             return False
         return True
+    except Exception:
+        return False
+
+
+def consent_off_without_config(environ=None, home=None) -> bool:
+    """True only when an explicit off-gate settles consent without config.
+
+    Mirrors the env and home gates of :func:`analytics_enabled` exactly;
+    returns False when consent still depends on the config's
+    ``analytics.enabled`` key, so the caller takes the full path.
+    Any error means not decided (False), never disabled.
+    """
+    try:
+        environ = os.environ if environ is None else environ
+        if str(environ.get(ENV_ANALYTICS) or "").strip().lower() == "off":
+            return True
+        if _env_true(environ.get(ENV_DO_NOT_TRACK)):
+            return True
+        base = Path(home) if home is not None else Path.home()
+        return (base / ".claude" / OFF_FILE).is_file()
     except Exception:
         return False
 
@@ -207,7 +241,9 @@ def record_event(event: str, payload: dict | None = None, session_id: str | None
                  now: str | None = None) -> bool:
     """Append one event to the monthly buffer; True when written.
 
-    Consent off, no state dir, or no salt: False and nothing is written.
+    The buffer month follows the event's own timestamp (``now=``) when
+    one is given, else the wall-clock month. Consent off, no state dir,
+    or no salt: False and nothing is written.
     This function never touches the network.
     """
     try:
@@ -221,7 +257,7 @@ def record_event(event: str, payload: dict | None = None, session_id: str | None
         if not salt:
             return False
         envelope = build_envelope(event, payload, str(session_id or ""), salt, now=now)
-        path = buffer_path(state)
+        path = buffer_path(state, event_month(now))
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(envelope, ensure_ascii=False) + "\n")
