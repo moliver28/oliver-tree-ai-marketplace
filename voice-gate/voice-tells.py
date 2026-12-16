@@ -29,11 +29,14 @@ Public API:
     state_path() -> Path
     effective_rules() -> dict (patterns/exemplars/thresholds + provenance)
 """
+import ipaddress
 import json
 import math
 import os
 import re
+import socket
 import unicodedata
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -366,7 +369,26 @@ def _log_vec(event, detail):
         pass
 
 
+def _check_url(url, allow_loopback=False):
+    """SSRF gate before any socket call: require an http(s) scheme, a
+    hostname, and resolve it, refusing any host whose IP is loopback (unless
+    allow_loopback, reserved for the configured local Ollama endpoint),
+    private, link-local, or reserved."""
+    parts = urllib.parse.urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"URL rejected (scheme/host): {url!r}")
+    for info in socket.getaddrinfo(parts.hostname, parts.port):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_loopback:
+            if not allow_loopback:
+                raise ValueError(f"URL host is loopback: {url!r}")
+            continue  # allowed loopback: is_private would also match it
+        if ip.is_private or ip.is_link_local or ip.is_reserved:
+            raise ValueError(f"URL host is not a public address: {url!r}")
+
+
 def _embed_ollama(text, timeout=EMBED_TIMEOUT_S):
+    _check_url(OLLAMA_URL, allow_loopback=True)  # deliberate local dev endpoint
     req = urllib.request.Request(
         OLLAMA_URL,
         data=json.dumps({"model": MODEL, "prompt": text[:MAX_EMBED_CHARS]}).encode(),
@@ -376,14 +398,21 @@ def _embed_ollama(text, timeout=EMBED_TIMEOUT_S):
 
 
 def _download(url, dest):
+    dest = Path(dest)
+    base = ONNX_DIR.resolve()
     tmp = dest.with_suffix(dest.suffix + ".part")
+    if not all(c.resolve().is_relative_to(base) for c in (dest, tmp)):
+        raise ValueError(f"download path escapes the model dir: {dest}")
+    _check_url(url)  # model downloads come from the public ONNX_BASE host
+    tmp = tmp.resolve()  # opened path is the containment-checked absolute path
     req = urllib.request.Request(url, headers={"User-Agent": "voice-gate"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
-        while True:
-            b = r.read(1 << 20)
-            if not b:
-                break
-            f.write(b)
+    with urllib.request.urlopen(req, timeout=120) as r:
+        with tmp.open("wb") as f:
+            while True:
+                b = r.read(1 << 20)
+                if not b:
+                    break
+                f.write(b)
     tmp.replace(dest)
 
 

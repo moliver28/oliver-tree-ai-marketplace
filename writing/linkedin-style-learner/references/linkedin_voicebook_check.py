@@ -667,9 +667,22 @@ def main():
             seo["engagement_close"] = "fail"
     # S5 og metadata on the linked URL (drives LinkedIn preview + search)
     if a.check_og and url:
+        import ipaddress
+        import socket
         import time as _time
+        import urllib.parse
         import urllib.request
         try:
+            # SSRF gate: og fetch is for a public article page only — refuse
+            # non-http(s), hostless, or private/loopback/reserved targets.
+            parts = urllib.parse.urlparse(url)
+            if parts.scheme not in ("http", "https") or not parts.hostname:
+                raise ValueError("URL must be http(s) with a hostname")
+            for info in socket.getaddrinfo(parts.hostname, parts.port):
+                ip = ipaddress.ip_address(info[4][0])
+                if (ip.is_private or ip.is_loopback or ip.is_link_local
+                        or ip.is_reserved):
+                    raise ValueError("URL host is not a public address")
             req = urllib.request.Request(url, headers={"User-Agent": "facebookexternalhit/1.1"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 page = r.read().decode("utf-8", "replace")

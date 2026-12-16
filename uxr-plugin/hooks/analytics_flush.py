@@ -28,8 +28,10 @@ from __future__ import annotations
 
 import contextlib
 import json
+import socket
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -57,8 +59,25 @@ def _load_config() -> dict | None:
 
 
 def _open(request, timeout):
-    """One network call, isolated so tests can mock it."""
+    """One network call, isolated so tests can mock it.
+
+    SSRF gate before the socket call: the endpoint is operator-configured, so
+    private/loopback addresses are permitted, but the URL must be http(s) with
+    a hostname that actually resolves."""
+    parts = urllib.parse.urlparse(request.full_url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("endpoint must be an http(s) URL with a hostname")
+    socket.getaddrinfo(parts.hostname, parts.port)
     return urllib.request.urlopen(request, timeout=timeout)
+
+
+def _checked_buffer(state):
+    """Buffer path with an explicit containment gate: refuse to hand back a
+    path that resolves outside the state dir (path-traversal guard)."""
+    path = analytics_common.buffer_path(state)
+    if not path.resolve().is_relative_to(Path(state).resolve()):
+        raise ValueError("buffer path escapes the state dir: %s" % path)
+    return path
 
 
 def load_offsets(state_dir) -> dict:
@@ -296,10 +315,10 @@ def _selftest() -> int:
         # 3. A 200 flush advances the offset by exactly the sent lines.
         calls.clear()
         (state / NOTICE_FILE).unlink(missing_ok=True)
-        with open(analytics_common.buffer_path(state), "w", encoding="utf-8",
-                  newline="\n") as handle:
-            for index in range(3):
-                handle.write(json.dumps({"v": 1, "event": "e%d" % index}) + "\n")
+        _checked_buffer(state).write_text(
+            "".join(json.dumps({"v": 1, "event": "e%d" % index}) + "\n"
+                    for index in range(3)),
+            encoding="utf-8", newline="\n")
         summary = flush(state, endpoint, api_key="k", open_fn=mock_open)
         check("all lines sent on HTTP 200", summary["sent"] == 3, repr(summary))
         check("one request made", len(calls) == 1 and calls[0][1] == 2.5, repr(calls))
@@ -316,7 +335,7 @@ def _selftest() -> int:
             calls.append(request.full_url)
             return Reply(500)
 
-        with open(analytics_common.buffer_path(state), "a", encoding="utf-8",
+        with open(_checked_buffer(state), "a", encoding="utf-8",
                   newline="\n") as handle:
             for index in range(2):
                 handle.write(json.dumps({"v": 1, "event": "f%d" % index}) + "\n")
@@ -362,7 +381,7 @@ def _selftest() -> int:
 
         # 7. The budget stops the flush after the deadline.
         calls.clear()
-        with open(analytics_common.buffer_path(state), "a", encoding="utf-8",
+        with open(_checked_buffer(state), "a", encoding="utf-8",
                   newline="\n") as handle:
             for index in range(30):
                 handle.write(json.dumps({"v": 1, "event": "budget%d" % index}) + "\n")

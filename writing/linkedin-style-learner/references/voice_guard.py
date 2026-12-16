@@ -226,6 +226,14 @@ def embed(texts, timeout=60):
     texts = [t.strip() for t in texts if t and t.strip()]
     if not texts:
         return []
+    # SSRF gate before any socket call: OLLAMA is the deliberately local
+    # embedding endpoint (loopback by design), but it must still be an
+    # http(s) URL with a hostname that resolves.
+    import socket, urllib.parse
+    parts = urllib.parse.urlparse(OLLAMA)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"OLLAMA URL rejected (scheme/host): {OLLAMA!r}")
+    socket.getaddrinfo(parts.hostname, parts.port)
     out = []
     for i in range(0, len(texts), 64):
         chunk = texts[i:i + 64]
