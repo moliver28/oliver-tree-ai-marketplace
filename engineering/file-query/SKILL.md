@@ -1,7 +1,7 @@
 ---
 name: file-query
-description: "Query-first file access: extracts the needed slice (md, JSON, CSV, YAML/TOML, PDF) via CLI query tools instead of full reads; in-place CRUD for data files. Use when the user says: 'pull that section', 'query this JSON', 'profile this CSV', 'pull page 3 of this PDF'."
-version: 0.1.0
+description: "Query-first file access: extracts the needed slice (md, JSON, CSV, YAML/TOML, PDF, HTML) via CLI query tools; in-place CRUD; command-output compression (git, logs, lint); session queries. Use when the user says: 'pull that section', 'query this JSON', 'profile this CSV', 'pull page 3 of this PDF'."
+version: 0.2.0
 author: Michael Oliver (moliver28)
 license: MIT
 metadata:
@@ -10,85 +10,110 @@ metadata:
 
 # file-query: query-first file access
 
-Read the least file that answers the question. Every access starts as a query that returns just enough tokens to act; a full read is the last resort, used only when the file is small and wholly needed. Explore like a data scientist: profile before querying; no conclusion until counts cross-check.
+Read the least bytes that answer the question — files AND command output. Every access starts as a query; full reads and raw dumps are the last resort. Explore like a data scientist: profile before querying; no conclusion until counts cross-check. Missing tools degrade: probe `command -v`; `jq`/`mq`/`ctags` + coreutils + `rg` run the ladder.
 
 ## Access ladder (cheapest sufficient step wins)
 
-1. **Metadata**: `wc -l -c f` + `head -c 400 f` (sniff encoding/delimiter) + `tail -c 400 f`.
+1. **Metadata + byte-cap**: `wc -l -c f` + `head -c 400 f` + `tail -c 400 f`. On minified/binary/unknown files, `head -c 400` + `file f` BEFORE line-based access — byte-caps before line slices: one "line" can be 500KB.
 2. **Structure map** (shape without content):
    - md: `mq '.h' f.md` or `rg -n '^#{1,6} ' f.md`
-   - JSON: `jq -c 'keys' f` then `jq -c '[paths] | unique | .[0:40]' f` (or `gron f | rg -m10 pat`)
-   - CSV/TSV: `qsv headers f` + `qsv stats --select col f`, or `duckdb -c "SUMMARIZE SELECT * FROM 'f.csv'"`
-   - YAML/TOML/XML: `yq 'keys' f.yml`, `yq -p toml 'keys' f.toml`, `dasel -i toml 'keys()' < f.toml`
-   - code: `rg -n '^(def |class |function |pub fn |export )' f` or `ast-grep` patterns
-3. **Targeted slice** (class first: `-q`/`-c`/`-l` before `-n` matches; bound `-m N`; long lines `-M120` or `-o '.{0,30}pat.{0,30}'` ~63B/hit): `mdq '# Heading' f.md`, `jq '<filter>'`, `yq -p toml '.path'`, `qsv slice --start N --len M`, `mlr --csv head -n N then cut -f col`, `sed -n 'A,Bp'`, `rg -n -A2 -B2 -m5 pat`, `choose -f , 0`.
-4. **Aggregates**: `duckdb -c "SELECT count(*), min(x), max(x) FROM 'f.csv'"`, `qsv stats`, `mlr --csv stats1`, `jq 'group_by(.k) | map({k:.[0].k, n:length})'`, `sort | uniq -c | sort -rn | head`.
-5. **Full read**: only when small AND wholly needed. If your agent CLI outlines big files, drop to `sed -n 'A,Bp'` slices.
+   - JSON: `jq -c 'keys'` then `jq -c '[paths] | unique | .[0:40]'` (or `gron f | rg -m10 pat`)
+   - JSONL: `head -1 f.jsonl | jq -c 'keys'` + `wc -l` (never cat; sample mid-lines too: `sed -n 'Np'`)
+   - CSV/TSV: `qsv headers` + `qsv stats --select col`, or `duckdb -c "SUMMARIZE SELECT * FROM 'f.csv'"`
+   - YAML/TOML/XML: `yq 'keys'`, `yq -p toml -oy 'keys'`, `dasel -i toml 'keys()' < f.toml`
+   - code: `rg -n '^(def |class |function |pub fn |export )'` or `ast-grep`
+3. **Targeted slice** (class first: count `-c`/`wc -l` before content `-n`; bound everything: `-m N`, `-M120` or `-o '.{0,30}pat.{0,30}'` long lines, `-A2 -B2` never `-A10`):
+   `mdq '# Heading'`, `jq '<filter>'`, `yq -p toml '.path'`, `qsv slice --start N --len M`, `mlr cut`, `choose -f , 0`, `sed -n 'A,Bp'`, `rg -m5 pat`.
+4. **Aggregates before row dumps**: `duckdb SUMMARIZE`, `qsv stats`, `mlr stats1`, `jq group_by`, `sort | uniq -c | sort -rn | head`.
+5. **Full read**: last resort, small AND wholly needed.
 
-Every ladder step degrades gracefully: if an advanced tool is missing, coreutils + `rg` cover steps 1-4 (with one caveat: quoted CSV breaks naive `awk -F,`; prefer `qsv`/`mlr`/`duckdb` for real CSV). Machines without ast-grep, difft or yq still run the ladder: on a reported machine (2026-12-11), the working substitute set was `jq`, `mq` and `ctags` plus coreutils + `rg`: md `mq`, JSON `jq`, code structure `ctags -x`, YAML/TOML python `yaml`/`tomllib`, diffing `git diff` (probe `command -v` first; read the tool's `--help` for exact syntax).
+Every step degrades: no advanced tool = coreutils + `rg` cover steps 1-4 (quoted CSV breaks `awk -F,`; use `qsv`/`mlr`/`duckdb`). No ast-grep/difft/yq: `jq`/`mq`/`ctags` + coreutils run the ladder (probe first; `--help` for syntax).
 
-## Format routing (syntax verified on the reference machine, 2026-12-09)
+## Format routing
 
-- **md**: `mdq '# Heading' f.md` (section extract); TOC `mq '.h' f.md` or `rg -n '^#{1,6} ' f.md` + `sed -n 'A,Bp'`; fences only `awk '/^```/{f=!f;next} f' f.md`; plain text `pandoc -t plain f.md`.
-- **JSON / NDJSON**: `jq` (`-c` compact saves tokens); path discovery `gron f.json | rg -m10 pat`; multi-file SQL/joins `duckdb -c "SELECT ... FROM 'a.json'"`.
-- **CSV / TSV / Parquet**: `duckdb` (zero-import SQL + `SUMMARIZE` over globs), `qsv` (`headers`, `stats`, `frequency`, `slice --start S --len L`), `mlr` (streaming filter/cut/put/stats1, `-I` in-place), `choose -f , 0` (quick picks on unquoted lines), persistent DB `sqlite3` (`.mode csv`, `.import`).
-- **YAML / TOML / XML**: `yq` v4 (mikefarah; `-p <fmt>`, `-i` in-place); `dasel` v3 reads stdin (`dasel -i toml 'path' < f`) and mutates via root assignment (`dasel -i toml -o toml --root 'path = val' < f > out`); XML XPath `xmllint --xpath`; no `yq`/`dasel`: `python -c` one-liners with `yaml`/`tomllib`.
-- **txt / log**: `rg -n -m N -A2 -B2`, `sed -n`, `awk`, `choose`, frequency `sort | uniq -c | sort -rn | head`; wrap bulky outputs with an output compressor such as `rtk` when available.
-- **shell/meta**: usage recall `tldr <cmd>` over `--help` dumps (tar 1,227B vs 16,672B, -93%; `tldr -u` refreshes); classic-cmd output -> JSON: `jc -q --<parser> | jq '<proj>'` (tasklist/netstat/ipconfig/systeminfo/wmic; win32 needs `-q`); codebase stats `scc -f csv <dir>` (1,556B vs 3,010B per-file `wc -l`); `cd` once per anchor task, then bare relative paths (agent CLIs that carry cwd across calls: verify once).
-- **code**: `rg` + `sed -n`; full structure map incl. methods: `cd <dir> && ctags -x --_xformat='%{input}:%{line} %{kind} %{name}' -R --languages=Python --python-kinds=cfm .` (measured 82ms/2.5KB on a 12-file package; cd inside the dir: `-R` on long root paths = 0.54s on Windows); structural AST search `ast-grep run -p 'return $X' -l python <path> --json=compact | jq` (no ast-grep: `ctags -x` + `rg`); typed defs need the return annotation in the pattern (`def $F($$$) -> $R`) or an inline rule (`kind: function_definition`); use your agent CLI's LSP/architecture-graph tools when present.
-- **fs-as-DB**: `fselect 'name, size from <dir> where ext = py order by size desc limit 10'`; path listing `fd -e py . <dir>` (never `ls -laR`).
-- **pdf**: CLI-first ladder (poppler + mupdf; verified 2026-12-09): 1) metadata `pdfinfo f.pdf` -> 2) TOC `mutool show f.pdf outline` -> 3) slice `pdftotext -f N -l M f.pdf -` (`-layout` keeps columns) -> 4) search `pdftotext f.pdf - | rg -n -m5 pat` (only matches reach context; page numbers via a `pymupdf` `search_for` one-liner when installed) -> 5) full `pdftotext f.pdf -` last. Scanned detect: slice ~1 byte + no `Fonts` section in `mutool info f.pdf` -> OCR/document-plugin route, stop using text tools. `mutool draw/convert` banners go to stderr -> `2>/dev/null`.
-- **docx / xlsx / pptx**: the agent CLI's document plugins/MCP (`search_document`/`read_document`), not raw CLI.
+- **md**: section `mdq '# Heading' f.md`; TOC `mq '.h' f.md`; fences only `awk '/^```/{f=!f;next} f' f.md`; plain text `pandoc -t plain f.md`.
+- **JSON / NDJSON**: `jq -c` (compact saves tokens); path discovery `gron | rg -m10`; multi-file SQL `duckdb`; structured match offsets `rg --json pat dir | jq -c 'select(.type=="match")|{f:.data.path.text,n:.data.line_number}'`.
+- **CSV / TSV / Parquet**: `duckdb` (SQL over globs), `qsv` (headers/stats/frequency/slice), `mlr` (streaming cut/put/stats1, `-I` in-place), persistent DB `sqlite3` (`.mode csv`, `.import`).
+- **YAML / TOML / XML**: `yq` v4 (`-p <fmt> -oy`, `-i`); `dasel` v3 stdin form (`dasel -i toml 'path' < f`); XML `xmllint --xpath '//name/text()'`; absent: `python -c` with `yaml`/`tomllib`.
+- **HTML**: never raw markup in context. `htmlq -t 'sel'` (text-only; `-a href` links); absent → `pandoc -f html -t plain`; else sed-slice between unique markers. `curl -s url | htmlq -t 'h1,main'` for pages.
+- **archives / compressed**: gzipped logs `rg -z pat f.gz` (gzip/bzip2/xz/lzma, no extract); TOC before extract `tar -tzf a.tgz | head -20` / `unzip -l | head -20`; mixed corpora (pdf/docx/sqlite/tgz) `rga` when installed, else per-type routing; single member `tar -xzOf a.tgz path`.
+- **sqlite**: schema-first ladder `.tables` → `.schema tbl` → `SELECT ... LIMIT 5`; aggregates before row dumps; CSV out `.mode csv`.
+- **lockfiles**: never read the file (tens of KB each). `npm ls --depth=0 --json`; `cargo metadata --no-deps --format-version=1 | jq -c '[.packages[]|{n:.name,v:.version}]'`; `uv pip list --format=json`; `pip list --format=freeze`.
+- **pdf**: CLI ladder: `pdfinfo f.pdf` → `mutool show f.pdf outline` → `pdftotext -f N -l M f.pdf -` (`-layout` keeps columns) → search `pdftotext f.pdf - | rg -n -m5 pat` → full extract last. Scanned detect: ~1-byte text slice + no `Fonts` in `mutool info` → OCR/document-plugin.
+- **docx / xlsx / pptx**: the agent CLI's document plugins/MCP, not raw CLI.
+- **txt / log**: `rg -n -m N -A2 -B2`, `sed -n`, frequency `sort | uniq -c | sort -rn | head`; live-command logs: command-output section.
 
-## Verified recipes
+## Git (ladder before any patch/log read)
 
-- **md section**: `mdq '# Security' f.md` (no false `#` hits inside code fences)
-- **JSON schema + key slice**: `jq -c '{type:type, keys:(keys? // null), len:length}' f.json`
-- **JSON path discovery**: `gron f.json | rg -m10 'needle'`
-- **TOML/YAML slice**: `yq -p toml '.project.dependencies' pyproject.toml` | `dasel -i toml 'project.name' < pyproject.toml`
-- **CSV profile (safe on quoted commas/newlines)**: `qsv stats --select col f.csv` or `duckdb -c "SUMMARIZE SELECT * FROM read_csv_auto('f.csv')"`
-- **CSV slice**: `qsv slice --start 0 --len 5 f.csv` or `mlr --csv head -n 5 then cut -f col1,col2 f.csv`
-- **pdf page slice**: `pdftotext -f 3 -l 3 f.pdf -` (form-feed page anchors; `-layout` keeps columns)
-- **Code AST projection**: `ast-grep run -p 'return $X' -l python src/ --json=compact | jq -c '[.[] | {f:.file, l:.range.start.line, t:.text}]'`
+- **Scope**: `git status -sb` + `git diff --stat` before any patch read; `git diff --name-only` picks per-file follow-ups. Review diffs per file, never one giant raw diff.
+- **Diff**: `git diff -U1` (default -U3 buries signal in context lines); reformatted code → `difft` (tree-sitter, ignores reformat noise); prose changes `git diff --word-diff`.
+- **History**: `git log --oneline -n 15`; symbol history `git log -S <sym> --oneline` (pickaxe); `git blame -L A,B -- file` for one region only.
+- **Forge**: `gh pr view N --json title,files,reviews --jq '...'` (project exact fields); `gh run view ID --log-failed` (failed steps only, never full CI logs); `gh api <path> --jq '...'`.
 
-## Data-scientist exploration protocol (miss nothing)
+## Command output (the other token sink)
+
+- **Wrap**: noisy commands through an output compressor (`rtk <cmd>`: pytest/cargo/npm/git; `-U1`-style diffs too) — measured 60-99% cut; absent → native flags below.
+- **Runner flags**: `pytest -q --tb=short --no-header -x`; `cargo test --quiet`; `vitest run --reporter=dot`; `npm test --silent`. Goal: first failure + short traceback, nothing else.
+- **Lint/typecheck**: single-line `file:line:col: code msg`: `ruff check --output-format=concise`; `tsc --pretty false`; `eslint -f compact` (or `-f json`).
+- **Chrome**: set `NO_COLOR=1` (+`TERM=dumb`) in agent shells. Saved logs still carry ANSI → strip before slicing (GNU sed; BSD/macOS: `gsed` or `perl -pe 's/\e\[[0-9;]*m//g'`): `LC_ALL=C sed 's/\x1B\[[0-9;]*[A-Za-z]//g' log`.
+- **Silent-on-success**: exit code is the answer → `cmd >/dev/null` (stderr survives); compare files `cmp -s a b` / `diff -q`.
+- **env/process**: never bare `env` or `ps aux` (leak + rows): `printenv VAR1 VAR2`, `pgrep -a <pat>`, `lsof -i :PORT -t` (probe first; win32: `tasklist`/`netstat -ano`).
+- **Infra (probe first)**: `kubectl get pods -o custom-columns=NAME:.metadata.name,IP:.status.podIP` or `-o jsonpath='{...}'`; `docker ps --format '{{.Names}}\t{{.Status}}'`; `docker logs --tail 50 --since 5m c`; `docker inspect --format '{{...}}'`; `aws --query '<JMESPath>' --output text`. Absent → probe `command -v`; routing applies when present.
+- **Verbose success**: `pip install -q`, `cargo build 2>&1 | tail -5`, `cp -v` only when the list IS the answer.
+
+## Batch exec (one call replaces an agent loop)
+
+Each tool call replays conversation context; batching saves one replay per call cut.
+
+- **Dir flags beat `cd`**: `git -C <dir>`, `make -C <dir>`, `tar -C <dir>`, `npm --prefix <dir>`, `uv --directory <dir>`, `cargo --manifest-path <dir>/Cargo.toml` — shell cwd never moves.
+- **Subshell isolation** when no flag exists: `(cd a && cmd1); (cd b && cmd2)`.
+- **Per-file loops → fd**: `fd -e py . src/ -x <cmd>` (parallel per-file) or `fd -e json . data/ -X jq -c 'keys'` (all files into ONE jq invocation). Pipes: `fd -0 ... | xargs -0 -P4 -n1 cmd` (spaces-safe, parallel).
+- **Multi-dir**: `parallel -k --tag '<cmd> {}' ::: d1 d2 d3` when installed; absent → subshell sequence.
+- **Orient in one call**: group 2-4 read-only checks with short delimiters: `printf '--- status ---\n'; git status -sb; printf '--- diff ---\n'; git diff --stat`; chain dependent steps with `&&`.
+
+## Harness sessions & memory (query before re-derive)
+
+Before re-deriving prior work or re-reading what a past session already read, query the harness — cheapest bytes first:
+
+- **Sessions**: your agent CLI's session list/read tools (zcode: `ListSessions`, `ReadSession` — load via ToolSearch when deferred) beat grepping session files on disk.
+- **Episodic memory MCP** (`search`/`read`): what happened, failed, or was ruled — search before re-investigating.
+- **Distilled facts**: wiki/memory index query before re-derivation; memory index before greps.
+- **Discipline**: cite the source (session id / memory file) or mark UNKNOWN; a memory reflects when it was written — verify against current state.
+
+## Data-scientist protocol (miss nothing)
 
 1. **Profile before querying**: rows/lines/bytes, schema/keys, encoding (BOM, CRLF), null rate.
 2. **Sample head + middle + tail**: boundary rows and trailing partial rows carry bugs.
-3. **Edge cases**: quoted CSV (never naive `awk -F,`), `#` inside code fences (false md headings; `mdq` handles these), case sensitivity, duplicate keys/headers.
-4. **Cross-check counts**: `total == matched + unmatched`; raw vs unique counts (`sort -u | wc -l` vs `wc -l`). A discrepancy means missed rows or malformed input; diagnose before answering.
-5. **Escalate deliberately**: widen the query (case-insensitive, alternation, full schema dump) before declaring absence.
+3. **Edge cases**: quoted CSV (never naive `awk -F,`), `#` inside code fences, case sensitivity, duplicate keys/headers.
+4. **Cross-check counts**: `total == matched + unmatched`; raw vs unique (`sort -u | wc -l` vs `wc -l`). Discrepancy = missed rows or malformed input; diagnose before answering.
+5. **Escalate deliberately**: widen the query (case-insensitive, alternation, full schema) before declaring absence.
 
 ## In-place CRUD
 
-- **Source and config files**: use the agent CLI's file-edit tool (many CLIs scan source/config writes for security).
-- **Data files**: atomic in-place ops, then a narrow read-back verify:
+- **Source and config files**: the agent CLI's file-edit tool (many CLIs scan source/config writes for security).
+- **Data files**: atomic in-place ops + narrow read-back verify:
   - JSON: `jq --arg v "$V" '.a.b = $v' f.json > f.tmp && mv f.tmp f.json` (delete: `jq 'del(.a.b)'`)
-  - YAML: `yq -i '.a.b = "x"' f.yml`; TOML/XML via the dasel root-assignment form above
-  - CSV: `mlr -I --csv put 'if ($id == 2) { $val = 99 }' f.csv` or `duckdb -c "COPY (SELECT ...) TO 'f.tmp' (HEADER)"` + `mv`
+  - YAML: `yq -i '.a.b = "x"' f.yml`; TOML/XML via `dasel` root assignment
+  - CSV: `mlr -I --csv put '...'` or `duckdb COPY (SELECT ...) TO 'f.tmp' (HEADER)` + `mv`
   - plain text: `sd 'old' 'new' f.txt` (or `sed -i`)
-- Never a whole-file rewrite for one field. Verify with a read-back query (`jq '.a.b' f.json`) or `git diff --stat`. Atomic temp-file swap only; never overwrite on nonzero exit.
+- **Bulk structural rewrite**: `ast-grep run -p '<pattern>' -r '<replacement>' -U src/` — search first (`ast-grep run -p '<pattern>' src/`), apply, verify with `git diff --stat` + spot slices. Sanctioned exception to per-file edit tools: per-file edits don't scale to multi-file refactors; the diff review is the gate. Atomic temp-file swap; never overwrite on nonzero exit; never whole-file rewrite for one field.
 
-## One-time setup: system-instructions insert
+## Setup and updates (end users)
 
-The query-first rule pays off only if every future session starts with it, so the rule belongs in the agent's standing instructions (CLAUDE.md, AGENTS.md, or equivalent). The skill ships a ready-made section plus a helper:
-
-1. `python3 scripts/agents_insert.py --check` — probes tools, recommends full/compact, prints install lines.
-2. `--print` previews; `--apply CLAUDE.md` inserts idempotently with read-back verify (skips when the heading exists). Re-run `--check` when the toolset changes.
-
-The exact insert text (full and compact variants) and the law behind it: `references/agents-insert.md`.
+- **Install or update the skill**: run `engineering/file-query/install.sh [dest]` from the repo (default dest `~/.zcode/skills/file-query`; arg overrides). Idempotent copy of SKILL.md + references + scripts. Re-run any time to update — the repo is the source of truth.
+- **One-time system-instructions insert**: `python3 <skill-dir>/scripts/agents_insert.py --check` (probe tools, recommend variant, print sizes vs caps), `--print` preview, `--apply CLAUDE.md` idempotent insert (legacy hyphen/en-dash/em-dash headings all count as present). Law + exact text: `references/agents-insert.md` (ruling: full variant ≤ 3,072B; system-instruction additions capped).
 
 ## Why not FUSE
 
-FUSE/WinFsp pay kernel round-trips per open/stat/read plus mount lifecycle; one-shot CLI with in-process projection wins. Never mount to query; SQL over the filesystem itself = `fselect`/`osquery`.
+FUSE/WinFsp pay kernel round-trips per open/stat/read; one-shot CLI projection wins. Never mount to query; SQL over the filesystem itself = `fselect`/`osquery`.
 
 ## Tool install (probe first)
 
-Check `command -v <tool>` before installing. Missing tools:
+Check `command -v <tool>` before installing. Core set:
 
 - Windows: `scoop install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep poppler mupdf universal-ctags tealdeer jc scc`
 - macOS: `brew install yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose poppler mupdf universal-ctags tealdeer jc scc`
 - Rust toolchain: `cargo install ast-grep-cli mdq`
-- Optional (page-number search): `pip install pymupdf`
+- Optional extras: `difftastic htmlq ripgrep-all parallel` (difft semantic diff; htmlq HTML query; rga archive/doc search; parallel batch exec); page-number PDF search: `pip install pymupdf`.
 
-Reference-machine versions measured 2026-12-09: jq 1.6, yq v4.54.3, dasel 3.11.2, duckdb v2.0.1, mlr 6.24.0, qsv 30.0.0, mdq 0.10.0, mq 0.11.1, fselect 0.10.5, fd 10.5.2, sd 1.0.0, choose 1.3.7, ast-grep 0.51.3, rg 14.1.1, pdftotext/pdfinfo 26.10.0, mutool 1.28.5, qpdf 12.4.2, ctags 6.1.0, pymupdf 1.28.2, tldr 1.9.1, jc 1.26.3, scc 4.1.0. Measured savings vs raw output: md section 94.7%, JSON slice 99.6%, TOML slice 91-99%, 6.8MB CSV aggregates 99.993%+, Python AST projection 99.97%, filesystem queries 99.6%; PDF (15-page sample, 41KB text baseline): metadata 98.5%, TOC 97.3%, 1-page slice 95.5%, search-to-context 99.2%.
+Reference-machine versions measured 2026-12-09 (jq, yq, dasel, duckdb, mlr, qsv, mdq, mq, fselect, fd, sd, choose, ast-grep, rg, poppler/mupdf, ctags, tldr, jc, scc, rtk all verified present); verified absent 2026-12-15 (substitutes above): difft, htmlq, pup, rga, parallel, kubectl, docker, aws. Measured savings vs raw output: md section 94.7%, JSON slice 99.6%, TOML slice 91-99%, 6.8MB CSV aggregates 99.993%+, Python AST projection 99.97%, filesystem queries 99.6%; PDF (15-page sample, 41KB text baseline): metadata 98.5%, TOC 97.3%, 1-page slice 95.5%, search-to-context 99.2%.

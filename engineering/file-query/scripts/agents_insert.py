@@ -14,7 +14,9 @@ import shutil
 import sys
 from pathlib import Path
 
-HEADING = "## File Access - query-first"
+# Legacy files may carry an em-dash or en-dash heading; all variants count as present.
+HEADING_RE = re.compile(r"(?m)^## File Access [-\u2013\u2014] query-first")
+FULL_CAP = 3072  # owner ruling 2026-12-15: system-instructions additions <= 3KB
 REF = Path(__file__).resolve().parents[1] / "references" / "agents-insert.md"
 TOOLS = ["jq", "rg", "yq", "dasel", "mlr", "qsv", "duckdb", "mdq", "mq",
          "ast-grep", "difft", "fselect", "fd", "sd", "choose", "tldr", "jc", "scc"]
@@ -60,8 +62,14 @@ def main() -> None:
             print(f"{'OK ' if ok else '-- '}{t}")
         missing = [t for t, ok in have.items() if not ok]
         print(f"variant: {variant}")
+        print(f"sizes: full {len(variants['full'])}B (cap {FULL_CAP}), compact {len(variants['compact'])}B")
+        if len(variants["full"]) > FULL_CAP:
+            sys.exit(f"full variant exceeds {FULL_CAP}B cap: trim references/agents-insert.md")
+        if len(variants["compact"]) >= 1024:
+            sys.exit(f"compact variant must stay under 1KB ({len(variants['compact'])}B)")
         if not have["yq"] or not have["ast-grep"] or not have["difft"]:
             print("no ast-grep/difft/yq -> tested substitutes: jq, mq, ctags (+ coreutils/rg)")
+        print("optional extras (semantic diff/HTML/archive query/batch): difftastic htmlq ripgrep-all parallel")
         print("missing -> install lines:")
         for line in INSTALL.values():
             print(f"  {line}")
@@ -75,14 +83,14 @@ def main() -> None:
     if args.apply:
         target = Path(args.apply)
         current = target.read_text(encoding="utf-8") if target.exists() else ""
-        if HEADING in current:
+        if HEADING_RE.search(current):
             print(f"already present, no edit: {target}")
             return
         block = variants[variant]
         sep = "" if (not current or current.endswith("\n\n")) else ("\n" if current.endswith("\n") else "\n\n")
         target.write_text(current + sep + block, encoding="utf-8")
         after = target.read_text(encoding="utf-8")
-        if after.count(HEADING) != 1 or len(after) <= len(current):
+        if len(HEADING_RE.findall(after)) != 1 or len(after) <= len(current):
             sys.exit("write failed verification (heading missing or file unchanged)")
         print(f"inserted {variant} variant into {target} ({len(block)} bytes)")
         return

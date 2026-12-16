@@ -538,6 +538,10 @@ for s in skills:
         ck(len(d) <= 300, f"skill description <=300 chars {s.relative_to(ROOT)} ({len(d)})")
         ck("use when the user says" in d.lower(), f"skill description carries invocation trigger {s.relative_to(ROOT)}")
         ck(d.count("'") >= 4 or len(re.findall(r'\\"', d)) >= 4, f"skill description carries quoted human phrases {s.relative_to(ROOT)}")
+fq_skill = ROOT / "engineering" / "file-query" / "SKILL.md"
+if fq_skill.exists():
+    ck(fq_skill.stat().st_size <= 12288,
+       f"file-query SKILL.md <= 12288 bytes (owner ruling 2026-12-15; {fq_skill.stat().st_size}B)")
 ck(len(skills) >= 6, f"skill count {len(skills)} >= 6")
 
 hooks = ROOT / "humanizer" / "hooks" / "gate.py"
