@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.16.3] - 2026-12-17
+
+Test-suite hygiene release; no payload change, no rule or scan output moves.
+
+### Fixed
+- The two compile-time SyntaxWarnings in the contract suite: prose inside the module docstrings of `tests/humanizer/test_cross_os.py` (the UNC-root example) and `tests/humanizer/test_preserve_numbers.py` (the number-regex mention) carried single-backslash sequences that CPython flags as invalid escapes and that are slated to become errors in a future release. The backslashes are doubled in source; the compiled docstring values are byte-identical, and a repo-wide compile sweep with the warning promoted to an error is clean across all 194 `.py` files.
+
+### Changed
+- Version pins move to 1.16.3 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION). No hooks-file sha pin moves: gate.py, voice_tells.py and voice_check.py are untouched.
+
 ## [1.16.2] - 2026-12-14
 
 The environment-divergence wave (issues #196, #202, #201): suites green on CI (python 3.11, pinned older duckdb) stay green on owner machines whose environment differs - a warm local Ollama daemon serving nomic-embed-text, duckdb >= 1.5 installed fresh, python-docx present or absent. Three plugin-side or harness-side fixes plus the matching harness hardening; no rule or scan output moves.
