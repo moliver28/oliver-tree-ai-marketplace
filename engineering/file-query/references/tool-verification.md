@@ -72,3 +72,16 @@ Chains from SKILL.md "Multi-hop combinations", realistic 50-file/30KB python fix
 | CI-failure triage (`rg -m5` error class → `git log -S`) | 10,030B | 289B | 97% |
 
 Session-memory chains (memory index → episodic search → session slice) route through harness MCP tools — not CLI-measurable here; recorded as routing, not a byte measurement.
+
+## 0.2.2 tool-error recovery additions (2026-12-16)
+
+New "Tool-error recovery" section in SKILL.md — loop-prevention rules (read-before-edit gates, old_string byte-verify + CRLF false-modified, size-refusal→ladder, identical-retry ban, scope-every-call). Anti-pattern/routing lines: no byte measurement applies; they prevent retry-loop and rediscovery-tax bloat, not slice output. The one recipe-level claim was measured on a temp fixture (Git Bash, win32, 2026-12-16):
+
+| Check | Result |
+|---|---|
+| `sed -i 's/zzz/yyy/' f` no-match | exit 0, file untouched — silent no-op confirmed |
+| `sd zzz yyy f` no-match | exit 0 — sd is NOT fail-loud either; read-back verify required for both |
+| `sd beta BBB f` match | exit 0, applied (`alpha BBB`) — behavior correct, exit code still not a discriminator |
+| narrow read-back (`rg -c 'new' f`) | exit codes cannot discriminate success from no-op; the bounded read-back is the only reliable gate |
+
+0.2.2 also compressed existing SKILL.md lines (facts and recipes preserved) to stay under the 12,288B SKILL.md cap (verify.py pin, owner ruling 2026-12-15); repo and installed copies verified byte-identical (`cmp`).
