@@ -8,7 +8,7 @@ Exit 0 = every contract gate green.
 Evidence base: the 2026-12-06 re-run (40 frozen drafts, ruleset 1.15.0)
 hard-stopped 6 of 40 drafts on preserve exit 5, every rejection a
 list-comma-only change with the digits byte-identical (22, -> 22 and the
-mirror). The old number regex read the greedy [\d,]* run inside the
+mirror). The old number regex read the greedy [\\d,]* run inside the
 capture, so a trailing list comma landed in the capture and a comma-only
 prose edit read as a changed number.
 

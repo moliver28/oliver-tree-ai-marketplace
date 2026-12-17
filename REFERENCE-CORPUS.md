@@ -60,6 +60,44 @@ humanizer remains code and
 templates only. Prior ruling still applies to any NEW scraping: owner
 decision required (LinkedIn terms allow no clean-corpus right).
 
+## Candidate public source lists — `C:/Users/moliv/uxr-scratch/source-lists/`
+
+Added 2026-12-16 (owner direction). Role: candidate source lists for writing
+registers the corpora above do not cover — application/professional materials,
+UX interview transcripts, and informal chat (Slack DMs, DMs, SMS, Discord,
+with Reddit as documented proxy). These are Perplexity research-export pointer
+lists, NOT ingested corpora: nothing listed is downloaded, screened, or
+measured yet.
+
+Contents (copied read-only 2026-12-16 from
+`C:/Users/moliv/Downloads/Delete/`; two originals were briefly deleted from
+that folder the same day and re-exported — all three scratch copies verified
+byte-exact against the restored originals):
+
+- `portfolio-resume-corpus.md` — resumes, job descriptions, ATS pairs, and
+  portfolios (Kaggle/HF datasets, O*NET 31.1, ESCO v1.2.1, SkillSpan/JobBERT
+  benchmarks, portfolio directories).
+- `ux-interview-corpus.md` — UX/qualitative interview transcript sources
+  (AnthropicInterviewer, QDR Qualitative Interview Corpus, UK Data Service/
+  QualiBank, DAIC-WOZ, AnnoMI, LadderTeam, plus noisy spoken corpora:
+  CallCenterEN, MediaSum, AMI/ICSI, Switchboard-Affect, ESConv, Spoken
+  BNC2014, TalkBank/SBCSAE, ICPSR, Harvard Dataverse, Spotify Podcasts).
+- `dms-reddit-corpus.md` — informal chat sources (disentangled public Slack
+  corpus, Ubuntu Dialogue Corpus, Discord-OpenMicae, NUS SMS Corpus,
+  synthetic SODA/SOC-2508, ConvoKit Reddit proxies).
+
+Usage rules: pointer lists only until a per-register screen runs (license
+verdict, PII/redaction audit, provenance JSON in the li-corpus
+`out/provenance.json` pattern). Synthetic corpora (SODA, SOC-2508) stay
+labeled synthetic forever — never human-voice ground truth. Reddit is a
+proxy only, with divergence recorded (turn fragmentation, enforced
+threading, performative audience, task skew). Access-gated sources (UK
+Data Service, ICPSR, DAIC-WOZ) are used only if their data-use terms permit
+this analysis. Derived tables from these registers need an owner per-table
+ruling (see Data tables). Register-measurement issues were filed
+2026-12-16: informal chat/DMs, UX interview transcripts, application
+materials.
+
 ## Data tables — license status and rulings
 
 - Brysbaert concreteness norms (39,954 rows; C1-3): owner ruling 2026-12-10 —
