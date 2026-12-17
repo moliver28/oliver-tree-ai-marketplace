@@ -26,7 +26,7 @@ B. the keying + hash-guard laws are line-ending invariant: the store
    This is the red-before pair: before the 2026-12-05 fix both guards
    hashed raw bytes and the two checks failed.
 C. the path chains round-trip: POSIX-style absolute roots
-   (/volume1/voice-store) and UNC roots (\\nas\share) resolve through
+   (/volume1/voice-store) and UNC roots (\\nas\\share) resolve through
    the VOICE_LEARNED_DIR / VOICE_REFERENCE_DIR / VOICE_STORE_DIR chains
    without loss (pathlib round-trip; platform-neutral laws so the suite
    stays green on both OSs and on the ubuntu CI runner).
@@ -123,7 +123,7 @@ GATE_SHA = {
 }
 VOICE_MD_SHA = "de95dc3ad11446b0c5614f709501fcfd7d5f8bf2b7ec450346efb4fe83b03ab3"
 
-VERSION = "1.16.2"
+VERSION = "1.16.3"
 
 fails = []
 skips = []
