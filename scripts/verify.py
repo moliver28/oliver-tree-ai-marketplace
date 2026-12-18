@@ -209,7 +209,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.18.0", f"humanizer-voice is at 1.18.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow)): got {mj.get('version')}")
+        ck(mj.get("version") == "1.19.0", f"humanizer-voice is at 1.19.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence)): got {mj.get('version')}")
         # Hermes v2 manifest shape (release #251): the yaml manifest carries
         # top-level name/version/description and manifest_version 2. A
         # yaml.safe_load parse asserts the shape so a regression fails here.
@@ -998,6 +998,13 @@ if not FAST:
                 ck(r_mh.returncode == 0,
                    f"machine-hardening suite (audit F1-F4: voice_check UTF-8 drift, atomic ledger prune under "
                    f"two writers, corrupt phrase-ledger reset, learned-state root chain): {_suite_tail(r_mh)}")
+                r_ur = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_user_rules.py")],
+                                      capture_output=True, text=True, env=_suite_env("user-rules"))
+                ck(r_ur.returncode == 0,
+                   f"user rules suite (authoring contract: preview/confirm/save, rejections, the 32-rule cap, the "
+                   f"cost guard; enforcement: require/avoid/rate_max, scopes, when-binding, advise advisory only, "
+                   f"fail-open, the five-line cap + overflow line, skip and exceptions, adapter OFF/mute precedence; "
+                   f"no-rules byte-identity; stdlib-only shape): {_suite_tail(r_ur)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

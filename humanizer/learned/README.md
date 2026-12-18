@@ -380,7 +380,8 @@ and `VOICE_GATE_LOG`).
 Every gate output row carries an `instrument` object whose `learned_digests`
 field holds cheap sha256 file digests of the learned-state files a scan
 consults, keyed by file name (never by path): `voice-rules.json` (the
-runtime state file above), `voice-classifier.json`,
+runtime state file above), `rules.yaml` (the user-authored voice rules,
+1.19.0, digested whenever the file exists), `voice-classifier.json`,
 `voice-tells-vectors.json`, `voice-tells-calibration.json`, and
 `voice-centroid.json`. When none of them exists the field reads the
 literal string `none`. The digests let two scan rows prove instrument
@@ -390,3 +391,19 @@ digest and voids the pair. `embed-cache.json` is never digested: it is a
 derived cache keyed by content hash, never a state input, so its bounded
 eviction cannot look like a state change. Digests are cached per
 (path, mtime, size); an unchanged file is never re-read.
+
+## The user rules file (rules.yaml, 1.19.0, issue #247)
+
+`/voice rule add` saves the user's own voice rules here as `rules.yaml`
+(one `rules:` map; the daneel shape extended with effect
+require/avoid/rate_max, scope, level, and an optional when
+profile/situation binding). The gate reads it statelessly at scan time -
+zero model tokens - and the authoring CLI (`learn/voice_rule.py`)
+validates the schema, holds the board at 32 rules, and measures every
+rule's scan cost on a 5 KB sample before saving (over the 3.0 ms
+per-rule budget the rule is rejected; the measured ms is recorded as
+`cost_ms`). Hand-edits are read as-is: the loader re-validates each
+rule and skips an invalid one with a logged line, but a hand-edited
+pattern skips the save-time cost measurement. The file never ships and
+never commits. Full contract: `hooks/HOOKS.md`, "User-authored voice
+rules".
