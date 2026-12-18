@@ -219,4 +219,6 @@ with tempfile.TemporaryDirectory() as td:
           r2.returncode == 0 and (ovr / "delivered").is_dir(),
           f"exit={r2.returncode} err={r2.stderr[-140:]!r}")
 
+if fails:
+    print("FAILED-CHECKS: " + "; ".join(fails))
 sys.exit(1 if fails else 0)
