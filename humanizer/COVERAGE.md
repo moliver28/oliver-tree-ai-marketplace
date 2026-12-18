@@ -21,15 +21,15 @@ drift check lives at `tests/humanizer/coverage_contract_check.py`.
 
 ## Plain-language counts
 
-- Compiled register patterns: 98 (ninety-eight)
+- Compiled register patterns: 101 (one hundred one)
 - Exemplar classes: 22 (twenty-two)
-- Compiled register families: 31 (thirty-one)
+- Compiled register families: 32 (thirty-two)
 - Catalog patterns: 35 (thirty-five)
 - ASD-STE100 rules: 6 (six)
 - Battery families: 4 (four)
 - Gate marker words: 20 (twenty)
 
-In words: the register carries ninety-eight patterns in thirty-one families.
+In words: the register carries one hundred one patterns in thirty-two families.
 Twenty-two catalog rows say implemented, thirteen say contextual-only, and
 none says out of scope. The gate adds six plain-language rules and four
 battery families to that register.
@@ -86,7 +86,7 @@ three per piece), with the learned-state aphorism band as the approved
 override. Pattern 15 (boldface) has only the pattern-16 list-item neighbor,
 so it stays contextual-only.
 
-## Register families outside the catalog numbering (16)
+## Register families outside the catalog numbering (17)
 
 These families come from the de-personalized register and the personal-voice
 hard bans. The family column is the exact `_family()` classifier output over
@@ -94,7 +94,8 @@ the embedded register; the drift check compares these names byte for byte.
 
 | Family | Status | Evidence |
 |---|---|---|
-| em dash | implemented | humanizer/hooks/voice_tells.py:99 |
+| capitalization | implemented | humanizer/hooks/voice_tells.py:128-130 |
+| em dash | implemented | humanizer/hooks/voice_tells.py:131 |
 | spaced double hyphen used as a dash | implemented | humanizer/hooks/voice_tells.py:100 |
 | negative parallelism | implemented | humanizer/hooks/voice_tells.py:102-105 |
 | the 'less about X, more about Y' contrast cliché | implemented | humanizer/hooks/voice_tells.py:106-107 |

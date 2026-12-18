@@ -1023,8 +1023,10 @@ def main():
             dom.update({h: tells.domain_class(pos, domains) for h, pos in daneel})
     except Exception:
         pass
+    if domains is not None:
+        hits = [h for h in hits if not (tells._family(h) == "capitalization" and dom.get(h) == "code")]
     advisory = {}
-    if situation != "public":
+    if situation != "public" or any(tells._family(h) == "capitalization" for h in hits):
         try:
             hits = tells.situation_filter(hits, situation)
         except KeyError as e:

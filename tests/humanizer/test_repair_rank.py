@@ -106,13 +106,13 @@ PLUGIN_JSON = PLUGIN_DIR / ".claude-plugin" / "plugin.json"
 CHANGELOG = PLUGIN_DIR / "CHANGELOG.md"
 VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 
-# EOL-normalized sha256 pins: gate.py moved in wave 6 (the advisory_lines
-# key); voice_check.py and voice_tells.py stay byte-identical to the wave-6
-# base (2565f65, PR #199 head).
+# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.17.0
+# (epic #243: the capitalization family and the situation filter); voice_check.py
+# stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b6a5067046df594cdbb7a86320c7a999afdc4ede5af09ebeabc310cbae6c5154",
+    "gate.py": "a902e4a1e15f94f71d7efcf4eb5fdebeca17355edbf08d3f7bad8f980aa2a80e",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
-    "voice_tells.py": "5d3d3fbe60af1ac29cc806b720f3572c6a5c3f70d720313142af9847f3f97984",
+    "voice_tells.py": "1f21503e9407be06bff4f079ad34f34606f215ce34619b2c3a09633fe5b49193",
 }
 
 fails = []
@@ -609,12 +609,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.16.3"},
+ck(versions == {"1.17.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.8.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.8.0 entry")
-ck('"1.16.3"' in verify_src,
+ck('"1.17.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # G. usage + exit codes + imports --------------------------------------------------

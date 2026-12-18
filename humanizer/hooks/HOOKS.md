@@ -181,6 +181,10 @@ Every fire logs JSONL events (block/pass/render_block/state_load/state_skip and
 the vector-layer events) to the platform's log sink. Fail-open posture is
 unchanged: a scan error delivers, never blocks.
 
+## Claude Code adapter
+
+`hooks/claude_code_adapter.py` wires the gate into Claude Code through `hooks/hooks.json`. It adds no scan logic. Pass is silent. Only hard findings block. Each text blocks once. Drafts never block. Rows S1 to S6 and `humanizer NN` never block. State (seen hashes, nudged sessions) lives in `${CLAUDE_PLUGIN_DATA}`. Create the file `OFF` there, or set `HUMANIZER_HOOKS=off`, to silence the adapter. Every error exits 0.
+
 ## Passive harvest (wave G6, consent-gated, default OFF)
 
 `hooks/harvest.py` grows the user's reference pool from accepted final drafts,

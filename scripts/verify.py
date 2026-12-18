@@ -209,7 +209,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.16.3", f"humanizer-voice is at 1.16.3 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard)): got {mj.get('version')}")
+        ck(mj.get("version") == "1.17.0", f"humanizer-voice is at 1.17.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback)): got {mj.get('version')}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -243,8 +243,8 @@ for p in data["plugins"]:
             # (55 de-personalized register + 43 humanizer-gap/voice-ban patterns,
             # owner order 2026-11-22), 22 synthetic exemplars (16 register + 6
             # gap-register exemplars), and no register/owner wording in labels.
-            ck(len(vt.PATTERNS) == 98,
-               f"voice_tells embedded pattern count == 98 (55 de-personalized register + 43 humanizer-gap/voice-ban patterns, owner order 2026-11-22): got {len(vt.PATTERNS)}")
+            ck(len(vt.PATTERNS) == 101,
+               f"voice_tells embedded pattern count == 101 (58 de-personalized register + 43 humanizer-gap/voice-ban patterns, owner order 2026-11-22): got {len(vt.PATTERNS)}")
             ck(len(vt.EXEMPLARS) == 22,
                f"voice_tells embedded exemplar count == 22 (16 register + 6 gap-register exemplars): got {len(vt.EXEMPLARS)}")
             ck(not any(("register" in label.lower() or "owner" in label.lower()) for _p, label in vt.PATTERNS),
@@ -955,6 +955,29 @@ if not FAST:
                    f"path-chain round-trips POSIX+UNC / regenerate fail-open / NAS-root store laws / "
                    f"gate-path pins / docs + parity; the live duckdb part SKIPs without the library): "
                    f"{_suite_tail(r_xos)}")
+                r_epl = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_edit_phrase_learning.py")],
+                                       capture_output=True, text=True, env=_suite_env("edit-phrase-learning"))
+                ck(r_epl.returncode == 0,
+                   f"edit phrase-learning suite (delivery ledger / hash-prefix correction / promotion at "
+                   f"two distinct edits / --ban / corrupt state file / hook-gated text recording): "
+                   f"{_suite_tail(r_epl)}")
+                r_cap = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_capitalization_situations.py")],
+                                       capture_output=True, text=True, env=_suite_env("capitalization-situations"))
+                ck(r_cap.returncode == 0,
+                   f"capitalization situation suite (the nine probes: family on in chat and email only, "
+                   f"off in every all situation, code and mention and abbreviation skips, em dash joins chat): "
+                   f"{_suite_tail(r_cap)}")
+                _cap_data = tdp / "plugin-data-claude-code-adapter"
+                _cap_data.mkdir()
+                r_cca = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_claude_code_adapter.py"),
+                                        str(ROOT / "humanizer" / "hooks" / "claude_code_adapter.py")],
+                                       capture_output=True, text=True,
+                                       env={**_suite_env("claude-code-adapter"),
+                                            "CLAUDE_PLUGIN_DATA": str(_cap_data)})
+                ck(r_cca.returncode == 0,
+                   f"Claude Code adapter suite (11 cases: nudge once per session, deny hard tells once, "
+                   f"retry passes, drafts never block, gw writes gated, soft rows silent, kill switch): "
+                   f"{_suite_tail(r_cca)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

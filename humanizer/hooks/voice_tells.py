@@ -124,6 +124,10 @@ MAX_EMBED_CHARS = 4000            # truncate embedded prose; long docs scan per 
 # ---------------- REGEX LAYER ----------------
 # (pattern, label). All case-insensitive except nothing here requires case.
 PATTERNS = [
+    # capitalization family: sentence case. ON only where a situation lists "capitalization".
+    (r"(?-i:(?<![\w'’./\-\"“(\[])i(?:['’](?:m|ll|ve|d))?(?![\w.\-\"”)\]]))", "capitalization (write 'I')"),
+    (r"(?-i:(?:\A|\n[ \t]*\n)[ \t]*[a-z][a-z']*\b)", "capitalization (paragraph starts lowercase)"),
+    (r"(?-i:(?<=[.!?]\s)(?<!e\.g\.\s)(?<!i\.e\.\s)(?<!etc\.\s)(?<!vs\.\s)(?<!Dr\.\s)(?<!Mr\.\s)(?<!Ms\.\s)(?<!\b[A-Za-z]\.\s)[a-z][a-z']*\b)", "capitalization (sentence starts lowercase)"),
     (r"\u2014", "em dash (U+2014): use comma, period, colon or parentheses"),
     (r"\s--\s", "spaced double hyphen used as a dash"),
     # negative parallelism: "It's not just X (that)... it's Y", "not merely A but B"
@@ -1213,7 +1217,7 @@ def _family(hit):
         return " ".join(head.split()[:2])  # e.g. 'humanizer 22'
     for kw in ("banned", "resume-slop", "chatbot", "signpost", "filler",
                "blog cliché", "persuasive", "negative parallelism", "copula",
-               "reassurance", "slop", "voice ban", "daneel"):
+               "reassurance", "slop", "voice ban", "daneel", "capitalization"):
         if head.startswith(kw):
             return kw
     return head
@@ -1231,12 +1235,12 @@ SITUATIONS = {
                     "humanizer 27", "humanizer 28", "humanizer 32", "humanizer 33",
                     "humanizer 34", "chatbot", "filler", "signpost",
                     "persuasive", "negative parallelism", "reassurance",
-                    "sycophancy", "voice ban"]},
+                    "sycophancy", "voice ban", "capitalization", "em dash"]},
     # Email: conduct + artifact families on; markdown-formatting families off.
     "email": {"on": ["daneel", "humanizer 12", "humanizer 22", "humanizer 25",
                      "humanizer 27", "humanizer 28", "humanizer 32", "humanizer 33",
                      "humanizer 34", "chatbot", "filler", "signpost", "persuasive",
-                     "negative parallelism", "reassurance", "voice ban"]},
+                     "negative parallelism", "reassurance", "voice ban", "capitalization", "em dash"]},
 }
 
 def situation_filter(hits, situation="public"):
@@ -1247,7 +1251,7 @@ def situation_filter(hits, situation="public"):
     if spec is None:
         raise KeyError(f"unknown situation {situation!r}; known: {sorted(SITUATIONS)}")
     if spec == "all":
-        return list(hits)
+        return [h for h in hits if _family(h) != "capitalization"]
     on = set(spec["on"])
     return [h for h in hits if _family(h) in on]
 

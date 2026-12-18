@@ -1,0 +1,29 @@
+{
+  "description": "Humanizer gate: nudge once, block hard tells once, never block drafts.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "timeout": 5,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "mcp__.*__(slack_send_message_draft|slack_create_canvas|slack_update_canvas|create_draft|update_draft|reply|send_message|forward|notion-create-pages|notion-update-page|notion-create-comment|document_create|document_manage|content_modify|page_create|page_update|comment_add|addOrEditJiraIssueComment)$",
+       "hooks": [{"type": "command", "timeout": 10,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""}]},
+      {"matcher": "Bash",
+       "hooks": [{"type": "command", "if": "Bash(*gw *)", "timeout": 10,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "mcp__.*__(slack_send_message_draft|slack_create_canvas|slack_update_canvas|create_draft|update_draft|reply|send_message|forward|notion-create-pages|notion-update-page|notion-create-comment|document_create|document_manage|content_modify|page_create|page_update|comment_add|addOrEditJiraIssueComment)$",
+       "hooks": [{"type": "command", "timeout": 5,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" record"}]},
+      {"matcher": "Bash",
+       "hooks": [{"type": "command", "if": "Bash(*gw *)", "timeout": 5,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" record"}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "timeout": 10,
+        "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/claude_code_adapter.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""}]}
+    ]
+  }
+}

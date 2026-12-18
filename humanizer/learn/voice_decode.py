@@ -296,11 +296,14 @@ def load_scanner():
 def scan_labels(vt, text):
     """(findings count, labels list) with the shipped labels only (the
     scanner's hit strings carry a context excerpt, so only the label
-    prefix before ' (near:' is kept)."""
+    prefix before ' (near:' is kept). The capitalization family stays
+    out: this scan runs situation-less, and that family is on in the
+    chat and email situations only."""
     try:
         hits = vt.find_regex_hits(text)
     except Exception:
         return None, []
+    hits = [h for h in hits if vt._family(h) != "capitalization"]
     labels = sorted({h.split(" (near:")[0] for h in hits})
     return len(hits), labels
 
