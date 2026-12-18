@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.21.1] - 2026-12-18
+
+### Changed
+- Security-hardening pass over the Mimosa findings (owner directive 2026-12-18, no behavior change): the delivery-path file helpers and the adapter's state/last-reply readers use `Path.open()` instead of the builtin on dynamic paths (`apply_replacements.py`, `repair.py`, `claude_code_adapter.py`), the style-embedding bundle/config/draft readers use `Path`-based opens (`style_embed.py`, 5 sites incl. both zip-extract members), and the mirror-merge clears its tables with four literal `DELETE` statements instead of one formatted query per table name (`voice_store.py` - the only dynamically built query text in the payload is now gone). Pins move to 1.21.1 across the inventory (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, verify.py, the gate fallback constant, and the gate-row/parity fixtures). The four low-severity randomness notes are the seeded `random.Random(seed)` reproducibility machinery (deterministic builds by design) and the one medium is an advisory cross-file taint on the hook stdin dispatcher whose referenced file no longer exists - both dispositioned, not changed; see CONTRIBUTING.md "Known failure modes" for the class laws.
+
 ## [1.21.0] - 2026-12-18
 
 ### Added

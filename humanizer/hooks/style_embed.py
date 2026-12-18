@@ -44,6 +44,7 @@ import importlib.util
 import json
 import os
 import subprocess
+from pathlib import Path
 import sys
 import zipfile
 from time import perf_counter
@@ -130,7 +131,7 @@ def _site_packages(venv):
 
 def _sha256(path, chunk=1 << 20):
     h = hashlib.sha256()
-    with open(path, "rb") as fh:
+    with Path(path).open("rb") as fh:
         while True:
             block = fh.read(chunk)
             if not block:
@@ -222,7 +223,7 @@ def install(root=None, local_bundle=None, asset_url=None, asset_sha256=None,
                     for name in BUNDLE_MEMBERS:
                         member = name if name in names else \
                             next(x for x in names if x.split("/")[-1] == name)
-                        with z.open(member) as fsrc, open(os.path.join(mdir, name), "wb") as fdst:
+                        with z.open(member) as fsrc, (Path(mdir) / name).open("wb") as fdst:
                             fdst.write(fsrc.read())
             else:
                 return False, "local bundle is neither a dir nor a zip: %s" % src
@@ -242,7 +243,7 @@ def install(root=None, local_bundle=None, asset_url=None, asset_sha256=None,
                     for name in BUNDLE_MEMBERS:
                         member = name if name in names else \
                             next(x for x in names if x.split("/")[-1] == name)
-                        with z.open(member) as fsrc, open(os.path.join(mdir, name), "wb") as fdst:
+                        with z.open(member) as fsrc, (Path(mdir) / name).open("wb") as fdst:
                             fdst.write(fsrc.read())
             except Exception as e:
                 return False, "bundle extract failed: %r" % e
@@ -286,7 +287,7 @@ class StyleEmbedder:
 
     def __init__(self, ort, Tokenizer, np, model_dir, ref_dir=None, threads=None):
         self.np = np
-        with open(os.path.join(model_dir, "sentence_bert_config.json"),
+        with (Path(model_dir) / "sentence_bert_config.json").open(
                   encoding="utf-8") as fh:
             meta = json.load(fh)
         self.max_seq = int(meta["max_seq_length"])
@@ -422,7 +423,7 @@ def main(argv=None):
     if args.local_bundle:
         os.environ[CACHE_ENV] = os.environ.get(CACHE_ENV) or os.path.join(cache_root(), "local")
     if args.draft:
-        with open(args.draft, encoding="utf-8") as fh:
+        with Path(args.draft).open(encoding="utf-8") as fh:
             text = fh.read()
     else:
         text = sys.stdin.read()
