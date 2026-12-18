@@ -214,13 +214,13 @@ def main():
     ap.add_argument("--allow-short", action="store_true",
                     help="skip concreteness gate on posts under 40 words")
     a = ap.parse_args()
-    raw = Path(a.post).read_text()
+    raw = Path(a.post).read_text(encoding="utf-8")  # H4: encoding pinned
     m = re.match(r"^---\s*\n(.*?)\n---\s*\n", raw, re.S)
     body = raw[m.end():] if m else raw
     text = re.sub(r"(?m)^https?://\S+\s*$", "", body)
     brief = None
     if a.brief:
-        brief = json.loads(Path(a.brief).read_text())
+        brief = json.loads(Path(a.brief).read_text(encoding="utf-8"))  # H4: encoding pinned
     gates = []
     if a.allow_short and len(text.split()) < 40:
         gates.append({"gate": "concreteness", "ok": True, "detail": "skipped (short)"})

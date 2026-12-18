@@ -130,10 +130,17 @@ def settings_path():
 
 def read_settings():
     """The setup settings the /voice-setup command owns. Read-only; a
-    missing or unreadable file reads {} and stays silent."""
+    missing or unreadable file reads {} and stays silent. Forward-compat
+    law (issue #248 H3): the loader pins format_version "1.0" (a file
+    without the field predates it and reads as 1.0); a present-but-different
+    version skips with one honest line."""
     try:
         data = json.loads(settings_path().read_text(encoding="utf-8"))
     except Exception:
+        return {}
+    if isinstance(data, dict) and data.get("format_version", "1.0") != "1.0":
+        print("harvest: setup.json loader pins format_version 1.0, file carries %r; skipped"
+              % (data.get("format_version"),), file=sys.stderr)
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -343,10 +350,17 @@ def budget_note_tier(n):
 
 
 def read_pending():
+    """The pending band rows. Forward-compat law (issue #248 H3): the loader
+    pins format 1 (a file without the field predates it and reads as 1); a
+    present-but-different format skips with one honest line."""
     p = learned_dir() / "state" / PENDING_FILE
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
+        return p, []
+    if isinstance(data, dict) and data.get("format", 1) != 1:
+        print("harvest: pending.json loader pins format 1, file carries %r; skipped"
+              % (data.get("format"),), file=sys.stderr)
         return p, []
     rows = data.get("pending") if isinstance(data, dict) else None
     return p, (rows if isinstance(rows, list) else [])

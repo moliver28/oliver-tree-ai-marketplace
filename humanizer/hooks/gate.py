@@ -188,6 +188,7 @@ Exit codes: 0 pass/error, 4 fail (instruction block on stdout), 2 usage.
 """
 import fnmatch, hashlib, json, os, re, importlib.util, sys
 from pathlib import Path
+from time import perf_counter
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
@@ -390,13 +391,21 @@ def _sup_row(hit, dom, fam):
 _plugin_version_cache = {"key": None, "value": None}
 _digest_cache = {}
 
+# Baked-in fallback (issue #248 H7): the manifest .claude-plugin/plugin.json is
+# the version-of-record, but a second harness without that manifest must not
+# lose the ruleset_version stamp. When the manifest is absent or unreadable the
+# stamp reads this release constant instead of "unknown" - the manifest wins
+# whenever it parses.
+_FALLBACK_PLUGIN_VERSION = "1.20.0"
+
 
 def _plugin_version():
     """The shipped rule set's version: the plugin manifest version
     (.claude-plugin/plugin.json; the version-parity center that verify.py and
-    the contract suites pin). Cached per (path, mtime_ns, size). Reads
-    "unknown" when the manifest is absent or unreadable: a stamp field never
-    fails the scan."""
+    the contract suites pin). Cached per (path, mtime_ns, size). Falls back to
+    the baked-in release constant when the manifest is absent or unreadable
+    (issue #248 H7): a stamp field never fails the scan and never reads
+    "unknown"."""
     p = Path(_HERE).parent / ".claude-plugin" / "plugin.json"
     try:
         info = p.stat()
@@ -405,13 +414,13 @@ def _plugin_version():
         key = (str(p), None, None)
     if _plugin_version_cache["key"] == key:
         return _plugin_version_cache["value"]
-    value = "unknown"
+    value = _FALLBACK_PLUGIN_VERSION
     try:
         v = json.loads(p.read_text(encoding="utf-8")).get("version")
         if isinstance(v, str) and v:
             value = v
     except Exception:
-        value = "unknown"
+        value = _FALLBACK_PLUGIN_VERSION
     _plugin_version_cache["key"], _plugin_version_cache["value"] = key, value
     return value
 
@@ -478,14 +487,21 @@ def _instrument_stamp(surface, situation, battery_mod=None):
     battery_version = "unknown"
     if battery_mod is not None:
         battery_version = str(getattr(battery_mod, "BATTERY_MEASURE_SET_VERSION", "unknown"))
-    return {"instrument": {
+    inst = {
         "ruleset_version": _plugin_version(),
         "battery_version": battery_version,
         "learned_digests": _learned_digests() or "none",
         "surface": surface,
         "situation": situation,
         "profile": profile,
-    }}
+    }
+    # Voice-rules layer honesty note (issue #248 H1): a broken or unreadable
+    # rules file (or a missing PyYAML) is a visible error, not a silent pass.
+    # The key appears ONLY when the last load attempt failed, so healthy
+    # scans stay byte-identical (additive-only law).
+    if _TELLS_OK and getattr(tells, "VOICE_RULES_LAST_ERROR", None):
+        inst["voice_rules"] = "error"
+    return {"instrument": inst}
 
 
 def _family_counts(hits):
@@ -794,6 +810,28 @@ STYLE_EMBED_ENV = "VOICE_STYLE_EMBED"
 _STYLE_TRUE = ("1", "on", "true", "yes")
 
 
+_gm_cache = {}
+
+
+def _gate_measures_mod():
+    """hooks/gate_measures.py loaded once per process (the module is static
+    code; the per-call loads of the classifier layer exist for its artifact,
+    which this module does not read). A load error returns None and the
+    measure layers fail open."""
+    mod = _gm_cache.get("mod")
+    if mod is None:
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "gate_measures_gate", os.path.join(_HERE, "gate_measures.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _gm_cache["mod"] = mod
+        except Exception as e:
+            _log_gate("measures_skip", {"err": repr(e)})
+            return None
+    return mod
+
+
 def _gate_measures(raw):
     """The integrated four-scan measure set from hooks/gate_measures.py,
     one additive advisory dict (or None when the layer is unavailable -
@@ -801,10 +839,9 @@ def _gate_measures(raw):
     mattr/drop 4 decimals, politeness and concreteness 2, coverage 1,
     wall-clock 2. Counts stay exact. Absent values drop their key."""
     try:
-        spec = importlib.util.spec_from_file_location(
-            "gate_measures_gate", os.path.join(_HERE, "gate_measures.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = _gate_measures_mod()
+        if mod is None:
+            return None
         r = mod.integrated_scan(text=raw)
         out = {}
         if r["pairs"]:
@@ -949,6 +986,32 @@ def _advisory_signals(raw, source_path, battery_mod=None, situation="public",
     except Exception as e:
         _log_gate("vec_skip", {"err": f"advisory rows: {e!r}"})
     return advisory
+
+# Runtime gate deadline (issue #248 H6, P3): VOICE_GATE_DEADLINE_MS, default
+# OFF (unset/empty/non-numeric = no check, byte-identical rows). When set,
+# the wall-clock spent is checked BETWEEN the advisory layers (the four-scan
+# measure block, the linguist rows, the vector/classifier advisory signals,
+# the style extra): past the deadline those optional layers are skipped and
+# the row carries the additive "deadline" note {"ms", "at"} naming where the
+# budget ran out. The mandatory layers (regex register, STE, battery,
+# voice-rules, user rules) always run - they are the cheap core, and a scan
+# without them is not the gate. Fail-open: the deadline never changes
+# pass/fail and never errors; the note is honest instrumentation. The same
+# env key makes the ONNX availability path refuse an in-scan model download
+# (voice_tells._ensure_model_files; H9).
+DEADLINE_ENV = "VOICE_GATE_DEADLINE_MS"
+
+
+def _deadline_ms():
+    raw = os.environ.get(DEADLINE_ENV, "").strip()
+    if not raw:
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
 
 def main():
     global profile
@@ -1106,15 +1169,60 @@ def main():
     # 0.27 ms). Every value is a number or the key drops out (absent is
     # never a silent 0.0). Fail-open: an unavailable measure layer means no
     # measures key, never a gate error.
-    ms = _gate_measures(raw)
-    if ms is not None:
-        advisory["measures"] = ms
-    advisory.update(_advisory_signals(raw, source_path, battery_mod,
-                                      situation, profile))
+    # Runtime deadline (issue #248 H6): checked between the advisory layers
+    # below; past it the remaining optional layers are skipped and the row
+    # carries the honest "deadline" note. Default off (byte-identical).
+    _t0 = perf_counter()
+    _dl = _deadline_ms()
+    _dl_hit = []
+
+    def _past_deadline(layer):
+        if _dl is None or _dl_hit:
+            return bool(_dl_hit)
+        if (perf_counter() - _t0) * 1000.0 > _dl:
+            _dl_hit.append(layer)
+            return True
+        return False
+
+    if not _past_deadline("measures"):
+        ms = _gate_measures(raw)
+        if ms is not None:
+            advisory["measures"] = ms
+    # Linguist advisory rows (issue #249, 1.20.0): the eight bench-proven
+    # single-tell measurements from hooks/gate_measures.py (pointer openers,
+    # opener monotony, stock-phrase reuse, guarded tricolon, sentence-rhythm
+    # burstiness B, epistemic-modal hedge rate, possessive of-rate, and the
+    # per-situation coordinator-openers dial). Bands are embedded pooled
+    # constants; learned per-situation bands supersede when present. Fired
+    # rows ride the ONE additive "advisory_measures" key (user-words finding
+    # lines, at most eight) and never block, never gate, never enter
+    # findings or the improvement block. Absent when nothing fires, so the
+    # healthy rows stay byte-identical (additive-only law). Fail-open.
+    if not _past_deadline("linguist"):
+        try:
+            gm = _gate_measures_mod()
+            if gm is not None:
+                ling_bands = {}
+                if _TELLS_OK:
+                    try:
+                        ling_bands = (tells.effective_rules().get("bands") or {})
+                    except Exception:
+                        ling_bands = {}
+                ling_rows = gm.linguist_scan(text=raw, bands=ling_bands,
+                                             situation=situation)
+                if ling_rows:
+                    advisory["advisory_measures"] = ling_rows
+        except Exception as _le:
+            _log_gate("measures_skip", {"err": "linguist: %r" % (_le,)})
+    if _dl_hit:
+        advisory["deadline"] = {"ms": _dl, "at": _dl_hit[0]}
+    if not _past_deadline("signals"):
+        advisory.update(_advisory_signals(raw, source_path, battery_mod,
+                                          situation, profile))
     # Style-embedding extra (opt-in, default OFF): one additive advisory key
     # on an enabled call; with the key unset the row is byte-identical to the
     # pre-extra gate and the extra's module is never loaded (gate-modes law).
-    if _style_enabled():
+    if not _past_deadline("style") and _style_enabled():
         style = _style_signal(raw)
         if style is not None:
             advisory["style_match"] = style

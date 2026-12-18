@@ -60,6 +60,7 @@ Public API:
     effective_rules() -> dict (patterns/exemplars/thresholds/bands + provenance)
 """
 import bisect
+import functools
 import hashlib
 import http.client
 import ipaddress
@@ -140,7 +141,14 @@ OLLAMA_URL = os.environ.get("VOICE_GATE_OLLAMA_URL", "http://localhost:11434/api
 MODEL = "nomic-embed-text"        # Ollama tag: fast path
 ONNX_MODEL = "bge-small-en-v1.5"  # availability path: int8 quantized, CLS pooling
 ONNX_BASE = f"https://huggingface.co/Xenova/{ONNX_MODEL}/resolve/main"
-ONNX_DIR = HOME / "state" / "models" / ONNX_MODEL
+# Model cache (issue #248 H8): the fallback model pair lives under the
+# learned-state root chain (the same _resolve_learned_dir chain as every
+# other per-user artifact), not under a surprising legacy ~/.hermes default.
+# A pre-1.20.0 cache at the old HERMES_HOME location keeps working read-only:
+# files found there are used and never re-downloaded or moved (documented in
+# HOOKS.md; fresh installs land in the learned dir).
+ONNX_DIR = LEARNED_DIR / "models" / ONNX_MODEL
+_LEGACY_ONNX_DIR = HOME / "state" / "models" / ONNX_MODEL
 # Digest pin (issue #171): the committed sha256 record for every hosted
 # artifact the fallback downloads. An artifact missing from the record is
 # never fetched; the honest pending row lands in <learned>/state/.
@@ -304,16 +312,81 @@ _FLAGS = re.IGNORECASE | re.MULTILINE  # MULTILINE: opener/heading anchors match
 # (portable/de-personalized installs), the layer skips: fail-open.
 _RULES_YAML = os.environ.get("DANEEL_RULES_YAML")  # env-configured voice-rules layer; unset -> layer off
 
+# Hardening (issue #248): the rules layer's trouble is VISIBLE. H1: import,
+# parse, and read failures are caught separately, each printing one stderr
+# line and recording VOICE_RULES_LAST_ERROR (the gate stamp carries the
+# additive "voice_rules": "error" note while it is set). H2: the per-rule
+# compile is cached, and the rule count caps so one giant rules file can
+# neither slow the scan unboundedly nor hang it.
+VOICE_RULES_CAP = 200
+VOICE_RULES_LAST_ERROR = None  # None = layer healthy or off (stamp key absent)
+
+
+def _rules_error(line):
+    """One stderr line per DISTINCT error, then the note for the stamp."""
+    global VOICE_RULES_LAST_ERROR
+    if line != VOICE_RULES_LAST_ERROR:
+        print(line, file=sys.stderr)
+    VOICE_RULES_LAST_ERROR = line
+    return []
+
+
 def _load_voice_rules():
+    """The daneel rules layer's rule list. Import, parse, and read failures
+    each produce exactly one stderr line (H1) and set VOICE_RULES_LAST_ERROR
+    for the gate stamp; a valid load clears it. The file read pins
+    encoding="utf-8" (H4). The rule list caps at VOICE_RULES_CAP with one
+    plain skip line (H2)."""
+    global VOICE_RULES_LAST_ERROR
     if not _RULES_YAML:
         return []
     try:
-        import yaml
-        rules = yaml.safe_load(open(_RULES_YAML)).get("rules") or {}
-        return [(rid, rule["pattern"], str(rule.get("message") or rid),
-                 [str(a) for a in (rule.get("allowlist") or [])]) for rid, rule in rules.items()]
-    except Exception:
-        return []
+        import yaml  # separated from parsing: a missing PyYAML is an environment error
+    except Exception as e:
+        return _rules_error("voice-rules layer: PyYAML unavailable (%s); rules skipped"
+                            % e.__class__.__name__)
+    try:
+        with open(_RULES_YAML, encoding="utf-8") as fh:  # H4: encoding pinned
+            doc = yaml.safe_load(fh)
+        rules = (doc or {}).get("rules") or {}
+        if not isinstance(rules, dict):
+            raise ValueError("'rules' is not a mapping")
+        items = []
+        for rid, rule in rules.items():
+            if not isinstance(rule, dict) or not isinstance(rule.get("pattern"), str):
+                raise ValueError("rule %r needs a string 'pattern'" % (rid,))
+            items.append((str(rid), rule["pattern"], str(rule.get("message") or rid),
+                          [str(a) for a in (rule.get("allowlist") or [])]))
+    except Exception as e:  # read/parse/shape failures all land here: one honest line, never a silent skip
+        return _rules_error("voice-rules layer: %s unreadable (%s); rules skipped"
+                            % (_RULES_YAML, e.__class__.__name__))
+    VOICE_RULES_LAST_ERROR = None
+    if len(items) > VOICE_RULES_CAP:
+        print("voice-rules layer: %d-rule cap reached; %d rules skipped"
+              % (VOICE_RULES_CAP, len(items) - VOICE_RULES_CAP), file=sys.stderr)
+        items = items[:VOICE_RULES_CAP]
+    return items
+
+
+@functools.lru_cache(maxsize=512)
+def _compile_voice_rule(pattern, flags):
+    """One voice rule compiled once per (pattern, flags) per process (issue
+    #248 H2: N scans no longer cost N compiles). Returns None when the
+    pattern does not compile; the rule is skipped (fail-open, unchanged)."""
+    try:
+        return re.compile(pattern, flags)
+    except re.error:
+        return None
+
+
+def _voice_rule_rx(pattern):
+    """Compile semantics mirror daneel_style_lint.make_flexible exactly, so
+    the gate and the style plugin see the same rules (now via the cache)."""
+    flags = re.VERBOSE if "\n" in pattern else 0
+    if "(?-i)" not in pattern:
+        flags |= re.IGNORECASE
+    return _compile_voice_rule(pattern.replace("(?-i)", ""), flags)
+
 
 def voice_rules_hits_with_pos(text):
     """Voice-rules layer with match offsets: [(hit, start)], one report per
@@ -321,15 +394,8 @@ def voice_rules_hits_with_pos(text):
     voice_rules_hits output (same helper)."""
     hits = []
     for rid, pattern, message, allowlist in _load_voice_rules():
-        # Compile semantics mirror daneel_style_lint.make_flexible exactly, so the
-        # gate and the style plugin see the same rules.
-        flags = re.VERBOSE if "\n" in pattern else 0
-        if "(?-i)" not in pattern:
-            flags |= re.IGNORECASE
-        p = pattern.replace("(?-i)", "")
-        try:
-            rx = re.compile(p, flags)
-        except re.error:
+        rx = _voice_rule_rx(pattern)
+        if rx is None:
             continue
         for m in rx.finditer(text):
             token = m.group(0)
@@ -437,6 +503,15 @@ def _parse_state(p, key):
         raw = json.loads(p.read_text(encoding="utf-8"))
     except Exception as e:
         return _dead_state(st, f"parse: {e!r}")
+    # Forward-compat law (issue #248 H3): this loader accepts exactly its
+    # pinned format (1; a file without a "format" field predates the field
+    # and reads as 1). A file carrying any other format is skipped with one
+    # honest line - never partially applied, never silently ignored. The law
+    # is documented beside the state-file contract in HOOKS.md.
+    fmt = raw.get("format", 1) if isinstance(raw, dict) else None
+    if fmt != 1:
+        return _dead_state(st, "format: loader pins format 1, file carries %r; "
+                               "state file skipped" % (fmt,))
     if not isinstance(raw, dict) or not isinstance(raw.get("sources"), dict):
         return _dead_state(st, "schema: expected a top-level object with a 'sources' object")
     st["ok"], st["sources"] = True, raw["sources"]
@@ -565,30 +640,47 @@ _onnx = None        # lazy (session, tokenizer vocab) bundle
 
 def _load_vectors():
     """Backend-keyed exemplar cache: beside this file first, then the legacy
-    HERMES_HOME state path (flat pre-0.2.0 caches count as ollama-built)."""
+    HERMES_HOME state path (flat pre-0.2.0 caches count as ollama-built).
+    Forward-compat law (issue #248 H3): this loader pins format 2 - the
+    legacy flat-cache shim upgrades those to 2, and any file that already
+    carries a different format is skipped with one honest line."""
     global _cache
     if _cache is None:
         cache = {}
         for p in (CACHE_PATH, LEGACY_VEC_PATH):
             try:
-                cache = json.loads(p.read_text())
+                cache = json.loads(p.read_text(encoding="utf-8"))  # H4: encoding pinned
                 break
             except Exception:
                 continue
         if cache and "backends" not in cache:
             cache = {"format": 2, "backends": {"ollama": {
                 "model": cache.get("model", MODEL), "vectors": cache.get("vectors", [])}}}
+        if cache and cache.get("format") != 2:
+            _log_vec("state_skip", {"path": str(CACHE_PATH),
+                                    "err": "format: loader pins format 2, file carries %r; cache skipped"
+                                    % (cache.get("format"),)})
+            cache = {}
         _cache = cache if cache else {"format": 2, "backends": {}}
     return _cache
 
 
 def _load_calibration():
+    """Per-class thresholds, backend-keyed. Pins format 1 (issue #248 H3):
+    a present-but-different format skips with one honest line; a file
+    without the field predates it and reads as 1."""
     global _cal
     if _cal is None:
         try:
-            _cal = json.loads(CAL_PATH.read_text())
+            loaded = json.loads(CAL_PATH.read_text(encoding="utf-8"))  # H4: encoding pinned
         except Exception:
-            _cal = {}
+            loaded = {}
+        if loaded and isinstance(loaded, dict) and loaded.get("format", 1) != 1:
+            _log_vec("state_skip", {"path": str(CAL_PATH),
+                                    "err": "format: loader pins format 1, file carries %r; calibration skipped"
+                                    % (loaded.get("format"),)})
+            loaded = {}
+        _cal = loaded if isinstance(loaded, dict) else {}
     return _cal
 
 
@@ -596,13 +688,20 @@ _centroid = None  # loaded voice-centroid.json (backend-keyed), fail-open
 
 
 def _load_centroid():
+    """Clean-corpus centroid, backend-keyed. Pins format 1 (issue #248 H3):
+    a present-but-different format skips with one honest line."""
     global _centroid
     if _centroid is None:
         try:
             loaded = json.loads(CENTROID_PATH.read_text(encoding="utf-8"))
-            _centroid = loaded if isinstance(loaded, dict) else {}
+            if loaded and isinstance(loaded, dict) and loaded.get("format", 1) != 1:
+                _log_vec("state_skip", {"path": str(CENTROID_PATH),
+                                        "err": "format: loader pins format 1, file carries %r; centroid skipped"
+                                        % (loaded.get("format"),)})
+                loaded = {}
         except Exception:
-            _centroid = {}
+            loaded = {}
+        _centroid = loaded if isinstance(loaded, dict) else {}
     return _centroid
 
 
@@ -692,7 +791,7 @@ def _log_vec(event, detail):
     try:
         log = Path(os.environ.get("VOICE_GATE_LOG", str(LOG)))
         log.parent.mkdir(parents=True, exist_ok=True)
-        with open(log, "a") as f:
+        with open(log, "a", encoding="utf-8") as f:  # H4: encoding pinned
             f.write(json.dumps({"ts": datetime.now(timezone.utc).isoformat(),
                                 "event": event, **detail}) + "\n")
     except Exception:
@@ -841,11 +940,24 @@ def _ensure_model_files():
     """The fallback model pair, downloaded + digest-verified when absent
     (issue #171). The pair is the install unit: any failed fetch removes
     both files so no partial install is left behind. Files already on
-    disk are never re-fetched (offline behavior unchanged). Returns the
-    (model, tokenizer) paths."""
+    disk are never re-fetched (offline behavior unchanged). The cache lives
+    under the learned-state chain (issue #248 H8); a pre-1.20.0 cache at the
+    legacy HERMES_HOME path keeps working read-only. A gate deadline
+    (VOICE_GATE_DEADLINE_MS) refuses the in-scan download (issue #248 H9):
+    a 120 s fetch can never fit a deadline, so the vector layer fail-opens
+    and the honest log line names the warm-up fix. Returns the (model,
+    tokenizer) paths."""
     model, tokf = ONNX_DIR / "model_quantized.onnx", ONNX_DIR / "tokenizer.json"
     if model.is_file() and tokf.is_file():
         return model, tokf
+    legacy_model = _LEGACY_ONNX_DIR / "model_quantized.onnx"
+    legacy_tokf = _LEGACY_ONNX_DIR / "tokenizer.json"
+    if legacy_model.is_file() and legacy_tokf.is_file():
+        return legacy_model, legacy_tokf  # pre-1.20.0 cache: used in place, never re-fetched
+    if os.environ.get("VOICE_GATE_DEADLINE_MS", "").strip():
+        raise RuntimeError("model files absent and VOICE_GATE_DEADLINE_MS is set; "
+                           "in-scan download refused - run the learn build once "
+                           "without the deadline key to warm up (issue #248 H9)")
     ONNX_DIR.mkdir(parents=True, exist_ok=True)
     try:
         _download(f"{ONNX_BASE}/onnx/model_quantized.onnx", model, "onnx/model_quantized.onnx")

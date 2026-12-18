@@ -41,8 +41,28 @@ def seen(key, name, ttl=3600, cap=200):
 
 
 def gate(text, situation):
-    """Hard instruction lines (at most 5). Empty when the gate passes or fails open."""
+    """Hard instruction lines (at most 5). Empty when the gate passes or fails open.
+    Serve mode (issue #250): the persistent scan server is tried first (health
+    ping + scan over loopback, the port file in the data dir); ANY failure -
+    absent server, dead process, malformed answer - falls back to the one-shot
+    CLI below. Without a started server this behaves byte-identically to the
+    pre-serve adapter (hooks.json timeouts unchanged; the 8 s budget bounds
+    both paths). Fail-open: a dead or broken serve process never blocks a scan."""
     if len(text.strip()) < 20:
+        return []
+    row = None
+    try:
+        import serve as vsrv  # same hooks dir; stdlib only, no scan logic
+        row = vsrv.serve_scan(text, situation, timeout=6.0)
+    except Exception:
+        row = None
+    if row is not None:
+        verdict = row.get("verdict")
+        if verdict == "off":  # kill switch answered server-side: same posture
+            return []
+        if verdict == "fail":
+            lines = [l for l in row.get("instruction", "").splitlines() if l.startswith("- ")]
+            return [l for l in lines if not SOFT.match(l)][:5]
         return []
     r = subprocess.run([sys.executable, str(HERE / "gate.py"), "--surface", "public", "--situation", situation],
                        input=text, capture_output=True, text=True, timeout=8)

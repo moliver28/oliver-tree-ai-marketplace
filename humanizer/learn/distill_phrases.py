@@ -22,9 +22,16 @@ clear message and still writes rules.json carrying only the preserved manual
 entries and zero computed entries; exit code 0.
 
 Exit codes: 0 = rules written; 2 = bad arguments (log path is a directory).
+
+Log rotation (issue #248 H5): the log is line-capped at PHRASES_LOG_CAP
+request lines, mirroring the delivery-ledger cap in learn/edit_learning.py.
+A distill run that finds the log over the cap rotates it atomically to the
+newest lines and prints one plain line; the distill then computes from the
+kept window.
 """
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -35,6 +42,8 @@ DEFAULT_LOG = PLUGIN_DIR / "learned" / "phrases.log"
 DEFAULT_OUT = PLUGIN_DIR / "learned" / "rules.json"
 
 WORD_RE = re.compile(r"[A-Za-z0-9']+", re.UNICODE)
+
+PHRASES_LOG_CAP = 200  # mirrors LEDGER_CAP in learn/edit_learning.py (issue #248 H5)
 
 
 def read_log(path):
@@ -58,6 +67,22 @@ def read_log(path):
             continue
         requests.append(text)
     return requests, malformed, total
+
+
+def rotate_log(path, total_lines):
+    """Line-cap rotation (issue #248 H5): phrases.log holds the newest
+    PHRASES_LOG_CAP request lines, mirroring the delivery-ledger cap. When
+    the file grows past the cap the oldest lines drop in one atomic
+    replace and the caller prints one plain line. Returns True when a
+    rotation happened."""
+    if total_lines <= PHRASES_LOG_CAP:
+        return False
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    kept = lines[-PHRASES_LOG_CAP:]
+    tmp = path.with_suffix(path.suffix + ".part")
+    tmp.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return True
 
 
 def ngrams_of(text, n):
@@ -102,12 +127,22 @@ def main():
         print(f"log path is a directory, expected a file: {log}", file=sys.stderr)
         return 2
     requests, malformed, total = read_log(log)
+    if rotate_log(log, total):
+        print(f"phrases.log rotated: keeping the newest {PHRASES_LOG_CAP} request lines")
+        requests, malformed, total = read_log(log)
     if out.parent and str(out.parent):
         out.parent.mkdir(parents=True, exist_ok=True)
     manual = []
     if out.is_file():
         try:
             prior = json.loads(out.read_text(encoding="utf-8"))
+            # Forward-compat law (issue #248 H3): the prior-read pins format 1
+            # (absent = legacy 1); a present-but-different format does not
+            # preserve manual entries (one honest line).
+            if isinstance(prior, dict) and prior.get("format", 1) != 1:
+                print(f"rules.json loader pins format 1, file carries {prior.get('format')!r}; "
+                      f"manual entries not preserved", file=sys.stderr)
+                prior = {}
             if isinstance(prior, dict) and isinstance(prior.get("manual"), list):
                 manual = prior["manual"]
         except Exception as e:

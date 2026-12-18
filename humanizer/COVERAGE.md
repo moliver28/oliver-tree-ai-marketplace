@@ -149,6 +149,64 @@ mechanical rule can fire for them today. The battery's other 81 rows are
 report-only measures with their own spec pins in
 `tests/humanizer/test_voice_battery.py`; they measure, they never gate.
 
+## Linguist advisory entries (8, issue #249, 1.20.0)
+
+Eight bench-proven measurements promoted to advisory by the FP bench of
+2026-12-17 (contrast sets: MAGE apache-2.0 + HC3 cc-by-sa-4.0, licenses
+verified via the Hugging Face API 2026-12-17; RAID MIT recorded as the
+alternative). Band = the chosen band, the pooled human pool's nearest-rank
+b99 (bench-exact values in parentheses where the promote table rounds).
+FP = firing human docs over evaluable human docs; separation = contrast
+rate over human FP rate. Support: CI = Wilson-95-supported; point = point
+estimate only (small human-fire counts; Wilson CIs cross 2 percent - grow
+the human pool before any gate talk). All rows are advisory ONLY; they ride
+the additive `advisory_measures` JSON key in `hooks/gate_measures.py`
+(user-words lines, one per fired row) and never gate.
+
+Promotion law: a measure moves from advisory to gate only after a
+re-measured FP rate on a grown owner pool plus a fresh AI contrast set,
+recorded beside the choice. None of the eight rows may gate today.
+
+| Measure | Band (fire rule) | Bench-exact | FP | Separation | Support | Floor |
+|---|---|---|---|---|---|---|
+| Pointer openers | above 33.3 /100 sentences + 3+-run guard | 33.333 | 0.58% | 16.4 | CI-supported | sentences >= 1 |
+| Opener monotony | same-opener run > 4 | 4 | 0.91% | 3.7 | point | >= 3 sentences |
+| Stock-phrase reuse | above 22.8 tripled 4-grams /1000 words | 22.770 | 0.86% | 3.5 | point (band must stay b99; b95 FP 4.9%) | >= 50 words |
+| Coordinator openers | above 25.0 /100 sentences | 25 | 0.29% | 3.4 | point, fragile (2 docs) | per-situation learned band ONLY, never pooled |
+| Tricolon, shape-guarded | above 2.98 /1000 words | 2.976 | 0.88% | 2.5 | point | >= 30 words |
+| Sentence rhythm (burstiness B) | below B = -0.636 | -0.6359 | 0.51% | 9.8 | CI-supported | >= 8 sentences |
+| Epistemic-modal hedge rate | above 3.96 /100 words (45-item modal subclass of the shipped 58-item list) | 3.960 | 0.86% | 2.20 | point (supersedes the full-list hold, sep 1.94; the 13-item interpersonal subclass rejected, sep 1.27) | >= 50 words |
+| Possessive of-rate | above 7.41 /100 words | 7.407 | 0.98% | 2.44 | point (share form unusable; of+abstract-head variant rejected, sep 0.97) | >= 50 words |
+
+Combination law (measured, binding): extreme tells anti-co-occur across
+contrast docs (joint true positives 0-10 vs member 83-126), so conjunction
+rules zero out recall. Multi-tell advisory rows use UNION (any-signal)
+rules, never conjunctions. Measured unions, all FP <= 2 percent (point
+supported): opener monotony + pointer openers F1 0.2240 (+32 percent,
+FP 1.63, sep 7.8); pointer openers + rhythm-B F1 0.2236 (+40 percent,
+FP 1.02, sep 12.4); pointer openers + epistemic hedge F1 0.1948
+(+12 percent, FP 1.46, sep 7.5). The shipped rows are single-tell; the two
+opener counts share one sentence-opener scan pass.
+
+Timing on the shipped 1.20.0 code (reference machine, CPython 3.15.2,
+representative 898-word 5 KB draft, min-of-60): every measure's own slice
+stays under 2 ms (the contract suite pins each one; parse 0.15, heaviest
+stock-phrase 0.26, tricolon 0.22 ms) and the whole block reads about
+0.6 ms p50. Disclosed: an adversarial every-sentence comma+and draft
+pushes the tricolon regex pass to about 2 ms per 898 words; the shared
+parse and the other seven measures stay far under their slices there.
+
+Holds and rejects carried from the bench (do not build): nominalization
+load (sep 0.12-0.64, direction inverted - register, not origin; report-only
+register dial), clause-mix variety (5 percent coverage, sep 0.017),
+interpersonal hedge rate (sep 1.27), hedge+certainty co-occurrence
+(sep 1.83), stock-phrase precision variants (band-level no-ops). The
+contrast set is 2023-24-era QA/forum/news register: the union law and the
+hedge subclass split need a register-matched modern-model re-check when a
+licensed corpus is available. Concept names for every row are taught in one
+line each under "What each measure watches" in `commands/voice.md`
+(engineering prose stays here; that file is the user surface).
+
 ## Drift law
 
 `scripts/verify.py` enforces this file against the compiled state on every
