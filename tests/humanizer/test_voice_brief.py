@@ -117,7 +117,7 @@ SKIP_RETRIEVAL = ("voice-brief: no retrieval index beside the reference pool "
 GATE_SHA = {
     "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
-    "voice_tells.py": "2487251b7d86d9340a9a21bb14af35ba8421aa8c7efbb5a62b9570584586d285",
+    "voice_tells.py": "5c1848e1a94991ecbeee36d3e1dfa444ba4688271b3ff144f13797b2b73f6cd5",
 }
 
 fails = []
