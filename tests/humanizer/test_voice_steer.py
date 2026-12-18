@@ -157,8 +157,8 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # keeps its 1.16.3 hash.
 GATE_SHA = {
     "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
-    "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
-    "voice_tells.py": "1f21503e9407be06bff4f079ad34f34606f215ce34619b2c3a09633fe5b49193",
+    "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
+    "voice_tells.py": "2487251b7d86d9340a9a21bb14af35ba8421aa8c7efbb5a62b9570584586d285",
 }
 
 # The flow doc stays byte-identical to the develop head (the Tier B

@@ -79,11 +79,39 @@ PLUGIN_DIR = HERE.parent                        # <plugin>/ (learned/ lives here
 # Per-user learned artifacts: built by the learn tools + /voice, never shipped.
 # VOICE_LEARNED_DIR relocates the whole directory (tests, side-by-side installs)
 # exactly like VOICE_RULES_STATE / VOICE_GATE_LOG override their sinks.
-LEARNED_DIR = Path(os.environ.get("VOICE_LEARNED_DIR", PLUGIN_DIR / "learned"))
+_STATE_SINK_FILES = ("README.md", "phrases.log")   # the only shipped learned/ entries
+
+
+def _resolve_learned_dir(plugin_dir, environ, stderr=None):
+    """The learned-state root chain (shared with learn/edit_learning.py).
+    VOICE_LEARNED_DIR wins. Else CLAUDE_PLUGIN_DATA/learned (the harness's
+    persistent per-plugin data dir) — unless the legacy plugin-dir learned/
+    already holds state files, which keep working with one stderr note (a
+    plugin update replaces the install dir, so lost state is not recoverable).
+    Else the plugin default for non-Claude hosts. A change here moves
+    profiles, bands, calibration, the ledger, and the markers together."""
+    env = environ.get("VOICE_LEARNED_DIR")
+    if env:
+        return Path(env)
+    legacy = Path(plugin_dir) / "learned"
+    data = environ.get("CLAUDE_PLUGIN_DATA")
+    if data:
+        has_state = legacy.is_dir() and any(p.name not in _STATE_SINK_FILES
+                                            for p in legacy.iterdir())
+        if has_state:
+            print("learned state stays in the legacy plugin learned/ dir; "
+                  "move it under CLAUDE_PLUGIN_DATA/learned to survive plugin updates",
+                  file=stderr if stderr is not None else sys.stderr)
+            return legacy
+        return Path(data) / "learned"
+    return legacy
+
+
+LEARNED_DIR = _resolve_learned_dir(PLUGIN_DIR, os.environ)
 
 
 def learned_dir():
-    """Per-user learned-artifact directory (VOICE_LEARNED_DIR overrides)."""
+    """Per-user learned-artifact directory (the _resolve_learned_dir chain)."""
     return LEARNED_DIR
 
 

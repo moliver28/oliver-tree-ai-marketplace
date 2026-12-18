@@ -978,6 +978,11 @@ if not FAST:
                    f"Claude Code adapter suite (11 cases: nudge once per session, deny hard tells once, "
                    f"retry passes, drafts never block, gw writes gated, soft rows silent, kill switch): "
                    f"{_suite_tail(r_cca)}")
+                r_mh = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_machine_hardening.py")],
+                                      capture_output=True, text=True, env=_suite_env("machine-hardening"))
+                ck(r_mh.returncode == 0,
+                   f"machine-hardening suite (audit F1-F4: voice_check UTF-8 drift, atomic ledger prune under "
+                   f"two writers, corrupt phrase-ledger reset, learned-state root chain): {_suite_tail(r_mh)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

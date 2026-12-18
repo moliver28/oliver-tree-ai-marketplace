@@ -24,14 +24,18 @@ def seen(key, name, ttl=3600, cap=200):
     DATA.mkdir(parents=True, exist_ok=True)
     f, now = DATA / (name + ".json"), time.time()
     try:
-        d = {k: v for k, v in json.load(open(f)).items() if now - v < ttl}
+        with open(f, encoding="utf-8") as fh:
+            d = {k: v for k, v in json.load(fh).items() if now - v < ttl}
     except Exception:
         d = {}
     hit = key in d
     d[key] = now
     for k in sorted(d, key=d.get)[:-cap]:
         d.pop(k)
-    json.dump(d, open(f, "w"))
+    tmp = f.with_suffix(".json.tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    os.replace(tmp, f)
     return hit
 
 

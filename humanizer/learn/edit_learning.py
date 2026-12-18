@@ -80,9 +80,11 @@ sys.path.insert(0, str(PLUGIN_DIR / "hooks"))
 
 
 def _learned_dir():
-    """Per-user learned-artifact directory (VOICE_LEARNED_DIR overrides, same
-    contract as hooks/voice_tells.py learned_dir())."""
-    return Path(os.environ.get("VOICE_LEARNED_DIR", PLUGIN_DIR / "learned"))
+    """Per-user learned-artifact directory: the shared hooks/voice_tells.py
+    resolution chain (VOICE_LEARNED_DIR, then CLAUDE_PLUGIN_DATA/learned,
+    then the legacy plugin-dir learned/ with one stderr note)."""
+    from voice_tells import learned_dir
+    return learned_dir()
 
 
 def delivery_hash(text):
@@ -92,11 +94,19 @@ def delivery_hash(text):
 
 def append_delivery(learned, date, dhash, target):
     """Append one deliveries.log line (tools + tests; the /voice command
-    appends the same format with a plain shell redirect)."""
+    appends the same format with a plain shell redirect). Appends retry
+    briefly when an atomic prune replace races the open on Windows; a
+    persistent race skips the line with one stderr note, never a crash."""
     log = Path(learned) / DELIVERIES_LOG
     log.parent.mkdir(parents=True, exist_ok=True)
-    with open(log, "a", encoding="utf-8") as f:
-        f.write(f"{date}\t{dhash}\t{target}\n")
+    for _try in range(3):
+        try:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(f"{date}\t{dhash}\t{target}\n")
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    print("deliveries.log append skipped: concurrent prune race", file=sys.stderr)
 
 
 def find_delivery(learned, dhash):
@@ -171,9 +181,16 @@ def add_rule(phrase, source, label):
 
 
 def promote_phrases(learned, phrases, after_hash):
-    """Count each removed phrase once per distinct edit; promote at PROMOTE_AT. Returns the promoted phrases."""
+    """Count each removed phrase once per distinct edit; promote at PROMOTE_AT. Returns the promoted phrases.
+    A corrupt or non-object file resets to an empty ledger with one plain line."""
     f = Path(learned) / PHRASES_FILE
-    seen = json.loads(f.read_text("utf-8")) if f.is_file() else {}
+    try:
+        seen = json.loads(f.read_text("utf-8")) if f.is_file() else {}
+        if not isinstance(seen, dict):
+            raise ValueError("edit-phrases.json is not a JSON object")
+    except ValueError:
+        print("edit-phrases.json was unreadable; starting a fresh phrase ledger")
+        seen = {}
     promoted = []
     for ph in sorted(phrases):
         hashes = seen.setdefault(ph, [])
@@ -182,7 +199,9 @@ def promote_phrases(learned, phrases, after_hash):
         if len(hashes) == PROMOTE_AT and add_rule(ph, "learn", "'%s' (learned from your edits)" % ph):
             promoted.append(ph)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(seen, indent=1, sort_keys=True), encoding="utf-8")
+    tmp = f.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(seen, indent=1, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, f)
     return promoted
 
 
@@ -256,7 +275,19 @@ def record_delivery(learned, text, target):
         if len(cols) >= 2 and cols[1] not in kept:
             (store / (cols[1] + ".txt")).unlink(missing_ok=True)
     if len(rows) > LEDGER_CAP:
-        log.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        # Atomic prune (issue-law: one writer per run, atomic replace). The
+        # append above already landed, so a concurrent writer loses at most
+        # one prune; a crash mid-rewrite never truncates the log.
+        tmp = log.with_suffix(".log.tmp")
+        tmp.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        for _try in range(3):
+            try:
+                os.replace(tmp, log)
+                break
+            except PermissionError:
+                time.sleep(0.02)
+        else:
+            tmp.unlink(missing_ok=True)
     return h
 
 

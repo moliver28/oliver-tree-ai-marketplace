@@ -173,7 +173,11 @@ the installing user's learned profile, not by anything hard-coded here:
   of the resolved source path, first 16 hex>.voice-pass` (the `VOICE_LEARNED_DIR`
   chain moves the learned dir; the marker content stays one UTC ISO timestamp
   line). The same function computes the path for the consumer; a failing scan
-  removes the marker it owns.
+  removes the marker it owns. The learned dir itself resolves through one
+  chain (`voice_tells._resolve_learned_dir`, shared with the learn tools):
+  `VOICE_LEARNED_DIR`, then `CLAUDE_PLUGIN_DATA/learned` (persistent across
+  plugin updates), then a legacy plugin-dir `learned/` with existing state
+  (kept, one stderr note), then the plugin default.
 - **Delegation briefs**: when a task touches public prose, the adapter appends
   the enforcement contract (scan before writing or rendering) to the brief.
 
