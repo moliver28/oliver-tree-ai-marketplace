@@ -214,8 +214,7 @@ GOLD_PASS_NOSTATE = ('{"status": "pass", "surface": "public", "tokens_to_model":
 
 GOLD_FAIL_NOSTATE = ('{"status": "fail", "surface": "public", "hit_count": 1,'
                      ' "reported": 1, "instruction_char_budget": 900, "instruction":'
-                     ' "REPAIR, DO NOT REWRITE. Each line below names one rule break'
-                     " with its nearby context. Patch that phrase in place; keep"
+                     ' "REPAIR, DO NOT REWRITE. Patch each named break in place; keep'
                      ' voice, length, and all other text identical. Do not paste the'
                      " full text back unless the surface forces one final"
                      " copy.\\n- banned word 'tapestry' (near: ' in the fern.  The"
@@ -238,8 +237,7 @@ GOLD_PASS_BAND = ('{"status": "pass", "surface": "public", "tokens_to_model": 0,
 
 GOLD_FAIL_BAND = ('{"status": "fail", "surface": "public", "hit_count": 1,'
                   ' "reported": 1, "instruction_char_budget": 900, "instruction":'
-                  ' "REPAIR, DO NOT REWRITE. Each line below names one rule break'
-                  " with its nearby context. Patch that phrase in place; keep"
+                  ' "REPAIR, DO NOT REWRITE. Patch each named break in place; keep'
                   ' voice, length, and all other text identical. Do not paste the'
                   " full text back unless the surface forces one final"
                   " copy.\\n- banned word 'tapestry' (near: ' in the fern.  The"

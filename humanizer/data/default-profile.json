@@ -1,0 +1,220 @@
+{
+ "_provenance": "shipped default style-profile slots; aggregate-only (no corpus, pool, or post text); owner directives 2026-12-17 (epic #243 appended work A); table rulings: issues #228/#229/#230, 2026-12-17; date 2026-12-17",
+ "format_version": "1.0.0",
+ "learn_ledger": {
+  "delivery_ledger": {
+   "cap_texts": 200,
+   "hash": "sha256",
+   "prune": "oldest rows and their texts deleted"
+  },
+  "edit_magnitude": {
+   "changed_share_pct": "reported per edit",
+   "substantial_above_pct": 15.0
+  },
+  "phrase_edits": {
+   "max_edit_span_words": 8,
+   "ngram_range_words": [
+    2,
+    5
+   ],
+   "stopword_list_size": 27,
+   "stopword_only_spans": "excluded"
+  },
+  "promotion": {
+   "distinct_edits_required": 2,
+   "rule_shape": "whole-phrase (?i) regex in voice-rules.json",
+   "state_source": "learn"
+  },
+  "status": "covered"
+ },
+ "measures": {
+  "adjacent_pair_overlap": {
+   "default": "computed per scan; no band ships",
+   "status": "covered"
+  },
+  "concreteness": {
+   "norms": "data/concreteness-derived.json (6,510 lemmas; Brysbaert-derived; owner ruling 2026-12-10)",
+   "status": "covered"
+  },
+  "mattr50_drop": {
+   "default": "data/mattr-pool-mean.txt (one aggregate pool mean)",
+   "status": "covered"
+  },
+  "politeness_depth2": {
+   "lexicon": "data/politeness-lexicon.json (80 words, 19 phrases; Apache-2.0)",
+   "status": "covered"
+  }
+ },
+ "register": {
+  "battery_families": {
+   "L10-1": "covered",
+   "L10-18": "covered",
+   "L10-19": "covered",
+   "L10-20": "covered"
+  },
+  "families": {
+   "'not a X, but a Y' contrast construction": 1,
+   "banned": 16,
+   "blog clich\u00e9": 6,
+   "capitalization": 3,
+   "chatbot": 3,
+   "copula": 1,
+   "em dash": 1,
+   "filler": 6,
+   "humanizer 1": 5,
+   "humanizer 12": 1,
+   "humanizer 16": 1,
+   "humanizer 17": 1,
+   "humanizer 18": 1,
+   "humanizer 19": 1,
+   "humanizer 22": 5,
+   "humanizer 25": 4,
+   "humanizer 27": 3,
+   "humanizer 28": 5,
+   "humanizer 32": 3,
+   "humanizer 33": 3,
+   "humanizer 34": 1,
+   "humanizer 4": 3,
+   "humanizer 8": 1,
+   "negative parallelism": 2,
+   "persuasive": 4,
+   "reassurance": 4,
+   "resume-slop": 4,
+   "signpost": 4,
+   "slop": 1,
+   "spaced double hyphen used as a dash": 1,
+   "the 'less about X, more about Y' contrast clich\u00e9": 1,
+   "voice ban": 5
+  },
+  "gate_marker_words": {
+   "count": 20,
+   "status": "covered"
+  },
+  "situations": {
+   "blog": "all",
+   "chat": {
+    "on": [
+     "capitalization",
+     "chatbot",
+     "daneel",
+     "em dash",
+     "filler",
+     "humanizer 12",
+     "humanizer 22",
+     "humanizer 25",
+     "humanizer 27",
+     "humanizer 28",
+     "humanizer 32",
+     "humanizer 33",
+     "humanizer 34",
+     "negative parallelism",
+     "persuasive",
+     "reassurance",
+     "signpost",
+     "sycophancy",
+     "voice ban"
+    ]
+   },
+   "email": {
+    "on": [
+     "capitalization",
+     "chatbot",
+     "daneel",
+     "em dash",
+     "filler",
+     "humanizer 12",
+     "humanizer 22",
+     "humanizer 25",
+     "humanizer 27",
+     "humanizer 28",
+     "humanizer 32",
+     "humanizer 33",
+     "humanizer 34",
+     "negative parallelism",
+     "persuasive",
+     "reassurance",
+     "signpost",
+     "voice ban"
+    ]
+   },
+   "linkedin": "all",
+   "public": "all",
+   "report": "all"
+  },
+  "source": "voice_tells.PATTERNS + _family + SITUATIONS (compiled; 101 patterns in 32 families; 22 exemplar classes)",
+  "status": "covered",
+  "ste_rules": {
+   "S1": "covered",
+   "S2": "covered",
+   "S3": "covered",
+   "S4": "covered",
+   "S5": "covered",
+   "S6": "covered"
+  }
+ },
+ "register_tables": {
+  "application": {
+   "jd_requirements": {
+    "note": "per-table ruling granted, issue #230 2026-12-17; learn-side reference target only, never a gate target",
+    "status": "slot deferred",
+    "table": "jd-requirement-stats.json"
+   },
+   "resume_bullets": {
+    "note": "per-table ruling granted, issue #230 2026-12-17; Wave 3 build",
+    "status": "slot deferred",
+    "table": "resume-bullet-stats.json"
+   },
+   "taxonomy_coverage": {
+    "note": "per-table ruling granted, issue #230 2026-12-17; capped top-50 word rows, Brysbaert-derived-table shape",
+    "status": "slot deferred",
+    "table": "taxonomy-coverage.json"
+   }
+  },
+  "chat": {
+   "burst": {
+    "note": "per-table ruling granted, issue #228 2026-12-17; Wave 3 build",
+    "status": "slot deferred",
+    "table": "chat-burst-stats.json"
+   },
+   "conventions": {
+    "note": "per-table ruling granted, issue #228 2026-12-17; thread-revival threshold: in-thread gap >= 24 h",
+    "status": "slot deferred",
+    "table": "chat-conventions.json"
+   },
+   "disfluency": {
+    "note": "per-table ruling granted, issue #228 2026-12-17; English-only rows at build time",
+    "status": "slot deferred",
+    "table": "chat-disfluency-rates.json"
+   },
+   "latency": {
+    "note": "per-table ruling granted, issue #228 2026-12-17; delays are generated values, not human ground truth",
+    "status": "slot deferred",
+    "table": "chat-latency-stats.json"
+   }
+  },
+  "interview": {
+   "hedges_rates": {
+    "note": "per-table ruling granted, issue #229 2026-12-17; hedge lexicon = the 20-item fixed list",
+    "status": "slot deferred",
+    "table": "interview-hedges-rates.json"
+   },
+   "question_stats": {
+    "note": "per-table ruling granted, issue #229 2026-12-17; Wave 3 build",
+    "status": "slot deferred",
+    "table": "interview-question-stats.json"
+   },
+   "verbatim_disfluency": {
+    "note": "per-table ruling granted, issue #229 2026-12-17; verbatim-only sourcing, ASR corpora excluded",
+    "status": "slot deferred",
+    "table": "verbatim-disfluency-rates.json"
+   },
+   "vocab": {
+    "note": "per-table ruling granted, issue #229 2026-12-17; Wave 3 build",
+    "status": "slot deferred",
+    "table": "interview-vocab-stats.json"
+   }
+  },
+  "role": "11 owner-granted per-situation aggregate tables (Wave 3 build; slots exist now, tables land later)"
+ },
+ "role": "the shipped default-profile surface: one slot per measurable dimension; a slot holds the current best default or a deferral note; user builds override these via learned/profile.json"
+}

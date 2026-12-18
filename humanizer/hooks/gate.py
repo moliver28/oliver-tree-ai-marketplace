@@ -1120,8 +1120,8 @@ def main():
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")
              for h in reported]
     instruction = (
-        "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. "
-        "Patch that phrase in place; keep voice, length, and all other text identical. "
+        "REPAIR, DO NOT REWRITE. "
+        "Patch each named break in place; keep voice, length, and all other text identical. "
         "Do not paste the full text back unless the surface forces one final copy.\n"
         + "\n".join(lines))
     out = {

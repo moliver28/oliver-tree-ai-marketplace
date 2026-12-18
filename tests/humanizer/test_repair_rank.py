@@ -110,7 +110,7 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # (epic #243: the capitalization family and the situation filter); voice_check.py
 # stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "a902e4a1e15f94f71d7efcf4eb5fdebeca17355edbf08d3f7bad8f980aa2a80e",
+    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "1f21503e9407be06bff4f079ad34f34606f215ce34619b2c3a09633fe5b49193",
 }
@@ -190,8 +190,7 @@ EMITTABLE = [vt._family(hit) for hit in LABEL_HITS] + \
 
 # ---- hand-built gate fail JSON in the gate's exact shape ----------------
 def fail_report(fix_lines, findings):
-    instruction = ("REPAIR, DO NOT REWRITE. Each line below names one rule "
-                   "break with its nearby context.\n" + "\n".join(fix_lines))
+    instruction = ("REPAIR, DO NOT REWRITE.\n" + "\n".join(fix_lines))
     return {"status": "fail", "surface": "public", "hit_count": len(findings),
             "reported": len(fix_lines), "instruction_char_budget": 900,
             "instruction": instruction, "findings": findings}

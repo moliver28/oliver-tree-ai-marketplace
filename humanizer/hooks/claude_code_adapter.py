@@ -15,7 +15,7 @@ DRAFT = re.compile(r"(slack_send_message_draft|create_draft|update_draft)$")
 SITUATION = [(re.compile(r"slack"), "chat"), (re.compile(r"gmail|create_draft|update_draft|send_message|reply|forward"), "email")]
 NUDGE_RE = re.compile(r"\b(slack|notion|gmail|google docs?|superhuman|proofread|reword|rewrite|redraft)\b"
                       r"|\bdraft (a|an|the|my|this)\b|\bin my voice\b|\breply to\b", re.I)
-NUDGE = "Humanizer: apply the humanizer-voice profile (/voice) to this draft. A hook checks hard tells after."
+NUDGE = "Humanizer: apply the voice profile (/voice) to this draft."
 GW_WRITE = {"doc-append", "doc-insert", "doc-replace", "sheet-write", "sheet-append", "slide-replace"}
 
 

@@ -9,6 +9,8 @@ Epic: the plugin learns after every use, and the gate reaches Claude Code hooks.
 - Capitalization family (#240). Three case-sensitive rules flag a lowercase "i", paragraph start, and sentence start. The family is on in the chat and email situations only. Code domains and known abbreviations pass. The em dash ban now covers chat and email.
 - Claude Code hook adapter (#241). `hooks/hooks.json` wires `UserPromptSubmit`, `PreToolUse`, and `Stop` to the adapter. The nudge fires once per session. Hard tells block once per text; soft findings never block; drafts never block. Create the file `OFF` in the plugin data dir, or set `HUMANIZER_HOOKS=off`, to silence it.
 - Write read-back, capture half (#242). PostToolUse writes record one `pending.json` entry each: delivered hash, target, locator ids, and write time.
+- Default-profile slots (epic #243 appended work A). `data/default-profile.json` exposes one slot per measurable dimension: the 32 register families with counts, the situations map, the STE rules, the battery families and measures, the learn-ledger dimensions, and the 11 Wave-3 register tables as deferred slots with ruling links.
+- Token-efficiency pass (epic #243 appended work B). The hook nudge and the gate-fail preamble use shorter text with unchanged semantics. `hooks.json` drops its human-facing description key. No scan logic changes; no new model calls.
 
 ### Limits
 - The ledger keeps the newest 200 texts. It deletes older texts and their log lines.

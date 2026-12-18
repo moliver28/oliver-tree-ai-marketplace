@@ -1,5 +1,4 @@
 {
-  "description": "Humanizer gate: nudge once, block hard tells once, never block drafts.",
   "hooks": {
     "UserPromptSubmit": [
       {"hooks": [{"type": "command", "timeout": 5,

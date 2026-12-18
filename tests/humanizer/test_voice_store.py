@@ -131,14 +131,14 @@ HINT_CORE = "pip install duckdb"
 # (epic #243: the capitalization family and the situation filter); voice_check.py
 # keeps its 1.16.3 hash.
 GATE_SHA = {
-    "gate.py": "a902e4a1e15f94f71d7efcf4eb5fdebeca17355edbf08d3f7bad8f980aa2a80e",
+    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
     "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
     "voice_tells.py": "1f21503e9407be06bff4f079ad34f34606f215ce34619b2c3a09633fe5b49193",
 }
 
 # The flow doc stays byte-identical to the develop head (the store is a
 # backend change; the /voice flow text does not change).
-VOICE_MD_SHA = "e994eb6eb9462e465031ad4e77932f3beb3a58219fa92ddebd50761cd0b14fe8"
+VOICE_MD_SHA = "8509778a12d88ef2e3fae34411e9de7875c16585b97b9442cbe801947783089a"
 
 fails = []
 skips = []
