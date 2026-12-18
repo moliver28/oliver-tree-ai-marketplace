@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.21.0] - 2026-12-18
+
+### Added
+- Wave 3 register defaults (issues #228 #229 #230; per-table rulings R1/R2/R3 granted 2026-12-17; owner license-posture ruling 2026-12-17). `data/register/` ships 11 aggregate tables - 4 chat (burst/turn shape, latency + thread revival, disfluency rates, conventions), 4 interview (question stats, hedges/uncertainty, verbatim disfluency, situation vocabulary), 3 application (resume bullets, JD requirements, taxonomy coverage). Each table carries `_provenance` (ruling issue link, license line, build date, aggregate_only: true). Aggregate-only law: arrays/rates only, no corpus text ever; synthetic sources contribute zero rows; rate rows English-only per the ruling defaults; rows cited from the wave-2 aggregates name that basis in-file; the jd table is a learn-side reference target only (never a gate target); the taxonomy table ships the capped top-50 word->count rows (Brysbaert-derived-table shape); latency rows are labeled message-pair gaps, not sender-verified turns. Learn-side law: the tables are reference targets for learned profiles and per-situation bands only - the gate path never reads them (zero gate-path cost).
+- Aggregate-only contract suite `tests/humanizer/test_register_tables.py`, wired into verify.py: every table JSON-loads; `_provenance` carries the ruling issue link + a license line + the build date; readable strings outside `_provenance` are restricted to schema keys, fixed lexicon items, schema labels, source ids, and taxonomy single words; email/handle/URL/scrub-token/long-span red flags and UNC-shape strings fail; EOL-normalized sha256 pins anchor all 11 tables against silent drift.
+
+### Changed
+- Version pins move to 1.21.0 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin, the gate.py baked-in fallback) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION, and the EOL-normalized gate.py sha pin). uxr-plugin stays 0.8.4. Docs: `learned/README.md` gains the novice "Register defaults" section; `COVERAGE.md` gains the engineering per-table section; `SKILL.md` adds one pointer line; `data/PROVENANCE.md` gains the register/ ledger; `default-profile.json`'s 11 register-table slots flip from slot-deferred to landed. The contextual snapshot fixture refreshes to the pre-1.21.0 SKILL.md (the register pointer line is the release's one contiguous new block).
+
 ## [1.20.0] - 2026-12-18
 
 ### Added

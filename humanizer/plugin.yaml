@@ -1,5 +1,5 @@
 name: humanizer-voice
-version: 1.20.0
+version: 1.21.0
 description: "Learned voice profile + quiet delivery gate; user surface is the /voice command only."
 author: moliver28
 manifest_version: 2
