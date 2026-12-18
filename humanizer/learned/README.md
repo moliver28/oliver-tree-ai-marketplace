@@ -6,7 +6,15 @@ The state root follows one resolution chain (`voice_tells._resolve_learned_dir`,
 
 - `phrases.log`: append-only, zero-LLM. After each successful /voice run, the command appends one line:
   `<date>\t<verbatim user input>`. No model tokens; a shell redirect. Ships empty: the contract is
-  existence, not content.
+  existence, not content. Line-capped at 200 request lines, mirroring the delivery-ledger cap
+  (issue #248 H5): a `learn/distill_phrases.py` run over the cap rotates the log atomically to the
+  newest lines and prints one plain line.
+- `models/bge-small-en-v1.5/`: the ONNX availability-path model pair, downloaded once and
+  digest-pinned (issue #248 H8). A pre-1.20.0 cache at the legacy `HERMES_HOME/state/models` path
+  keeps working read-only; fresh installs land here. Warm-up (issue #248 H9): run the learn build
+  once after install so the model lands before any scan needs it - with Ollama down and both
+  caches absent, the first gated scan downloads inside the scan window (bounded 120 s), which
+  exceeds the adapter's 8 s hook window and fail-opens once.
 - `profile.json`: written by `learn/build_voice_profile.py` (sentence-length distribution, paragraph
   shape, punctuation frequencies, top content n-grams, opener histogram, passive/intensifier density,
   per-pattern hit rates against the gate patterns, the `function_words` Burrows' Delta profile:
@@ -380,7 +388,8 @@ and `VOICE_GATE_LOG`).
 Every gate output row carries an `instrument` object whose `learned_digests`
 field holds cheap sha256 file digests of the learned-state files a scan
 consults, keyed by file name (never by path): `voice-rules.json` (the
-runtime state file above), `voice-classifier.json`,
+runtime state file above), `rules.yaml` (the user-authored voice rules,
+1.19.0, digested whenever the file exists), `voice-classifier.json`,
 `voice-tells-vectors.json`, `voice-tells-calibration.json`, and
 `voice-centroid.json`. When none of them exists the field reads the
 literal string `none`. The digests let two scan rows prove instrument
@@ -390,3 +399,19 @@ digest and voids the pair. `embed-cache.json` is never digested: it is a
 derived cache keyed by content hash, never a state input, so its bounded
 eviction cannot look like a state change. Digests are cached per
 (path, mtime, size); an unchanged file is never re-read.
+
+## The user rules file (rules.yaml, 1.19.0, issue #247)
+
+`/voice rule add` saves the user's own voice rules here as `rules.yaml`
+(one `rules:` map; the daneel shape extended with effect
+require/avoid/rate_max, scope, level, and an optional when
+profile/situation binding). The gate reads it statelessly at scan time -
+zero model tokens - and the authoring CLI (`learn/voice_rule.py`)
+validates the schema, holds the board at 32 rules, and measures every
+rule's scan cost on a 5 KB sample before saving (over the 3.0 ms
+per-rule budget the rule is rejected; the measured ms is recorded as
+`cost_ms`). Hand-edits are read as-is: the loader re-validates each
+rule and skips an invalid one with a logged line, but a hand-edited
+pattern skips the save-time cost measurement. The file never ships and
+never commits. Full contract: `hooks/HOOKS.md`, "User-authored voice
+rules".

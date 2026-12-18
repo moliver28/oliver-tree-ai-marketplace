@@ -2,6 +2,11 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.8.4] - 2026-12-17
+
+### Changed
+- Payload hygiene (issue #245): the smoke gate moved out of the shipped payload. `scripts/smoke_test.py` now lives at the repo level as `tests/uxr/smoke_test.py`, so every end-user install ships zero QA code. The gate derives its plugin root as the repo root's `uxr-plugin/` neighbor (the old `parent.parent` derivation resolved the plugin dir and is gone with the old location). The invocation from a repo root is `python3 tests/uxr/smoke_test.py`. README and CONTRIBUTING point at the new path. A new verify.py organization-law check fails when a `test_*.py` file or a `tests/` path segment lands inside any marketplace source dir; the `brief_test.json` content template stays legal (no `.py`, no `test_` prefix, no `tests/` segment).
+
 ## [0.8.3] - 2026-12-14
 
 ### Fixed

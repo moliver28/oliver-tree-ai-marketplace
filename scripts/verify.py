@@ -209,7 +209,20 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.17.0", f"humanizer-voice is at 1.17.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback)): got {mj.get('version')}")
+        ck(mj.get("version") == "1.20.0", f"humanizer-voice is at 1.20.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence) + the linguist-promote advisory rows (issue #249: eight bench-proven measurements on the additive advisory_measures key, union law, embedded b99 bands with learned per-situation supersede, never gates) + the persistent-process serve mode (issue #250: loopback NDJSON, verdict field, adapter persistent-first with one-shot fallback, measured latency baseline) + the durability laws (issue #248: rules-layer error visibility, compile cache + 200-rule cap, format-pinned state loaders, payload-wide encoding pins with the grep gate, phrases.log 200-line rotation, the optional gate deadline, the baked-in version fallback, the learned-dir model cache + warm-up law) + the novice glossary (What each measure watches)): got {mj.get('version')}")
+        # Hermes v2 manifest shape (release #251): the yaml manifest carries
+        # top-level name/version/description and manifest_version 2. A
+        # yaml.safe_load parse asserts the shape so a regression fails here.
+        import yaml as _yaml
+        _hy = _yaml.safe_load((src / "plugin.yaml").read_text(encoding="utf-8"))
+        ck(isinstance(_hy, dict) and _hy.get("name") == "humanizer-voice"
+           and _hy.get("version") == mj.get("version")
+           and bool(str(_hy.get("description") or "").strip())
+           and _hy.get("manifest_version") == 2,
+           f"humanizer plugin.yaml Hermes v2 shape (top-level name/version/description, manifest_version 2): "
+           f"name={_hy.get('name') if isinstance(_hy, dict) else type(_hy).__name__} "
+           f"version={_hy.get('version') if isinstance(_hy, dict) else '?'} "
+           f"manifest_version={_hy.get('manifest_version') if isinstance(_hy, dict) else '?'}")
     d = mj.get("description", "")
     ck(len(d) <= 256, f"description <=256 chars for {p['name']} ({len(d)})")
     ck("'" in d and "use when the user says" in d.lower(), f"description carries human trigger phrases for {p['name']}")
@@ -975,14 +988,39 @@ if not FAST:
                                        env={**_suite_env("claude-code-adapter"),
                                             "CLAUDE_PLUGIN_DATA": str(_cap_data)})
                 ck(r_cca.returncode == 0,
-                   f"Claude Code adapter suite (11 cases: nudge once per session, deny hard tells once, "
-                   f"retry passes, drafts never block, gw writes gated, soft rows silent, kill switch): "
+                   f"Claude Code adapter suite (17 cases: nudge once per session, deny hard tells once, "
+                   f"retry passes, drafts never block, gw writes gated, soft rows silent, kill switch, "
+                   f"mute nudge silent, mute hard allow with ledger growth, mute repeat silent, "
+                   f"OFF beats mute, unknown value fails open, ledger count identical on vs mute): "
                    f"{_suite_tail(r_cca)}")
                 r_mh = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_machine_hardening.py")],
                                       capture_output=True, text=True, env=_suite_env("machine-hardening"))
                 ck(r_mh.returncode == 0,
                    f"machine-hardening suite (audit F1-F4: voice_check UTF-8 drift, atomic ledger prune under "
-                   f"two writers, corrupt phrase-ledger reset, learned-state root chain): {_suite_tail(r_mh)}")
+                   f"two writers, corrupt phrase-ledger reset, learned-state root chain; issue #248 E-L: rules-layer "
+                   f"error visibility, compile cache + 200-rule cap + wall-clock bound, format-pinned loaders, the "
+                   f"payload-wide encoding grep gate, phrases.log rotation, the gate deadline, the baked-in version "
+                   f"fallback, the learned-dir model cache + deadline download refusal): {_suite_tail(r_mh)}")
+                r_ling = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_linguist_advisory.py")],
+                                        capture_output=True, text=True, env=_suite_env("linguist-advisory"))
+                ck(r_ling.returncode == 0,
+                   f"linguist advisory suite (issue #249: per-measure band fire/hold, floors, direction, learned "
+                   f"per-situation supersede, the coordinator per-situation-only law, advisory-never-gates, "
+                   f"additive-only byte-identity, per-measure 2 ms timing pins on a 5 KB sample, the union law): "
+                   f"{_suite_tail(r_ling)}")
+                r_serve = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_serve_mode.py")],
+                                         capture_output=True, text=True, env=_suite_env("serve-mode"))
+                ck(r_serve.returncode == 0,
+                   f"serve-mode suite (issue #250: round-trip parity with the one-shot CLI, verdict exit semantics, "
+                   f"statelessness + learned-state reload on mtime change, kill switch identical, stale/dead-server "
+                   f"fail-open with one stderr line, malformed-line robustness, loopback-only bind): {_suite_tail(r_serve)}")
+                r_ur = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_user_rules.py")],
+                                      capture_output=True, text=True, env=_suite_env("user-rules"))
+                ck(r_ur.returncode == 0,
+                   f"user rules suite (authoring contract: preview/confirm/save, rejections, the 32-rule cap, the "
+                   f"cost guard; enforcement: require/avoid/rate_max, scopes, when-binding, advise advisory only, "
+                   f"fail-open, the five-line cap + overflow line, skip and exceptions, adapter OFF/mute precedence; "
+                   f"no-rules byte-identity; stdlib-only shape): {_suite_tail(r_ur)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:
@@ -1141,6 +1179,23 @@ for t in tracked:
 pyc_cruft = [t for t in tracked
              if t.endswith(".pyc") or "__pycache__" in pathlib.PurePosixPath(t).parts]
 ck(not pyc_cruft, f"no tracked __pycache__/*.pyc anywhere (zero-stub law): {pyc_cruft[:5]}")
+
+# payload hygiene (issue #245): marketplace source dirs ship whole to end
+# users, so dev tests never live inside one, tracked or not. A file on
+# disk inside any source dir fails this law when its path matches
+# (^|/)test_.*\.py$ or carries a tests/ path segment. brief_test.json is
+# a content template variant, not a test: the .py requirement keeps it
+# shipping.
+_ship_tests = []
+for _plug in json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text()).get("plugins", []):
+    _src = ROOT / str(_plug.get("source", "")).lstrip("./")
+    if not _src.is_dir():
+        continue
+    for _p in _src.rglob("*"):
+        if _p.is_file() and ("tests" in _p.parts
+                             or re.search(r"(^|/)test_.*\.py$", _p.as_posix())):
+            _ship_tests.append(_p.relative_to(ROOT).as_posix())
+ck(not _ship_tests, f"no dev tests inside marketplace source dirs (payload hygiene law): {_ship_tests[:5]}")
 
 # the humanizer learned directory is per-user runtime data: the reference
 # pool, the setup state, and every profile artifact stay user-local, never

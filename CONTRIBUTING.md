@@ -8,7 +8,7 @@ A change is accepted when all three conditions hold. First, all three gates pass
 
 ## Directory layout
 
-Top-level folders are the highest grouping. There is no grouping layer above them (organization law, MAINTENANCE.md section 12). Plugins live at the top level: `humanizer/`, `voice-gate/`, `decision-advisor/`, `uxr-plugin/`. Skill mirrors live in `business/`, `engineering/`, `hobby/`, `onboarding/`, `research/`, `voice/`, `writing/`. The verifier lives in `scripts/`; the parity harness and baselines live in `tests/`. A new top-level dir, or a new level-2 entry inside a group, requires a whitelist edit in `scripts/verify.py`. That edit is the reviewable owner-approval record.
+Top-level folders are the highest grouping. There is no grouping layer above them (organization law, MAINTENANCE.md section 12). Plugins live at the top level: `humanizer/`, `voice-gate/`, `decision-advisor/`, `uxr-plugin/`. Skill mirrors live in `business/`, `engineering/`, `hobby/`, `onboarding/`, `research/`, `voice/`, `writing/`. The verifier lives in `scripts/`; the parity harness and baselines live in `tests/`. A new top-level dir, or a new level-2 entry inside a group, requires a whitelist edit in `scripts/verify.py`. That edit is the reviewable owner-approval record. Plugin source dirs ship whole to end users. Dev tests live in repo-level tests/.
 
 ## Branch model (two lanes)
 
@@ -26,7 +26,7 @@ Top-level folders are the highest grouping. There is no grouping layer above the
 ## The three gates (three separate commands, after every commit)
 
 1. Marketplace verify: `python3 scripts/verify.py` (repo root). Exit 0 is required.
-2. Plugin smoke: `python3 uxr-plugin/scripts/smoke_test.py` (repo root). Exit 0 is required. A skip is not a fail.
+2. Plugin smoke: `python3 tests/uxr/smoke_test.py` (repo root). Exit 0 is required. A skip is not a fail.
 3. Golden parity: `python3 tests/test_parity.py` (repo root). Exit 0 is required.
 
 Run each command on its own, in this order. Do not fold the three into one wrapper. A wrapper hides which gate failed. Where the pre-commit hook is configured (`git config core.hooksPath scripts/hooks`), gate 1 also runs before each commit.

@@ -113,19 +113,19 @@ PLUGIN_JSON = PLUGIN_DIR / ".claude-plugin" / "plugin.json"
 CHANGELOG = PLUGIN_DIR / "CHANGELOG.md"
 VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 
-# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.17.0
-# (epic #243: the capitalization family and the situation filter);
-# commands/voice.md moved in 1.17.0 (/voice correct + the ledger record
-# step); voice_check.py stays byte-identical to the wave-6 base (2565f65,
-# PR #199 head).
+# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.20.0
+# (issues #249/#248/#250: the linguist advisory block, the deadline and the
+# version fallback in gate.py; the hardening H1-H4 + H8/H9 in voice_tells.py);
+# commands/voice.md moved in 1.20.0 (the "What each measure watches" glossary);
+# voice_check.py stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
+    "gate.py": "dc0be4ba162ed29432f5cb7dedda064b59843fb29601c48e16b60999ff04a388",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
-    "voice_tells.py": "5c1848e1a94991ecbeee36d3e1dfa444ba4688271b3ff144f13797b2b73f6cd5",
+    "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
-VOICE_MD_SHA = "8509778a12d88ef2e3fae34411e9de7875c16585b97b9442cbe801947783089a"
+VOICE_MD_SHA = "c08395d154e5d591ff94e27b177b55096493e7e6827a5f53a6943482965bd56f"
 
-VERSION = "1.17.0"
+VERSION = "1.20.0"
 
 fails = []
 skips = []

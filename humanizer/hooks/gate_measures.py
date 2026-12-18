@@ -419,6 +419,342 @@ def signal(r):
     return any(p[2] > 0 for p in pairs) or r["repeats"] > 0
 
 
+# ---------------- linguist advisory rows (issue #249, 1.20.0) ----------------
+# Eight bench-proven advisory measurements (FP bench 2026-12-17; linguist
+# design memo Part A + upgrades memo). Advisory ONLY - never gates, never
+# enters findings or the improvement block, never changes pass/fail.
+#
+# Band law (binding): each embedded constant is the promote table's chosen
+# band = the pooled human pool's nearest-rank b99 (FP bench 2026-12-17; the
+# bench-exact values ride in COVERAGE.md beside the FP/separation numbers).
+# A value fires strictly beyond its band. Per-situation learned bands
+# supersede the pooled constant when present (the existing band law); the
+# coordinator-openers row is the one exception in the other direction: the
+# bench pooled band is fragile (2 human docs), so that row resolves from a
+# learned per-situation band ONLY and never fires on the embedded constant.
+#
+# Union law (measured, binding): extreme tells ANTI-co-occur across contrast
+# docs (joint true positives 0-10 vs member 83-126; conjunctions zero out
+# recall). Any future multi-tell advisory row must use a UNION (any-signal)
+# rule, never a conjunction. The eight rows shipped here are single-tell
+# rows; the three opener counts share one sentence-opener pass (near-free).
+#
+# Timing (bench 2026-12-17): all 10 measures total 0.85 ms on a 5 KB sample
+# with this shared parse hoisted; heaviest is the 4-gram scan at 0.49 ms.
+# Every measure stays inside the <= 2 ms gate slice (contract-suite pins).
+
+LING_POINTER_BAND = 33.3      # per 100 sentences, fire above; 3+-run guard
+LING_MONOTONY_RUN = 4         # longest same-opener run, fire when > 4
+LING_STOCK_BAND = 22.8        # tripled 4-grams per 1000 words, fire above
+LING_TRICOLON_BAND = 2.98     # guarded tricolons per 1000 words, fire above
+LING_RHYTHM_B_BAND = -0.636   # burstiness B, fire BELOW (flat rhythm)
+LING_HEDGE_BAND = 3.96        # epistemic-modal hedges per 100 words, above
+LING_OF_BAND = 7.41           # of-tokens per 100 words, fire above
+
+LING_MIN_SENTS = 8            # rhythm floor (bench A1 mitigation)
+LING_MONOTONY_FLOOR = 3       # opener-monotony sentence floor
+LING_RATE_WORD_FLOOR = 50     # rate measures: under 50 words not evaluable
+LING_TRICOLON_WORD_FLOOR = 30 # bench m10 word floor
+
+# Bench tokenization (verbatim port; the bands were measured on this parse):
+# tokens keep possessive clitics attached, sentences are prose lines split on
+# sentence enders where a newline always ends a sentence unit, and headings,
+# list items, tables, quotes, and fenced blocks never enter the sentence set.
+LING_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:['\u2019][A-Za-z0-9]+)*")
+LING_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
+LING_TRI_RE = re.compile(
+    r"([A-Za-z][^,.!?;]{0,60}?)\s*,\s*([A-Za-z][^,.!?;]{0,60}?)"
+    r"\s*,?\s+(?:and|or)\s+([A-Za-z][^,.!?;]{0,60}?)(?=[,.!?;:]|$)")
+LING_HEADING_ITEM_RE = re.compile(r"^(#{1,6}\s|[-*+>]\s|\d+[.)]\s|\||\s*---+\s*$)")
+LING_FENCE_RE = re.compile(r"^\s*```")
+
+LING_STOPWORDS = frozenset("""a an the and or but nor so yet if then than that this these those there
+here of in on at by for with from to into over under between against before after during
+is are was were be been being am do does did have has had will would can could should may
+might must not no nor as it its it's they them their you your we our us he she his her
+i me my mine what which who whom whose when where why how all any both each few more most
+other some such only own same too very just also about above below up down out off again
+once because while until unless since after before""".split())
+
+# The shipped 58-item hedge list (voice_battery HEDGES; the bench's design
+# source) split form-based: 13 interpersonal items out, 45 epistemic-modal
+# items in (Salager-Meyer shields/approximators + Hyland judgmental/evidential
+# verbs; owned convention, lineage recorded in COVERAGE.md). The interpersonal
+# subclass separates at 1.27 and is deliberately not measured here.
+LING_HEDGES_INTERPERSONAL = frozenset(("argue arguably assume claim doubt estimate feel "
+                                       "guess indicate infer suggest suppose suspect").split())
+LING_HEDGES = frozenset(("about almost apparently appears approximately argue around assume broadly claim could doubt essentially "
+                         "estimate fairly feel frequently generally guess indicate infer largely likely mainly may maybe might "
+                         "mostly often perhaps plausibly possible possibly presumably probably quite rather relatively roughly "
+                         "seems should sometimes suggest suppose suspect tend typically uncertain unlikely usually would "
+                         "arguably somewhat nearly partially predominantly rarely seldom").split())
+LING_HEDGES_EPISTEMIC = frozenset(w for w in LING_HEDGES if w not in LING_HEDGES_INTERPERSONAL)
+
+LING_POINTER = frozenset(("this", "these", "it", "there"))
+LING_COORD = frozenset(("and", "but", "so", "or"))
+
+# Terminal-suffix classes for the tricolon shape guard (owned convention:
+# three items, equal token counts, equal terminal-suffix class of the last
+# token; the counts-only and first-word guards measured worse - upgrades memo
+# variants 6a/6b - so the original guard is the validated one).
+LING_SUFFIX_CLASSES = ("ities", "ity", "tions", "tion", "ments", "ment", "ances",
+                       "ance", "ences", "ence", "isms", "ism", "ing", "ed", "ly",
+                       "ers", "er", "ors", "or", "able", "ible", "ous", "ful",
+                       "ize", "ise", "ify", "ate", "al", "ic", "s")
+
+
+def _ling_suffix_class(w):
+    for suf in LING_SUFFIX_CLASSES:
+        if w.endswith(suf) and len(w) > len(suf) + 2:
+            return suf
+    return "none"
+
+
+def linguist_parse(text):
+    """The bench's shared parse, hoisted once per scan: (sent_units, tokens,
+    n_words) where sent_units = [(raw, toks)] over prose lines only."""
+    lines = []
+    fence = False
+    for line in text.splitlines():
+        if LING_FENCE_RE.match(line):
+            fence = not fence
+            continue
+        if fence or not line.strip() or LING_HEADING_ITEM_RE.match(line):
+            continue
+        lines.append(line)
+    sents = []
+    for line in lines:
+        for piece in LING_SENT_SPLIT.split(line.strip()):
+            toks = [t.lower() for t in LING_TOKEN_RE.findall(piece)]
+            if toks:
+                sents.append((piece, toks))
+    tokens = [t for _raw, tks in sents for t in tks]
+    return sents, tokens, len(tokens)
+
+
+def _ling_rhythm_b(sents):
+    """Goh-Barabasi burstiness B = (cv - 1) / (cv + 1) over sentence token
+    counts; None under the 8-sentence floor. Fire below the band."""
+    n = len(sents)
+    if n < LING_MIN_SENTS:
+        return None
+    lens = [len(tks) for _raw, tks in sents]
+    mean = sum(lens) / n
+    if mean == 0:
+        return None
+    var = sum((x - mean) ** 2 for x in lens) / n
+    cv = (var ** 0.5) / mean
+    return (cv - 1) / (cv + 1)
+
+
+def _ling_pointer(sents):
+    """(rate per 100 sentences, longest consecutive pointer-opener run);
+    rate None with no sentences."""
+    if not sents:
+        return None, 0
+    ops = [tks[0] for _raw, tks in sents if tks]
+    hits = sum(1 for o in ops if o in LING_POINTER)
+    best = run = 0
+    for o in ops:
+        run = run + 1 if o in LING_POINTER else 0
+        best = max(best, run)
+    return 100.0 * hits / len(ops), best
+
+
+def _ling_monotony(sents):
+    """(longest run of consecutive sentences with the same first token, that
+    opener); None under the 3-sentence floor."""
+    if len(sents) < LING_MONOTONY_FLOOR:
+        return None, ""
+    ops = [tks[0] for _raw, tks in sents if tks]
+    best = cur = 1
+    best_op = ops[0] if ops else ""
+    for i in range(1, len(ops)):
+        cur = cur + 1 if ops[i] == ops[i - 1] else 1
+        if cur > best:
+            best, best_op = cur, ops[i]
+    return best, best_op
+
+
+def _ling_stock(tokens, n_words):
+    """Distinct 4-grams at 3+ occurrences (2+ non-stopword members) per 1000
+    words, plus the top gram by count for the finding line; None under the
+    50-word floor (rate measures are not evaluable below it)."""
+    if n_words < LING_RATE_WORD_FLOOR:
+        return None, None, 0
+    counts = {}
+    for i in range(n_words - 3):
+        gram = tuple(tokens[i:i + 4])
+        if sum(1 for w in gram if w not in LING_STOPWORDS) >= 2:
+            counts[gram] = counts.get(gram, 0) + 1
+    tripled = [(c, g) for g, c in counts.items() if c >= 3]
+    if not tripled:
+        return 0.0, None, 0
+    top_c, top_g = max(tripled)
+    return 1000.0 * len(tripled) / n_words, " ".join(top_g), top_c
+
+
+def _ling_tricolon(sents, n_words):
+    """Guarded tricolons per 1000 words (three items, equal token counts,
+    equal terminal-suffix class); None under the 30-word bench floor."""
+    if n_words < LING_TRICOLON_WORD_FLOOR:
+        return None
+    hits = 0
+    for raw, _tks in sents:
+        # exact prefilters (C-speed; the regex below always needs all three
+        # shapes): a spaced and/or, and a comma whose distance to that
+        # and/or can still hold the <= 60-char middle item
+        if " and " not in raw and " or " not in raw:
+            continue
+        viable = False
+        for conj in (" and ", " or "):
+            pos = raw.find(conj)
+            while pos != -1:
+                c = raw.rfind(",", 0, pos)
+                if c != -1 and pos - c <= 64:
+                    viable = True
+                    break
+                pos = raw.find(conj, pos + 1)
+            if viable:
+                break
+        if not viable:
+            continue
+        for m in LING_TRI_RE.finditer(raw):
+            a, b, c = ([t.lower() for t in LING_TOKEN_RE.findall(m.group(i))]
+                       for i in (1, 2, 3))
+            if not (a and b and c):
+                continue
+            if not (len(a) == len(b) == len(c)):
+                continue
+            sa, sb, sc = (_ling_suffix_class(x[-1]) for x in (a, b, c))
+            if sa != sb or sb != sc:
+                continue
+            hits += 1
+    return 1000.0 * hits / n_words, hits
+
+
+def _ling_coord_rate(sents):
+    """Sentences opening And/But/So/Or per 100 sentences; None when empty."""
+    if not sents:
+        return None
+    ops = [tks[0] for _raw, tks in sents if tks]
+    hits = sum(1 for o in ops if o in LING_COORD)
+    return 100.0 * hits / len(ops)
+
+
+def _ling_hedge_epistemic(tokens, n_words):
+    """Epistemic-modal hedge tokens per 100 words; None under the 50-word
+    floor. (The bench's per-paragraph variant separated worse; the doc rate
+    is the promoted form.)"""
+    if n_words < LING_RATE_WORD_FLOOR:
+        return None
+    hits = sum(1 for t in tokens if t in LING_HEDGES_EPISTEMIC)
+    return 100.0 * hits / n_words, hits
+
+
+def _ling_of_rate(tokens, n_words):
+    """of-tokens per 100 words (the possessive family's promoted form; the
+    share statistic and the of+abstract-head variant are rejected rows)."""
+    if n_words < LING_RATE_WORD_FLOOR:
+        return None
+    hits = sum(1 for t in tokens if t == "of")
+    return 100.0 * hits / n_words, hits
+
+
+def linguist_scan(text=None, sents=None, bands=None, situation="public"):
+    """The eight promoted advisory rows (issue #249). Returns the list of
+    fired finding lines (user words, one line each, at most eight) - empty
+    when nothing fires, every floor holds, or no learned band binds the
+    coordinator row. All inputs consumed read-only; every step is stdlib
+    and fails open (a parse or band problem means an empty list, never an
+    error). Advisory only: the caller never gates on any row here.
+
+    Band resolution: embedded pooled constants apply by default; a learned
+    per-situation band "name@situation" supersedes its pooled constant when
+    present (the existing band law, AM-17 hygiene). The coordinator-openers
+    row resolves from "coordinator_openers@situation" ONLY - the pooled
+    bench band never fires it (fragile support, 2 human docs)."""
+    try:
+        if sents is None:
+            sents, tokens, n_words = linguist_parse(text or "")
+        else:
+            sents = [(s, [t.lower() for t in LING_TOKEN_RE.findall(s)])
+                     for s in sents if s.strip()]
+            tokens = [t for _r, tks in sents for t in tks]
+            n_words = len(tokens)
+        bands = bands if isinstance(bands, dict) else {}
+        out = []
+        # One sentence-opener pass feeds three counts (the union law's
+        # near-free shared scan; each row keeps its own band decision).
+        prate, prun = _ling_pointer(sents)
+        pband = bands.get("pointer_openers@%s" % situation) or bands.get("pointer_openers")
+        pthresh = pband.get("fire_above") if isinstance(pband, dict) and isinstance(
+            pband.get("fire_above"), (int, float)) else LING_POINTER_BAND
+        if prate is not None and prate > pthresh and prun >= 3:
+            n_ops = len(sents)
+            out.append("Pointer openers: %d of %d sentences open with This/It/There, "
+                       "%d in a row; name the actor instead."
+                       % (round(prate * n_ops / 100.0), n_ops, prun))
+        mrun, mopener = _ling_monotony(sents)
+        mband = bands.get("opener_monotony@%s" % situation) or bands.get("opener_monotony")
+        mthresh = mband.get("fire_above") if isinstance(mband, dict) and isinstance(
+            mband.get("fire_above"), (int, float)) else LING_MONOTONY_RUN
+        if mrun is not None and mrun > mthresh:
+            out.append("Opener monotony: %d sentences in a row start with %r; "
+                       "vary the openings." % (mrun, mopener))
+        srate, top_gram, top_c = _ling_stock(tokens, n_words)
+        sband = bands.get("stock_phrases@%s" % situation) or bands.get("stock_phrases")
+        sthresh = sband.get("fire_above") if isinstance(sband, dict) and isinstance(
+            sband.get("fire_above"), (int, float)) else LING_STOCK_BAND
+        if srate is not None and srate > sthresh and top_gram:
+            out.append("Stock phrases: %r appears %d times; keep one, "
+                       "rephrase the rest." % (top_gram, top_c))
+        tval = _ling_tricolon(sents, n_words)
+        tband = bands.get("tricolon@%s" % situation) or bands.get("tricolon")
+        tthresh = tband.get("fire_above") if isinstance(tband, dict) and isinstance(
+            tband.get("fire_above"), (int, float)) else LING_TRICOLON_BAND
+        if tval is not None and tval[0] > tthresh:
+            out.append("Tricolon: %d three-part parallel lists; keep the "
+                       "strongest, cut the rest." % tval[1])
+        b = _ling_rhythm_b(sents)
+        bband = bands.get("sentence_rhythm@%s" % situation) or bands.get("sentence_rhythm")
+        bthresh = bband.get("fire_below") if isinstance(bband, dict) and isinstance(
+            bband.get("fire_below"), (int, float)) else LING_RHYTHM_B_BAND
+        if b is not None and b < bthresh:
+            lens = [len(tks) for _r, tks in sents]
+            mean_len = int(round(sum(lens) / len(lens)))
+            out.append("Sentence rhythm flat: %d sentences hold near %d words "
+                       "each; vary the lengths." % (len(lens), mean_len))
+        cval = _ling_coord_rate(sents)
+        # Coordinator openers: per-situation learned band ONLY, never the
+        # pooled constant (fragile bench support; the memo's register dial).
+        cband = bands.get("coordinator_openers@%s" % situation)
+        cthresh = cband.get("fire_above") if isinstance(cband, dict) and isinstance(
+            cband.get("fire_above"), (int, float)) else None
+        if cval is not None and cthresh is not None and cval > cthresh:
+            n_ops = len(sents)
+            out.append("Coordinator openers: %d of %d sentences open with "
+                       "And/But/So; join the clauses differently."
+                       % (round(cval * n_ops / 100.0), n_ops))
+        hval = _ling_hedge_epistemic(tokens, n_words)
+        hband = bands.get("modal_hedging@%s" % situation) or bands.get("modal_hedging")
+        hthresh = hband.get("fire_above") if isinstance(hband, dict) and isinstance(
+            hband.get("fire_above"), (int, float)) else LING_HEDGE_BAND
+        if hval is not None and hval[0] > hthresh:
+            out.append("Modal hedging: %d hedges like may/might/perhaps per "
+                       "100 words; state the claim." % round(hval[0]))
+        oval = _ling_of_rate(tokens, n_words)
+        oband = bands.get("of_phrasing@%s" % situation) or bands.get("of_phrasing")
+        othresh = oband.get("fire_above") if isinstance(oband, dict) and isinstance(
+            oband.get("fire_above"), (int, float)) else LING_OF_BAND
+        if oval is not None and oval[0] > othresh:
+            out.append("Of-phrasing: %d of-uses per 100 words; prefer the "
+                       "possessive or direct naming." % round(oval[0]))
+        return out[:8]
+    except Exception:
+        return []  # fail-open: an advisory row problem is never a gate error
+
+
 def fmt(x, spec="%.4f"):
     """One value or the literal word absent - never a silent 0.0."""
     return "absent" if x is None else (spec % x)

@@ -170,7 +170,8 @@ finally:
     vt.LEARNED_DIR = saved_learned
 
 # B. ONNX fallback digest pin ---------------------------------------------------
-saved = {k: getattr(vt, k) for k in ("ONNX_DIR", "ONNX_BASE", "DIGESTS_PATH", "LEARNED_DIR")
+saved = {k: getattr(vt, k) for k in ("ONNX_DIR", "ONNX_BASE", "DIGESTS_PATH", "LEARNED_DIR",
+                                     "_LEGACY_ONNX_DIR")
          if hasattr(vt, k)}
 try:
     with tempfile.TemporaryDirectory() as td:
@@ -195,6 +196,9 @@ try:
             od = tdp / f"onnx-dir-{_dir_n[0]}"   # a fresh dir every section
             od.mkdir()
             vt.ONNX_DIR = od
+            # the 1.20.0 legacy-HERMES_HOME fallback must stay inside the
+            # sandbox too (a real machine cache would answer first)
+            vt._LEGACY_ONNX_DIR = tdp / f"legacy-onnx-{_dir_n[0]}" / vt.ONNX_MODEL
             return od
 
         # B1: digest match downloads and installs both files

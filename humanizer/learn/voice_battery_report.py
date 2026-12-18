@@ -274,12 +274,20 @@ def load_samples(path):
 
 def load_state():
     """The setup state files (learned/state/setup.json, voice-bands.json)
-    written by voice_setup.py; ({}, {}) when absent (fail-open)."""
+    written by voice_setup.py; ({}, {}) when absent (fail-open).
+    Forward-compat law (issue #248 H3): setup.json's loader pins
+    format_version "1.0" (absent = legacy 1.0); a present-but-different
+    version skips the file silently here (the report renderer has no
+    stderr surface) - the writer and the setup command both pin the same
+    format, so a mismatch means a foreign file, which reads as absent."""
     base = Path(os.environ.get("VOICE_LEARNED_DIR", PLUGIN_DIR / "learned")) / "state"
     out = {}
     for name in ("setup.json", "voice-bands.json"):
         try:
             data = json.loads((base / name).read_text(encoding="utf-8"))
+            if name == "setup.json" and isinstance(data, dict) \
+                    and data.get("format_version", "1.0") != "1.0":
+                data = {}
             out[name.split(".")[0]] = data if isinstance(data, dict) else {}
         except Exception:
             out[name.split(".")[0]] = {}

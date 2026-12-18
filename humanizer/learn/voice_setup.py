@@ -104,10 +104,18 @@ MEASURE_SET = vb.BATTERY_VERSION          # bumped when the battery row set grow
 
 
 def _setup_settings():
+    """The setup settings this command owns. Forward-compat law (issue #248
+    H3): the loader pins format_version "1.0" (a file without the field
+    predates it and reads as 1.0); a present-but-different version skips
+    with one honest line to stderr."""
     path = state_dir() / "setup.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
+        data = {}
+    if isinstance(data, dict) and data.get("format_version", "1.0") != "1.0":
+        print("voice-setup: setup.json loader pins format_version 1.0, file carries %r; skipped"
+              % (data.get("format_version"),), file=sys.stderr)
         data = {}
     return path, data if isinstance(data, dict) else {}
 

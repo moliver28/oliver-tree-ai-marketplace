@@ -131,14 +131,14 @@ HINT_CORE = "pip install duckdb"
 # (epic #243: the capitalization family and the situation filter); voice_check.py
 # keeps its 1.16.3 hash.
 GATE_SHA = {
-    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
+    "gate.py": "dc0be4ba162ed29432f5cb7dedda064b59843fb29601c48e16b60999ff04a388",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
-    "voice_tells.py": "5c1848e1a94991ecbeee36d3e1dfa444ba4688271b3ff144f13797b2b73f6cd5",
+    "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
 
 # The flow doc stays byte-identical to the develop head (the store is a
 # backend change; the /voice flow text does not change).
-VOICE_MD_SHA = "8509778a12d88ef2e3fae34411e9de7875c16585b97b9442cbe801947783089a"
+VOICE_MD_SHA = "c08395d154e5d591ff94e27b177b55096493e7e6827a5f53a6943482965bd56f"  # 1.20.0: the glossary section moves the doc
 
 fails = []
 skips = []
@@ -832,14 +832,14 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.17.0"},
+ck(versions == {"1.20.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.11.0 entry")
 verify_src = (eol(VERIFY_PY.read_text(encoding="utf-8"))
               if VERIFY_PY.is_file() else "")
-ck('"1.17.0"' in verify_src,
+ck('"1.20.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 with tempfile.TemporaryDirectory() as td:

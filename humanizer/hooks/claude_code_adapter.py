@@ -3,6 +3,7 @@
 Rules: pass is silent; only hard findings block; each text blocks once; drafts never block;
 soft findings (STE rows S1-S6, 'humanizer NN' rows) never block; every error exits 0.
 Kill switch: file OFF in the data dir, or HUMANIZER_HOOKS=off.
+Mute: HUMANIZER_HOOKS=mute emits nothing (deny becomes a bare allow); the ledger still records.
 Read-back (fallback only): PostToolUse writes land one pending.json entry each
 (delivered hash, target, locator ids, written_at); no background check runs."""
 import hashlib, json, os, re, shlex, subprocess, sys, time
@@ -40,8 +41,28 @@ def seen(key, name, ttl=3600, cap=200):
 
 
 def gate(text, situation):
-    """Hard instruction lines (at most 5). Empty when the gate passes or fails open."""
+    """Hard instruction lines (at most 5). Empty when the gate passes or fails open.
+    Serve mode (issue #250): the persistent scan server is tried first (health
+    ping + scan over loopback, the port file in the data dir); ANY failure -
+    absent server, dead process, malformed answer - falls back to the one-shot
+    CLI below. Without a started server this behaves byte-identically to the
+    pre-serve adapter (hooks.json timeouts unchanged; the 8 s budget bounds
+    both paths). Fail-open: a dead or broken serve process never blocks a scan."""
     if len(text.strip()) < 20:
+        return []
+    row = None
+    try:
+        import serve as vsrv  # same hooks dir; stdlib only, no scan logic
+        row = vsrv.serve_scan(text, situation, timeout=6.0)
+    except Exception:
+        row = None
+    if row is not None:
+        verdict = row.get("verdict")
+        if verdict == "off":  # kill switch answered server-side: same posture
+            return []
+        if verdict == "fail":
+            lines = [l for l in row.get("instruction", "").splitlines() if l.startswith("- ")]
+            return [l for l in lines if not SOFT.match(l)][:5]
         return []
     r = subprocess.run([sys.executable, str(HERE / "gate.py"), "--surface", "public", "--situation", situation],
                        input=text, capture_output=True, text=True, timeout=8)
@@ -158,8 +179,10 @@ def say(**kw):
 
 
 def main():
-    if (DATA / "OFF").exists() or os.environ.get("HUMANIZER_HOOKS") == "off":
+    _mode = os.environ.get("HUMANIZER_HOOKS", "")
+    if _mode == "off" or (DATA / "OFF").exists():
         return
+    mute = _mode == "mute"  # silent-but-learning (#244): outputs stop, gate + ledger keep running
     ev = json.load(sys.stdin)
     name = ev.get("hook_event_name")
     if name == "PostToolUse":
@@ -168,7 +191,7 @@ def main():
     key = lambda t: hashlib.sha256(" ".join(t.split()).encode()).hexdigest()[:16]
     if name == "UserPromptSubmit":
         p = ev.get("prompt", "")
-        if not p.startswith("/") and NUDGE_RE.search(p) and not seen(ev.get("session_id", ""), "nudged", ttl=86400, cap=50):
+        if not mute and not p.startswith("/") and NUDGE_RE.search(p) and not seen(ev.get("session_id", ""), "nudged", ttl=86400, cap=50):
             say(hookSpecificOutput={"hookEventName": name, "additionalContext": NUDGE})
     elif name == "PreToolUse":
         tool, ti = ev.get("tool_name", ""), ev.get("tool_input", {})
@@ -184,7 +207,9 @@ def main():
         hard = gate(text, sit) if text else []
         if hard and not seen(key(text), "flagged"):
             body = "Humanizer: patch these spans in place, do not rewrite the rest.\n" + "\n".join(hard)
-            if DRAFT.search(tool):
+            if mute:
+                say(hookSpecificOutput={"hookEventName": name, "permissionDecision": "allow"})
+            elif DRAFT.search(tool):
                 say(hookSpecificOutput={"hookEventName": name, "permissionDecision": "allow", "additionalContext": body})
             else:
                 say(hookSpecificOutput={"hookEventName": name, "permissionDecision": "deny",
@@ -194,7 +219,7 @@ def main():
         if 80 <= len(text) <= 20000:
             learn(text, "stop")
         hard = gate(text, "chat") if 80 <= len(text) <= 20000 else []
-        if hard and not seen(key(text), "flagged"):
+        if hard and not seen(key(text), "flagged") and not mute:
             say(decision="block", reason="Humanizer: patch these spans in place, do not rewrite the rest.\n" + "\n".join(hard))
 
 
