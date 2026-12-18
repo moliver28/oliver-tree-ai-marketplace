@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """All-local smoke gate for the uxr-plugin.
 
-Run from the repo root: ``python scripts/smoke_test.py``. The gate makes
+Run from the repo root: ``python3 tests/uxr/smoke_test.py``. The gate makes
 no network call and writes nothing (no tracker, no chat, no files) --
-scripts compute; commands write.
+scripts compute; commands write. This gate is a dev artifact at the repo
+level (issue 245): the end-user payload ships no QA code.
 
 Checks, in order:
 
@@ -37,7 +38,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+# This file lives at <repo>/tests/uxr/, so the plugin root is the repo
+# root's uxr-plugin/ neighbor -- NOT parent.parent (that resolved to the
+# plugin when the file sat in uxr-plugin/scripts/; issue 245 moved it).
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
 
 #: Minimum shipped commands and skills (check 2). Placeholder ``.gitkeep``
 #: files count until real command and skill files land; raise these floors
@@ -383,7 +387,7 @@ def check_template_dashes() -> None:
 
 
 def main() -> int:
-    print("scripts/smoke_test.py")
+    print("tests/uxr/smoke_test.py")
     checks = (
         check_versions,
         check_component_counts,
