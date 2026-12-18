@@ -173,12 +173,12 @@ LAYERS_OK = GATE is not None and CORE is not None and PRESERVE is not None
 # ---------------- text io (EOL-preserving, utf-8) ----------------
 
 def read_text(path):
-    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+    with Path(path).open("r", encoding="utf-8", errors="replace", newline="") as f:
         return f.read()
 
 
 def write_text(path, text):
-    with open(path, "w", encoding="utf-8", errors="replace", newline="") as f:
+    with Path(path).open("w", encoding="utf-8", errors="replace", newline="") as f:
         f.write(text)
 
 

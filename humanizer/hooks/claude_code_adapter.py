@@ -25,7 +25,7 @@ def seen(key, name, ttl=3600, cap=200):
     DATA.mkdir(parents=True, exist_ok=True)
     f, now = DATA / (name + ".json"), time.time()
     try:
-        with open(f, encoding="utf-8") as fh:
+        with f.open(encoding="utf-8") as fh:
             d = {k: v for k, v in json.load(fh).items() if now - v < ttl}
     except Exception:
         d = {}
@@ -34,7 +34,7 @@ def seen(key, name, ttl=3600, cap=200):
     for k in sorted(d, key=d.get)[:-cap]:
         d.pop(k)
     tmp = f.with_suffix(".json.tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with tmp.open("w", encoding="utf-8") as fh:
         json.dump(d, fh)
     os.replace(tmp, f)
     return hit
@@ -102,7 +102,7 @@ def gw_text(cmd):
 
 def last_reply(path):
     text = ""
-    for line in open(path, encoding="utf-8"):
+    for line in Path(path).open(encoding="utf-8"):
         try:
             m = json.loads(line)
         except ValueError:
