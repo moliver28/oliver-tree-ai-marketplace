@@ -68,6 +68,7 @@ import math
 import os
 import re
 import socket
+import sys
 import unicodedata
 import urllib.parse
 from datetime import datetime, timezone
@@ -79,11 +80,39 @@ PLUGIN_DIR = HERE.parent                        # <plugin>/ (learned/ lives here
 # Per-user learned artifacts: built by the learn tools + /voice, never shipped.
 # VOICE_LEARNED_DIR relocates the whole directory (tests, side-by-side installs)
 # exactly like VOICE_RULES_STATE / VOICE_GATE_LOG override their sinks.
-LEARNED_DIR = Path(os.environ.get("VOICE_LEARNED_DIR", PLUGIN_DIR / "learned"))
+_STATE_SINK_FILES = ("README.md", "phrases.log")   # the only shipped learned/ entries
+
+
+def _resolve_learned_dir(plugin_dir, environ, stderr=None):
+    """The learned-state root chain (shared with learn/edit_learning.py).
+    VOICE_LEARNED_DIR wins. Else CLAUDE_PLUGIN_DATA/learned (the harness's
+    persistent per-plugin data dir) — unless the legacy plugin-dir learned/
+    already holds state files, which keep working with one stderr note (a
+    plugin update replaces the install dir, so lost state is not recoverable).
+    Else the plugin default for non-Claude hosts. A change here moves
+    profiles, bands, calibration, the ledger, and the markers together."""
+    env = environ.get("VOICE_LEARNED_DIR")
+    if env:
+        return Path(env)
+    legacy = Path(plugin_dir) / "learned"
+    data = environ.get("CLAUDE_PLUGIN_DATA")
+    if data:
+        has_state = legacy.is_dir() and any(p.name not in _STATE_SINK_FILES
+                                            for p in legacy.iterdir())
+        if has_state:
+            print("learned state stays in the legacy plugin learned/ dir; "
+                  "move it under CLAUDE_PLUGIN_DATA/learned to survive plugin updates",
+                  file=stderr if stderr is not None else sys.stderr)
+            return legacy
+        return Path(data) / "learned"
+    return legacy
+
+
+LEARNED_DIR = _resolve_learned_dir(PLUGIN_DIR, os.environ)
 
 
 def learned_dir():
-    """Per-user learned-artifact directory (VOICE_LEARNED_DIR overrides)."""
+    """Per-user learned-artifact directory (the _resolve_learned_dir chain)."""
     return LEARNED_DIR
 
 
@@ -124,6 +153,10 @@ MAX_EMBED_CHARS = 4000            # truncate embedded prose; long docs scan per 
 # ---------------- REGEX LAYER ----------------
 # (pattern, label). All case-insensitive except nothing here requires case.
 PATTERNS = [
+    # capitalization family: sentence case. ON only where a situation lists "capitalization".
+    (r"(?-i:(?<![\w'’./\-\"“(\[])i(?:['’](?:m|ll|ve|d))?(?![\w.\-\"”)\]]))", "capitalization (write 'I')"),
+    (r"(?-i:(?:\A|\n[ \t]*\n)[ \t]*[a-z][a-z']*\b)", "capitalization (paragraph starts lowercase)"),
+    (r"(?-i:(?<=[.!?]\s)(?<!e\.g\.\s)(?<!i\.e\.\s)(?<!etc\.\s)(?<!vs\.\s)(?<!Dr\.\s)(?<!Mr\.\s)(?<!Ms\.\s)(?<!\b[A-Za-z]\.\s)[a-z][a-z']*\b)", "capitalization (sentence starts lowercase)"),
     (r"\u2014", "em dash (U+2014): use comma, period, colon or parentheses"),
     (r"\s--\s", "spaced double hyphen used as a dash"),
     # negative parallelism: "It's not just X (that)... it's Y", "not merely A but B"
@@ -1213,7 +1246,7 @@ def _family(hit):
         return " ".join(head.split()[:2])  # e.g. 'humanizer 22'
     for kw in ("banned", "resume-slop", "chatbot", "signpost", "filler",
                "blog cliché", "persuasive", "negative parallelism", "copula",
-               "reassurance", "slop", "voice ban", "daneel"):
+               "reassurance", "slop", "voice ban", "daneel", "capitalization"):
         if head.startswith(kw):
             return kw
     return head
@@ -1231,12 +1264,12 @@ SITUATIONS = {
                     "humanizer 27", "humanizer 28", "humanizer 32", "humanizer 33",
                     "humanizer 34", "chatbot", "filler", "signpost",
                     "persuasive", "negative parallelism", "reassurance",
-                    "sycophancy", "voice ban"]},
+                    "sycophancy", "voice ban", "capitalization", "em dash"]},
     # Email: conduct + artifact families on; markdown-formatting families off.
     "email": {"on": ["daneel", "humanizer 12", "humanizer 22", "humanizer 25",
                      "humanizer 27", "humanizer 28", "humanizer 32", "humanizer 33",
                      "humanizer 34", "chatbot", "filler", "signpost", "persuasive",
-                     "negative parallelism", "reassurance", "voice ban"]},
+                     "negative parallelism", "reassurance", "voice ban", "capitalization", "em dash"]},
 }
 
 def situation_filter(hits, situation="public"):
@@ -1247,7 +1280,7 @@ def situation_filter(hits, situation="public"):
     if spec is None:
         raise KeyError(f"unknown situation {situation!r}; known: {sorted(SITUATIONS)}")
     if spec == "all":
-        return list(hits)
+        return [h for h in hits if _family(h) != "capitalization"]
     on = set(spec["on"])
     return [h for h in hits if _family(h) in on]
 

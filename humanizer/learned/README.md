@@ -2,6 +2,8 @@
 
 Everything in this directory is built at runtime by the learn tools or the /voice command; nothing here is a shipped payload except this README and the empty phrase sink.
 
+The state root follows one resolution chain (`voice_tells._resolve_learned_dir`, shared with `learn/edit_learning.py`): `VOICE_LEARNED_DIR` wins. Next comes `CLAUDE_PLUGIN_DATA/learned`, the harness's persistent per-plugin data dir. A legacy plugin-dir `learned/` that already holds state keeps working, with one stderr note. A plugin update replaces the install dir, so new state lands in persistent storage; move legacy state under `CLAUDE_PLUGIN_DATA/learned` once to keep it.
+
 - `phrases.log`: append-only, zero-LLM. After each successful /voice run, the command appends one line:
   `<date>\t<verbatim user input>`. No model tokens; a shell redirect. Ships empty: the contract is
   existence, not content.

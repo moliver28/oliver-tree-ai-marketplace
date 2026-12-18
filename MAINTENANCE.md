@@ -46,7 +46,7 @@ Pass = zero tokens delivered to the model. Fail = one repair contract that names
 
 ## 7 (renumber 11). Issue law
 
-Anything not implemented NOW becomes a GitHub issue with a scope tag (`provenance`, `onnx`, `detection-thresholds`, `de-personalization`, `descriptions`, `auto-update`) and acceptance criteria. Unimplemented intentions do not live in prose only.
+Anything not implemented NOW becomes a GitHub issue with a scope tag (`provenance`, `onnx`, `detection-thresholds`, `de-personalization`, `descriptions`, `auto-update`, `capture-loop`, `situation-rules`, `hook-adapter`) and acceptance criteria. Unimplemented intentions do not live in prose only.
 
 ## 12. Organization law (flatten + grouping cap; issue #8, MO ruling 2026-11-17)
 

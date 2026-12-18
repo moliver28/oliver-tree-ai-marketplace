@@ -104,13 +104,13 @@ FIXTURE_SKILL = HERE / "fixtures" / "default_flow_skill.md"
 DISCLOSURE = ("Contextual review: this step sends the draft text to "
               "the session model provider.")
 
-# EOL-normalized sha256 pins: gate.py moved in wave 6 (the advisory_lines
-# key); voice_check.py and voice_tells.py stay byte-identical to the wave-6
-# base (2565f65, PR #199 head).
+# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.17.0
+# (epic #243: the capitalization family and the situation filter); voice_check.py
+# stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b6a5067046df594cdbb7a86320c7a999afdc4ede5af09ebeabc310cbae6c5154",
-    "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
-    "voice_tells.py": "5d3d3fbe60af1ac29cc806b720f3572c6a5c3f70d720313142af9847f3f97984",
+    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
+    "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
+    "voice_tells.py": "5c1848e1a94991ecbeee36d3e1dfa444ba4688271b3ff144f13797b2b73f6cd5",
 }
 
 fails = []
