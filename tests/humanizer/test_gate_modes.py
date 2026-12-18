@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory() as td:
        "warn: the clean text exits 0 under unset/warn/improve/unknown")
     ck(len(set(outs.values())) == 1
        and outs[None] == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.18.0", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.19.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}, '
            '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as td:
            "skip: value reads case-insensitively with spaces dropped")
         ck(r_low.returncode == 0 and r_low.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-               '"instrument": {"ruleset_version": "1.18.0", "battery_version": "1.3.0", '
+               '"instrument": {"ruleset_version": "1.19.0", "battery_version": "1.3.0", '
                '"learned_digests": "none", "surface": "public", "situation": "public", '
                '"profile": "public"}, '
                '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '

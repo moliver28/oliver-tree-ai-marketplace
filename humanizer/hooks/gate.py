@@ -67,6 +67,25 @@ Contract (token economy):
   registered family is a config error (one stderr line, exit 2). No default
   exceptions ship: the mechanism only. voice_check.py ignores this key: the
   render-marker contract is not waivable by the exceptions file.
+- USER RULES (issue #247; 1.19.0): the user's own learned/rules.yaml,
+  authored in words via /voice rule add (ONE authoring model pass), is
+  evaluated here deterministically (hooks/user_rules.py) - zero per-scan
+  model tokens. require = every unit in scope must match (misses report
+  first 3 + one count line); avoid = the daneel behavior (one finding per
+  rule); rate_max = count per scope unit, one finding on breach. Scopes:
+  line_item (markdown bullet/numbered items), sentence, paragraph,
+  document. level block joins the hard-finding law (user block lines cap
+  at five, then one "+N more (see /voice rule list)" line); level advise
+  never gates (additive "user_rules_advise" JSON key only). A rule's own
+  "when" binding (profile, situation) is its filter; the layer runs after
+  the situation table on purpose. Fail-open: an invalid rule is skipped
+  (logged), an unreadable rules file turns the layer off, and with no
+  rules file every row is byte-identical to the pre-1.19.0 gate. The
+  rules.yaml digest rides learned_digests when the file exists, so a rule
+  change between paired scans voids the pair. Precedence (#244
+  semantics): HUMANIZER_HOOKS=off / the OFF file stop the adapter before
+  any scan incl. user rules; mute lets the scan run and record while a
+  user-rule deny becomes a bare allow.
 - INSTRUMENT STAMP (finding AM-15; 1.13.0): every scan output row (pass, fail,
   skip) carries an additive "instrument" object: ruleset_version (the plugin
   manifest version, the shipped rule set's version), battery_version (the
@@ -180,6 +199,18 @@ try:
 except Exception:
     _TELLS_OK = False
 
+# User-authored voice rules layer (issue #247, 1.19.0): hooks/user_rules.py
+# loads + evaluates the user's learned/rules.yaml. Fail-open like every
+# layer: an unloadable module turns the layer off, never a gate error.
+_uspec = importlib.util.spec_from_file_location(
+    "user_rules", os.path.join(_HERE, "user_rules.py"))
+urules = importlib.util.module_from_spec(_uspec)
+try:
+    _uspec.loader.exec_module(urules)
+    _URULES_OK = True
+except Exception:
+    _URULES_OK = False
+
 # One line per break, at most 7 reported lines: the short-text A/B wave
 # (k=40, raw 0/40 -> final 13/40) showed family grouping named one break per
 # family per pass while the failing L2 drafts carry 6-11 breaks, so two
@@ -279,7 +310,10 @@ def _registered_families():
     no stable family id: they are not addressable by name, and only the
     'all' catch-all suppresses them."""
     fams = {"S1", "S2", "S3", "S4", "S5", "S6", "battery marker", "daneel",
-            "humanizer 11", "humanizer 35"}
+            "humanizer 11", "humanizer 35",
+            # the user-authored voice rules layer (issue #247): the finding
+            # family and the +N overflow line
+            "user rule", "user rules"}
     if _TELLS_OK:
         try:
             for _rx, label in tells.effective_rules().get("patterns") or []:
@@ -417,6 +451,7 @@ def _learned_digests():
     if not _TELLS_OK:
         return {}
     named = [("voice-rules.json", tells.state_path()),
+             ("rules.yaml", tells.learned_dir() / "rules.yaml"),
              ("voice-classifier.json", tells.learned_dir() / "voice-classifier.json"),
              ("voice-tells-vectors.json", tells.CACHE_PATH),
              ("voice-tells-vectors.json", tells.LEGACY_VEC_PATH),
@@ -570,6 +605,8 @@ FIX_HINT = (
     ("humanizer 17", "Lowercase the heading words (sentence case) except the first."),
     ("humanizer 18", "Delete the emoji."),
     ("humanizer 12", "List the real items instead of the from-X-to-Y sweep."),
+    ("user rules: +", "See /voice rule list for the remaining user-rule findings."),
+    ("user rule", "Patch per the user's stated rule; the message names the repair."),
     ("daneel", "Patch per the stated voice rule; the message names the repair."),
 )
 
@@ -1033,6 +1070,33 @@ def main():
             print(f"usage: {e.args[0]}", file=sys.stderr)
             return 2
         advisory["situation"] = situation
+    # User-authored voice rules (issue #247, 1.19.0): the user's own
+    # learned/rules.yaml evaluated deterministically (hooks/user_rules.py;
+    # zero per-scan model tokens - the model ran once at authoring time).
+    # The layer sits AFTER the situation filter on purpose: a rule's own
+    # `when` binding (profile, situation) is its filter, not the family
+    # table, so a chat/email scan cannot silently drop a user rule. Block
+    # lines join the hits here (before the skip branch and the exceptions
+    # partition: skip counts them, exceptions can suppress them); advise
+    # rows ride the additive "user_rules_advise" JSON key and never gate.
+    # Fail-open: any layer error is logged and changes nothing; with no
+    # rules file every row stays byte-identical to the pre-1.19.0 gate.
+    if _URULES_OK:
+        try:
+            _ur = urules.evaluate(
+                urules.load_rules(tells.learned_dir(),
+                                  lambda reason: _log_gate(
+                                      "user_rule_skip", {"reason": reason})),
+                raw, profile, situation)
+            if _ur["block"]:
+                hits = list(hits) + _ur["block"]
+            if _ur["advise"]:
+                advisory["user_rules_advise"] = _ur["advise"]
+        except Exception as _ure:
+            try:
+                _log_gate("user_rule_error", str(_ure)[:120])
+            except Exception:
+                pass
     # The four-scan measure set (1.16.0, Task A): politeness depth 2,
     # adjacent-pair overlap, MATTR-50 drop, concreteness - one additive
     # advisory key "measures" on every row (pass, fail, skip). The scans

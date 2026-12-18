@@ -1246,7 +1246,11 @@ def _family(hit):
         return " ".join(head.split()[:2])  # e.g. 'humanizer 22'
     for kw in ("banned", "resume-slop", "chatbot", "signpost", "filler",
                "blog cliché", "persuasive", "negative parallelism", "copula",
-               "reassurance", "slop", "voice ban", "daneel", "capitalization"):
+               "reassurance", "slop", "voice ban", "daneel", "capitalization",
+               # the user-authored voice rules layer (issue #247): finding
+               # family first, then the +N overflow line ("user rules" must
+               # match before the "user rule" prefix does)
+               "user rules", "user rule"):
         if head.startswith(kw):
             return kw
     return head
