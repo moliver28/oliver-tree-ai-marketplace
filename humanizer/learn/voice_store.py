@@ -822,8 +822,10 @@ def merge(ref_dir=None):
         merged_meas = sorted(set(lm) | set(mm))
         merged_pools = sorted(set(lp) | set(mp))
         db.execute("BEGIN TRANSACTION")
-        for table in MIRROR_TABLES:
-            db.execute("DELETE FROM %s" % table)
+        db.execute("DELETE FROM pools")
+        db.execute("DELETE FROM documents")
+        db.execute("DELETE FROM measures")
+        db.execute("DELETE FROM battery_rows")
         _executemany(db, "INSERT INTO documents VALUES "
                          "(?, ?, ?, ?, ?, ?, ?, ?)", merged_docs)
         _executemany(db, "INSERT INTO battery_rows VALUES (?, ?, ?, ?)",

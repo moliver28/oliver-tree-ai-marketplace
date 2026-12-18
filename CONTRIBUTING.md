@@ -55,6 +55,20 @@ CI arms this gate only on `develop` into `main` PRs. Ordinary pushes run the bas
 
 Mimosa keeps the local scan ledger under `.mimosa/` (machine-local, gitignored). Disclose findings honestly: record them, never suppress them, never edit the ledger to force a pass. Never bypass a gate: `--no-verify` is banned. Agent-authored work says so in the PR body.
 
+## Known failure modes (do not repeat)
+
+Lessons from the 2026-12-17/18 CI and review incidents, restated so every agent meets them before the first red gate does:
+
+1. Never `git add -A` or `git add .`. Stage explicit paths only; a sweep once shipped an install-profile artifact into a release branch.
+2. Never run plugin_doctor or any install-profile tool against the repo tree. A linked worktree's `.git`-is-a-file defeats doctor's clone guard; the tree then loses shipped files while `git status` stays clean. Selftest-bearing gates run from the main checkout, detached at the branch head.
+3. A red `verify.py` with "15 failure(s)" and empty child output is a PATH miss, not a code failure: bare `python3` must resolve (prepend the shim dir), then re-run once before diagnosing content.
+4. Pin `encoding="utf-8"` on every payload file read/write; the contract suite greps for bare calls and fails on them.
+5. Parameterize or literalize SQL: never build query text with `%`/f-string/format on variables, not even over a module-level table-name tuple. Table names come from fixed code constants and appear as literal statements.
+6. Prefer `Path.open()`/`Path.write_text()` over the builtin `open(<dynamic path>)` in payload code; the scanner flags the builtin-on-dynamic class and blocks commits while any high finding stands.
+7. Keep shipped file bytes stable when a release claims "byte-identical"; regenerate hash-pinned goldens in the same PR when code really changes, and never edit a golden to force a pass.
+8. PR bodies carry the `Closes #N` lines for every issue they close (develop is the default branch; that is what closes issues at merge).
+9. Never claim security-clean. Scanner findings are disclosed and dispositioned in the PR body, never suppressed.
+
 ## Requires owner action (GitHub settings, not code)
 
 1. Protect `main`: require pull requests and green `marketplace-verify` CI.
