@@ -104,13 +104,13 @@ FIXTURE_SKILL = HERE / "fixtures" / "default_flow_skill.md"
 DISCLOSURE = ("Contextual review: this step sends the draft text to "
               "the session model provider.")
 
-# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.17.0
-# (epic #243: the capitalization family and the situation filter); voice_check.py
-# stays byte-identical to the wave-6 base (2565f65, PR #199 head).
+# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.20.0
+# (issues #249/#248/#250); voice_check.py stays byte-identical to the wave-6
+# base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "803f7db5f406976d9a7525f10a695c255e2ffd64b8617dff81ec1dafbdf7a372",
+    "gate.py": "dc0be4ba162ed29432f5cb7dedda064b59843fb29601c48e16b60999ff04a388",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
-    "voice_tells.py": "58a8b3743bc585ce8d8d32a4a97e849e98cf76eddc5e13990a3f086066360657",
+    "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
 
 fails = []
@@ -383,41 +383,65 @@ with tempfile.TemporaryDirectory() as td:
            "canonical order", "no artifact")
 
 # D. off by default; the default flow unchanged ------------------------------------------
+# Snapshot law, restated for 1.20.0 (issue #249): each doc's delta vs its
+# pre-1.20.0 snapshot fixture is exactly one contiguous block - voice.md's
+# novice glossary section ("## What each measure watches", a multi-line
+# block appended at EOF) and SKILL.md's one pointer line. The contextual
+# review surface keeps its own law: exactly one contiguous sub-bullet
+# line, with no contextual token leaking outside it.
 ck(FIXTURE_VOICE.is_file() and FIXTURE_SKILL.is_file(),
    "default: the pre-change snapshot fixtures exist")
 voice_text = eol(VOICE_MD.read_text(encoding="utf-8"))
 skill_text = eol(SKILL_MD.read_text(encoding="utf-8"))
-vlines, vhits = strip_block(voice_text, "   - `/voice --contextual-review")
-slines, shits = strip_block(skill_text, "- `/voice --contextual-review")
-ck(len(vhits) == 1,
-   "default: commands/voice.md adds exactly one contiguous sub-bullet",
-   str(vhits))
-ck(len(shits) == 1,
-   "default: SKILL.md adds exactly one contiguous bullet", str(shits))
-if vhits:
-    got = "\n".join(vlines[:vhits[0]] + vlines[vhits[0] + 1:])
+
+
+def strip_range(text, start_marker):
+    """Remove the contiguous block from the marker line through EOF (the
+    glossary section is the doc's tail block)."""
+    lines = eol(text).split("\n")
+    hits = [i for i, ln in enumerate(lines)
+            if ln.lstrip().startswith(start_marker.lstrip())]
+    return (lines[:hits[0]] if hits else lines), hits
+
+
+vlines_g, ghits = strip_range(voice_text, "## What each measure watches")
+ck(len(ghits) == 1,
+   "default: commands/voice.md adds exactly one contiguous glossary block",
+   str(ghits))
+if ghits:
+    got = "\n".join(vlines_g)
     want = eol(FIXTURE_VOICE.read_text(encoding="utf-8"))
     ck(got == want,
-       "default: voice.md outside the new sub-bullet is byte-identical "
+       "default: voice.md outside the glossary block is byte-identical "
        "to the snapshot",
        f"len got={len(got)} want={len(want)}")
+slines, shits = strip_block(skill_text, "- Every measurement the gate names is taught")
+ck(len(shits) == 1,
+   "default: SKILL.md adds exactly one contiguous pointer line", str(shits))
 if shits:
     got = "\n".join(slines[:shits[0]] + slines[shits[0] + 1:])
     got = re.sub(r"(?m)^version: .*$", "version: X", got)
     want = re.sub(r"(?m)^version: .*$", "version: X",
                   eol(FIXTURE_SKILL.read_text(encoding="utf-8")))
     ck(got == want,
-       "default: SKILL.md outside the new bullet is byte-identical to "
+       "default: SKILL.md outside the pointer line is byte-identical to "
        "the snapshot (the frontmatter version line normalized)",
        f"len got={len(got)} want={len(want)}")
+vlines_c, vhits = strip_block(voice_text, "   - `/voice --contextual-review")
+slines_c, shits_c = strip_block(skill_text, "- `/voice --contextual-review")
+ck(len(vhits) == 1,
+   "default: commands/voice.md keeps exactly one contiguous contextual sub-bullet",
+   str(vhits))
+ck(len(shits_c) == 1,
+   "default: SKILL.md keeps exactly one contiguous contextual bullet", str(shits_c))
 for name, text in [("commands/voice.md", voice_text), ("SKILL.md", skill_text)]:
     ck(text.count(DISCLOSURE) == 1,
        f"default: the disclosure line appears exactly once in {name}",
        str(text.count(DISCLOSURE)))
     outside = "\n".join(ln for i, ln in enumerate(
-        (vlines if name == "commands/voice.md" else slines))
-        if (vhits if name == "commands/voice.md" else shits)
-        and i != (vhits if name == "commands/voice.md" else shits)[0])
+        (vlines_c if name == "commands/voice.md" else slines_c))
+        if (vhits if name == "commands/voice.md" else shits_c)
+        and i != (vhits if name == "commands/voice.md" else shits_c)[0])
     for token in ["contextual-review", "contextual_notes",
                   "Contextual review:"]:
         ck(token not in outside,

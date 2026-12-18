@@ -6,7 +6,15 @@ The state root follows one resolution chain (`voice_tells._resolve_learned_dir`,
 
 - `phrases.log`: append-only, zero-LLM. After each successful /voice run, the command appends one line:
   `<date>\t<verbatim user input>`. No model tokens; a shell redirect. Ships empty: the contract is
-  existence, not content.
+  existence, not content. Line-capped at 200 request lines, mirroring the delivery-ledger cap
+  (issue #248 H5): a `learn/distill_phrases.py` run over the cap rotates the log atomically to the
+  newest lines and prints one plain line.
+- `models/bge-small-en-v1.5/`: the ONNX availability-path model pair, downloaded once and
+  digest-pinned (issue #248 H8). A pre-1.20.0 cache at the legacy `HERMES_HOME/state/models` path
+  keeps working read-only; fresh installs land here. Warm-up (issue #248 H9): run the learn build
+  once after install so the model lands before any scan needs it - with Ollama down and both
+  caches absent, the first gated scan downloads inside the scan window (bounded 120 s), which
+  exceeds the adapter's 8 s hook window and fail-opens once.
 - `profile.json`: written by `learn/build_voice_profile.py` (sentence-length distribution, paragraph
   shape, punctuation frequencies, top content n-grams, opener histogram, passive/intensifier density,
   per-pattern hit rates against the gate patterns, the `function_words` Burrows' Delta profile:

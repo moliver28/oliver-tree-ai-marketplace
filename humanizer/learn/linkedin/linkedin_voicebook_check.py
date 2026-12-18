@@ -585,7 +585,7 @@ def main():
     log_path = Path(a.log)
     entries = []
     if log_path.exists():
-        for line in log_path.read_text().splitlines():
+        for line in log_path.read_text(encoding="utf-8").splitlines():  # H4: encoding pinned
             try:
                 entries.append(json.loads(line))
             except Exception:
