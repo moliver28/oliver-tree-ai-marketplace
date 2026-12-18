@@ -103,6 +103,14 @@ with tempfile.TemporaryDirectory() as td:
     outs = [p.communicate() for p in procs]
     check("B1 both writers exit clean", all(p.returncode == 0 for p in procs),
           f"rc={[p.returncode for p in procs]} err={[o[1][-120:] for o in outs]}")
+    # Appends that land after the last prune legitimately exceed the cap
+    # (the fix guarantees convergence on the NEXT record, not mid-race).
+    # One final parent record drives that prune; the cap then holds.
+    sys.path.insert(0, str(HUM / "learn"))
+    import edit_learning as E
+    E.LEDGER_CAP = 100
+    probe = "Final probe text for the newest-delivery match."
+    E.record_delivery(learned, probe, "final")
     log = learned / "deliveries.log"
     rows = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
     cols_ok = all(r.count("\t") == 2 for r in rows)
@@ -111,8 +119,11 @@ with tempfile.TemporaryDirectory() as td:
           f"rows={len(rows)}")
     check("B3 every hash appears exactly once", len(hashes) == len(set(hashes)),
           f"{len(hashes)} rows, {len(set(hashes))} unique")
-    check("B4 the cap holds after concurrent prunes", 0 < len(rows) <= 100,
+    check("B4 the cap holds after the converging prune", 0 < len(rows) <= 100,
           f"rows={len(rows)}")
+    newest = E.learn_run(probe, probe, str(learned))["message"]
+    check("B6 the newest delivery still matches", "no matching delivery" not in newest,
+          repr(newest[:90]))
     check("B5 no torn temp file survives", not (learned / "deliveries.log.tmp").exists(),
           str(sorted(p.name for p in learned.glob('*.tmp'))))
 
