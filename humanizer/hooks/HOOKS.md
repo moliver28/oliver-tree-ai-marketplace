@@ -173,13 +173,21 @@ the installing user's learned profile, not by anything hard-coded here:
   of the resolved source path, first 16 hex>.voice-pass` (the `VOICE_LEARNED_DIR`
   chain moves the learned dir; the marker content stays one UTC ISO timestamp
   line). The same function computes the path for the consumer; a failing scan
-  removes the marker it owns.
+  removes the marker it owns. The learned dir itself resolves through one
+  chain (`voice_tells._resolve_learned_dir`, shared with the learn tools):
+  `VOICE_LEARNED_DIR`, then `CLAUDE_PLUGIN_DATA/learned` (persistent across
+  plugin updates), then a legacy plugin-dir `learned/` with existing state
+  (kept, one stderr note), then the plugin default.
 - **Delegation briefs**: when a task touches public prose, the adapter appends
   the enforcement contract (scan before writing or rendering) to the brief.
 
 Every fire logs JSONL events (block/pass/render_block/state_load/state_skip and
 the vector-layer events) to the platform's log sink. Fail-open posture is
 unchanged: a scan error delivers, never blocks.
+
+## Claude Code adapter
+
+`hooks/claude_code_adapter.py` wires the gate into Claude Code through `hooks/hooks.json`. It adds no scan logic. Pass is silent. Only hard findings block. Each text blocks once. Drafts never block. Rows S1 to S6 and `humanizer NN` never block. State (seen hashes, nudged sessions) lives in `${CLAUDE_PLUGIN_DATA}`. Create the file `OFF` there, or set `HUMANIZER_HOOKS=off`, to silence the adapter. Every error exits 0.
 
 ## Passive harvest (wave G6, consent-gated, default OFF)
 

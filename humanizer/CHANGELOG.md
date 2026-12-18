@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.17.0] - 2026-12-17
+
+Epic: the plugin learns after every use, and the gate reaches Claude Code hooks.
+
+### Added
+- Delivery ledger (#239). Every delivered or gated text lands in the ledger. `/voice correct` lists the last five and confirms one correction flow. Two distinct edits that remove one phrase promote it to a learned rule. `edit_learning.py` gains `--record`, `--list`, `--candidates`, `--learn`, and `--ban`.
+- Capitalization family (#240). Three case-sensitive rules flag a lowercase "i", paragraph start, and sentence start. The family is on in the chat and email situations only. Code domains and known abbreviations pass. The em dash ban now covers chat and email.
+- Claude Code hook adapter (#241). `hooks/hooks.json` wires `UserPromptSubmit`, `PreToolUse`, and `Stop` to the adapter. The nudge fires once per session. Hard tells block once per text; soft findings never block; drafts never block. Create the file `OFF` in the plugin data dir, or set `HUMANIZER_HOOKS=off`, to silence it.
+- Write read-back, capture half (#242). PostToolUse writes record one `pending.json` entry each: delivered hash, target, locator ids, and write time.
+- Default-profile slots (epic #243 appended work A). `data/default-profile.json` exposes one slot per measurable dimension: the 32 register families with counts, the situations map, the STE rules, the battery families and measures, the learn-ledger dimensions, and the 11 Wave-3 register tables as deferred slots with ruling links.
+- Token-efficiency pass (epic #243 appended work B). The hook nudge and the gate-fail preamble use shorter text with unchanged semantics. `hooks.json` drops its human-facing description key. No scan logic changes; no new model calls.
+
+### Limits
+- The ledger keeps the newest 200 texts. It deletes older texts and their log lines.
+- Corrections need a recorded text. Text the plugin never saw cannot be corrected; `--ban` works for any phrase.
+- Capitalization is on in chat and email only. Other situations are unchanged.
+- The read-back check is on-demand fallback only. The connector spike did not run, and no automatic check ships in this release.
+
 ## [1.16.3] - 2026-12-17
 
 Test-suite hygiene release; no payload change, no rule or scan output moves.

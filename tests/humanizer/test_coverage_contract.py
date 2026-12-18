@@ -76,7 +76,7 @@ ck(resolved == len(pointers) and len(pointers) >= 40,
 
 # --- B. mutation determinism on a temp-root copy -----------------------------
 fams = cc.compiled_families(vt)
-ck(len(fams) == 31 and sum(fams.values()) == len(vt.PATTERNS),
+ck(len(fams) == 32 and sum(fams.values()) == len(vt.PATTERNS),
    f"the checker groups the register with the shipped _family() classifier "
    f"({len(fams)} families, {sum(fams.values())} patterns)")
 
@@ -157,10 +157,10 @@ with tempfile.TemporaryDirectory() as td:
 
     _mutation(
         "count-drift",
-        "- Compiled register patterns: 98 (ninety-eight)",
-        "- Compiled register patterns: 97 (ninety-seven)",
-        ["coverage contract count drift: Compiled register patterns says 97, "
-         "compiled state is 98"])
+        "- Compiled register patterns: 101 (one hundred one)",
+        "- Compiled register patterns: 100 (one hundred)",
+        ["coverage contract count drift: Compiled register patterns says 100, "
+         "compiled state is 101"])
 
     _mutation(
         "pointer-break",

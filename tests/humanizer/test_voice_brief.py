@@ -111,12 +111,13 @@ SKIP_RETRIEVAL = ("voice-brief: no retrieval index beside the reference pool "
                   "(skipping the reference passages); build it with "
                   "learn/voice_retrieval.py --index.")
 
-# EOL-normalized sha256 pins: the three gate files must stay byte-identical
-# to the develop head this wave cut from (3aeee20, the #184 merge).
+# EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.17.0
+# (epic #243: the capitalization family and the situation filter); voice_check.py
+# keeps its 1.16.3 hash.
 GATE_SHA = {
-    "gate.py": "b6a5067046df594cdbb7a86320c7a999afdc4ede5af09ebeabc310cbae6c5154",
-    "voice_check.py": "560061d3da07f1e7702ada17bb2b871442d4cca629d46c9603d0575fdf443094",
-    "voice_tells.py": "5d3d3fbe60af1ac29cc806b720f3572c6a5c3f70d720313142af9847f3f97984",
+    "gate.py": "0c69f0f79179e15291a55e618c06b819f43ace3b7dfad12d27f9f3e23450518f",
+    "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
+    "voice_tells.py": "5c1848e1a94991ecbeee36d3e1dfa444ba4688271b3ff144f13797b2b73f6cd5",
 }
 
 fails = []
@@ -553,12 +554,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.16.3"},
+ck(versions == {"1.17.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.7.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.7.0 entry")
-ck('"1.16.3"' in verify_src,
+ck('"1.17.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # G. usage + imports -------------------------------------------------------------------

@@ -1023,8 +1023,10 @@ def main():
             dom.update({h: tells.domain_class(pos, domains) for h, pos in daneel})
     except Exception:
         pass
+    if domains is not None:
+        hits = [h for h in hits if not (tells._family(h) == "capitalization" and dom.get(h) == "code")]
     advisory = {}
-    if situation != "public":
+    if situation != "public" or any(tells._family(h) == "capitalization" for h in hits):
         try:
             hits = tells.situation_filter(hits, situation)
         except KeyError as e:
@@ -1118,8 +1120,8 @@ def main():
     lines = [fix_line(h, dom.get(h)) + (" [suppressed]" if h in sup_keys else "")
              for h in reported]
     instruction = (
-        "REPAIR, DO NOT REWRITE. Each line below names one rule break with its nearby context. "
-        "Patch that phrase in place; keep voice, length, and all other text identical. "
+        "REPAIR, DO NOT REWRITE. "
+        "Patch each named break in place; keep voice, length, and all other text identical. "
         "Do not paste the full text back unless the surface forces one final copy.\n"
         + "\n".join(lines))
     out = {

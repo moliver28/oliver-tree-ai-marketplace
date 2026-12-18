@@ -161,7 +161,7 @@ FAMILY_TIER = {
     # tier 3: surface typography
     "em dash": 3, "spaced double hyphen used as a dash": 3,
     "humanizer 16": 3, "humanizer 17": 3, "humanizer 18": 3,
-    "humanizer 19": 3,
+    "humanizer 19": 3, "capitalization": 3,
 }
 
 # ---- the family-to-battery-row map (documented, partial by design) ----

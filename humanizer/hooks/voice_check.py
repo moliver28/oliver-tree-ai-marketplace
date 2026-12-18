@@ -40,7 +40,7 @@ def main():
             print(f"MISSING: {p}")
             total_bad += 1
             continue
-        text = p.read_text(errors="replace")
+        text = p.read_text(encoding="utf-8", errors="replace")
         # One pass per layer through the shared helpers (scan() uses the same
         # ones, so the surfaces cannot drift). String findings stay
         # byte-identical; each pattern finding gains its domain class
