@@ -415,3 +415,27 @@ rule and skips an invalid one with a logged line, but a hand-edited
 pattern skips the save-time cost measurement. The file never ships and
 never commits. Full contract: `hooks/HOOKS.md`, "User-authored voice
 rules".
+
+## Register defaults (1.21.0)
+
+Beside your own learned numbers, the plugin ships built-in reference
+numbers for three writing situations. Each set is a small table of
+aggregate counts and rates in `data/register/` - measurements only,
+never anyone's words. They were measured once, offline, at build time
+from large public collections (chats and DMs, UX-research interview
+transcripts, and resumes/job posts). They are reference data for
+learned profiles and per-situation bands; the delivery gate never
+reads them, and they never scan a draft.
+
+- Chat and DM writing: messages per turn, message length, reply speed,
+  lowercase and punctuation habits, filler words, and small conventions
+  (emoji, greetings, hedges) - four tables.
+- Interview transcripts: question rates and types, hedge and uncertainty
+  rates, spoken and typed fillers, and topic vocabulary - four tables.
+- Application writing (resumes and job posts): bullet length and
+  openings, numbers and first-person rates, job-post requirement
+  phrasing, and how well a skill vocabulary covers the words people
+  actually use - three tables.
+
+Each table records its sources, license line, and build date in a
+`_provenance` key; the engineering ledger is `data/PROVENANCE.md`.

@@ -231,3 +231,56 @@ patterns 1 to 29 at its v2.5.1 vintage and patterns 30 to 31 at its
 continuation vintages; patterns 32 to 35 carry the names our own register
 labels and SKILL.md use. The private master skill stays the naming
 authority, and attribution stays in PROVENANCE.md.
+
+## Wave 3 register tables (1.21.0, issues #228 #229 #230)
+
+`data/register/` ships 11 owner-granted aggregate tables (rulings
+R1/R2/R3, 2026-12-17; build 2026-12-18). Each table carries `_provenance`
+(ruling issue link, license line, build date, aggregate_only). Basis: the
+screened corpora only (chat/interview/application screens, 2026-12-17);
+synthetic sources contribute zero rows; rate rows are English-only where
+the ruling set that default; rows cited from the wave-2 aggregates name
+that basis in `_provenance`. The contract suite
+`tests/humanizer/test_register_tables.py` enforces the aggregate-only law
+and pins the table bytes (EOL-normalized sha256). Learn-side law: the
+tables inform learned profiles and per-situation bands only; the gate
+path never reads them (zero gate-path cost).
+
+- chat-burst-stats.json - messages-per-turn bins + chars-per-message
+  percentiles + sender-alternation reference over 521,559 docs /
+  1,862,393 messages (4 human sources; the discord two-author chain is
+  noted in-table).
+- chat-latency-stats.json - sender-change response gaps, pooled n=413,514
+  (bucket edges 5 s to 24 h) + thread-revival shares at the ruled >= 24 h
+  gap; the DM row is `unavailable` (no timestamped DM source); gaps are
+  message-pair rows, not sender-verified turns (caveat in-table).
+- chat-disfluency-rates.json - contraction/lowercase/terminal-punct rates
+  over 1,859,901 English-row messages / 26,439,379 words (540 docs
+  excluded by the non-ASCII-majority rule).
+- chat-conventions.json - emoji/emoticon/ellipsis/greeting/closing rates
+  + per-marker hedge rows (the 19-item fixed list; the label-vs-enumeration
+  note rides in-table) per 1k messages.
+- interview-question-stats.json - 1,250 transcripts; 24,515 questions;
+  q/turn 1.557; qtype shares; probe follow-up 0.0903 (the screened
+  segmentation supersedes the wave-2 number; the cross-check trail rides
+  in `_provenance`).
+- interview-hedges-rates.json - the 24-item inventory + 4 uncertainty
+  markers; anthropic-participants 0.6212/100 (n=946,348); annomi strata
+  rows; AMI/ICSI meeting rows cited (subsample basis noted).
+- verbatim-disfluency-rates.json - the verbatim-only law: AMI/ICSI spoken
+  rows cited; anthropic typed rows recomputed (n=985,115); the callcenter
+  divergence reference cites the CC BY-NC 4.0 line; ASR corpora excluded.
+- interview-vocab-stats.json - 6 families per 1k words (usability-ease,
+  usefulness, friction, affect-pos, affect-neg, time-value); annomi
+  strata rows; meeting + linkedin contrast rows cited.
+- resume-bullet-stats.json - 210,250 CVs (3 excluded non-ASCII-majority);
+  910,113 bullets; length + quantification + first-person + opening
+  rates; the screened-composition basis (header + looking_for +
+  highlights) is recorded in `_provenance`.
+- jd-requirement-stats.json - 141,897 JDs; length + phrasing rates +
+  keyword density; learn-side reference target only (never a gate
+  target).
+- taxonomy-coverage.json - O*NET 31.1 + SkillSpan + TechWolf vocabulary
+  (17,877 words) vs 233,578 corpus unique words; coverage 0.0575 (the
+  full-corpus pass supersedes the wave-2 20% sample; both recorded);
+  capped top-50 word->count rows (Brysbaert-derived-table shape).

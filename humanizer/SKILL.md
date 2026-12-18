@@ -1,7 +1,7 @@
 ---
 name: humanizer-voice
 description: "Applies the user's learned voice profile to public-facing copy via the /voice command, with a quiet tell gate. Use when the user says: '/voice polish this post', 'make this sound like me', 'humanize this before it ships', 'learn my voice from these samples'."
-version: 1.20.0
+version: 1.21.0
 author: Michael Oliver (moliver28)
 license: MIT
 ---
@@ -62,3 +62,4 @@ Profiles: `--surface public|chat` picks the tell set; `--profile resume` applies
 - `/voice rule add|list|remove` (user-authored voice rules, issue #247): say the rule in words; ONE authoring model pass translates it into the structured rule and `learn/voice_rule.py` saves it to the user's learned dir (`rules.yaml`, y/N confirm-gated, max 32 rules, save-time cost guard of 3.0 ms per rule on a 5 KB sample). The gate enforces the rules deterministically at scan time - zero per-scan model tokens: `require` (every unit in scope must match), `avoid` (one finding per rule), `rate_max` (one finding per breaching unit), over the line_item/sentence/paragraph/document scopes, with an optional when profile/situation binding. Block-level user lines cap at five per scan plus one "+N more (see /voice rule list)" overflow line; advise rows ride the additive `user_rules_advise` JSON key and never gate. Fail-open: invalid rules are skipped and logged; with no rules file every gate row is byte-identical to the pre-1.19.0 gate. Full contract in `hooks/HOOKS.md`.
 - Ambiguous rule conflict (a ban and an allowance both apply, or learned rules contradict): print "decide by hand" and stop. Never auto-ask a model to arbitrate; the user resolves it in the profile or the state file.
 - Every measurement the gate names is taught in one plain-words line under "What each measure watches" at the end of `commands/voice.md` (novice glossary; no citations).
+- Register defaults (1.21.0): per-situation reference numbers for chat, interview, and application writing ship in `data/register/` (aggregate tables, measured once from public corpora; provenance in `data/PROVENANCE.md`); they inform learned profiles and never gate a draft.

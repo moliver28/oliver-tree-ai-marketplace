@@ -4,7 +4,8 @@ Every file in this directory holds derived values, aggregate numbers, or
 third-party licensed word lists. No corpus, pool, or post text ships here.
 Build source: the phase-5 build (`build_plugin_data.py`, dev-side; one-time
 build cost). Provenance also rides in-file (the `_provenance` keys and the
-mattr line's comment).
+mattr line's comment). The Wave-3 register tables live in the `register/`
+subdirectory (section below); each carries its own `_provenance` key.
 
 | File | What it holds | Source and license |
 |---|---|---|
@@ -14,4 +15,29 @@ mattr line's comment).
 | mattr-pool-mean.txt | one aggregate number: the MATTR-50 pool mean over the 37 default-voice docs | computed once from the default-voice corpus (aggregate only; provenance comment in-file) |
 | style-centroids.npz | 4 x 768 reference centroid vectors (one default-voice doc mean + three LinkedIn year buckets) | StyleDistance/styledistance embeddings aggregated offline (HF cardData license: MIT; attribution in style-reference-meta.json); derived means only - the 682 reference vectors stay dev-side, no text ships |
 | style-reference-meta.json | the centroid build provenance (HF id, quant cosine 0.9174 n=3, build date, corpora note, license attribution, signal caveat) | same build; the signal caveat is recorded, not settled (adoption gate = a STEL-class benchmark) |
-| default-profile.json | the shipped default-profile slot surface: one slot per measurable dimension (32 register families + counts, situations map, STE rules, battery families, measures, the learn-ledger dimensions, and the 11 Wave-3 register-table slots with deferral notes) | owner directives 2026-12-17 (epic #243 appended work A); register slots mirror the compiled voice_tells state; table slots cite the per-table rulings on issues #228/#229/#230 (2026-12-17); aggregate-only, no text |
+| default-profile.json | the shipped default-profile slot surface: one slot per measurable dimension (32 register families + counts, situations map, STE rules, battery families, measures, the learn-ledger dimensions, and the 11 Wave-3 register-table slots pointing at the landed tables) | owner directives 2026-12-17 (epic #243 appended work A); register slots mirror the compiled voice_tells state; table slots cite the per-table rulings on issues #228/#229/#230 (2026-12-17); aggregate-only, no text |
+
+## register/ (Wave 3, 2026-12-18)
+
+The 11 tables in `register/` are owner-granted aggregate register tables
+(per-table rulings on issues #228/#229/#230, granted 2026-12-17; owner
+license-posture ruling 2026-12-17). Build basis: the screened corpora only
+(chat/interview/application screens, 2026-12-17); synthetic sources
+contribute zero rows; rate rows are English-only where the ruling set that
+default; rows cited from the wave-2 aggregates name that basis in
+`_provenance`. Each file carries `_provenance` (ruling issue link, license
+line, build date, aggregate_only: true); no corpus text ships.
+
+| File | What it holds | Source and license |
+|---|---|---|
+| chat-burst-stats.json | messages-per-turn bins + chars-per-message percentiles + sender-alternation reference (521,559 docs / 1,862,393 messages) | slack-chats (admin-permissioned collection, anonymized IDs; license-posture ruling), ubuntu-dialogue (research release, citation Lowe et al. 2015), discord-openmicae (Apache-2.0), nus-sms (CC BY 4.0) |
+| chat-latency-stats.json | sender-change response gaps (pooled n=413,514, buckets 5 s..24 h) + thread-revival shares at the >= 24 h rule; DM row `unavailable` | same 4 human sources; gaps are message-pair rows, not sender-verified turns (caveat in-file) |
+| chat-disfluency-rates.json | contraction/lowercase/terminal-punct message + per-1k-words rates (1,859,901 rate-row messages / 26,439,379 words; 540 docs excluded by the non-ASCII-majority rule) | same 4 human sources; English-only rows (ruling build default) |
+| chat-conventions.json | emoji/emoticon/ellipsis/greeting/closing rates + per-marker hedge rows (19-item fixed list; label-vs-enumeration note in-file) | same 4 human sources; English-only rows |
+| interview-question-stats.json | 1,250 transcripts; 24,515 questions; q/turn 1.557; qtype shares; probe follow-up 0.0903 (cross-check vs wave-2 in-file) | anthropic-interviewer (CC-BY variant caveat; informed consent for public release stated on card) |
+| interview-hedges-rates.json | 24-item inventory + 4 uncertainty markers; anthropic-participants 0.6212/100 (n=946,348); annomi strata rows; AMI/ICSI meeting rows cited (subsample basis noted) | anthropic-interviewer; annomi (openrail tag; analysis-only posture); AMI/ICSI CC BY 4.0 (cited) |
+| verbatim-disfluency-rates.json | verbatim-only disfluency (AMI/ICSI spoken rows cited; anthropic typed rows recomputed, n=985,115); callcenter divergence reference with the CC BY-NC 4.0 line; ASR corpora excluded | AMI/ICSI CC BY 4.0; CallCenterEN CC BY-NC 4.0 (cited); anthropic-interviewer |
+| interview-vocab-stats.json | 6 families per 1k words (anthropic + annomi strata rows); meeting rows + linkedin contrast rows cited | anthropic-interviewer; annomi; AMI/ICSI CC BY 4.0; li-corpus read-only cite |
+| resume-bullet-stats.json | 210,250 CVs (3 excluded non-ASCII-majority); 910,113 bullets; length/quantification/first-person/opening rates; screened-composition basis note in-file | djinni-candidate-profiles, MIT (anonymized claim recorded, not row-audited - R3 condition) |
+| jd-requirement-stats.json | 141,897 JDs; length + phrasing rates + keyword density; learn-side reference target only (never a gate target) | djinni-job-descriptions, MIT (same anonymized-claim caveat) |
+| taxonomy-coverage.json | O*NET + SkillSpan + TechWolf vocabulary (17,877 words) vs 233,578 corpus unique words; coverage 0.0575 (full-corpus pass; wave-2 20% sample recorded beside it); capped top-50 word->count rows (Brysbaert-derived-table shape) | O*NET 31.1 CC BY 4.0; SkillSpan gold CC BY 4.0; TechWolf JobBERT MIT; corpus side djinni MIT; ESCO absent (deferred download, owner action) |
