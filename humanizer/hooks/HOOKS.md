@@ -187,7 +187,15 @@ unchanged: a scan error delivers, never blocks.
 
 ## Claude Code adapter
 
-`hooks/claude_code_adapter.py` wires the gate into Claude Code through `hooks/hooks.json`. It adds no scan logic. Pass is silent. Only hard findings block. Each text blocks once. Drafts never block. Rows S1 to S6 and `humanizer NN` never block. State (seen hashes, nudged sessions) lives in `${CLAUDE_PLUGIN_DATA}`. Create the file `OFF` there, or set `HUMANIZER_HOOKS=off`, to silence the adapter. Every error exits 0.
+`hooks/claude_code_adapter.py` wires the gate into Claude Code through `hooks/hooks.json`. It adds no scan logic. Pass is silent. Only hard findings block. Each text blocks once. Drafts never block. Rows S1 to S6 and `humanizer NN` never block. State (seen hashes, nudged sessions) lives in `${CLAUDE_PLUGIN_DATA}`. The adapter has three modes:
+
+| Mode | How to set it | Emits | Learning ledger |
+|---|---|---|---|
+| on (default) | Nothing, or any other value | The nudge, the deny, and the Stop block | Records every gated text |
+| mute | `HUMANIZER_HOOKS=mute` | Nothing; a hard deny becomes a bare allow | Records every gated text |
+| off | The `OFF` file, or `HUMANIZER_HOOKS=off` | Nothing; the hook exits before any scan | Records nothing |
+
+`OFF` and `off` beat `mute`. Mute keeps the gate verdict and the ledger record. Every error exits 0.
 
 ## Passive harvest (wave G6, consent-gated, default OFF)
 

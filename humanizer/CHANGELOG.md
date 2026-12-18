@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.18.0] - 2026-12-17
+
+### Added
+- Mute mode (#244). `HUMANIZER_HOOKS=mute` (exact match) makes the adapter silent but still learning. The gate scan still runs and its verdict is still recorded. The delivery ledger (#239) and the write read-back recorder (#242) still run. The nudge is skipped. A hard deny becomes a bare allow with no instructions. The Stop block is skipped. The `OFF` file and `HUMANIZER_HOOKS=off` still beat mute. Any other value, including unset, keeps today's full behavior. No scan-logic changes; `voice_check.py` is untouched.
+
 ## [1.17.0] - 2026-12-17
 
 Epic: the plugin learns after every use, and the gate reaches Claude Code hooks.
