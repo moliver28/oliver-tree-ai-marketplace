@@ -23,6 +23,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stderr
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HUM = ROOT / "humanizer"
@@ -173,8 +174,12 @@ with tempfile.TemporaryDirectory() as td:
     (legacy_rich / "profile.json").write_text("{}", encoding="utf-8")
     data_dir = str(tdp / "data")
     envs = {"CLAUDE_PLUGIN_DATA": data_dir}
+    # No stderr kwarg here: the note must take the module's own sys.stderr
+    # branch (the import-time call path passes stderr=None), so a missing
+    # import in the scanner module fails this check instead of hiding.
     err = io.StringIO()
-    got = vt._resolve_learned_dir(tdp / "plugin-rich", envs, stderr=err)
+    with redirect_stderr(err):
+        got = vt._resolve_learned_dir(tdp / "plugin-rich", envs)
     check("D1 populated legacy state wins over empty plugin data",
           str(got) == str(legacy_rich), f"got={got}")
     check("D2 the migration note prints once on stderr",
