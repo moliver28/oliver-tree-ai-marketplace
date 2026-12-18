@@ -156,65 +156,65 @@
   "application": {
    "jd_requirements": {
     "note": "per-table ruling granted, issue #230 2026-12-17; learn-side reference target only, never a gate target",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "jd-requirement-stats.json"
    },
    "resume_bullets": {
     "note": "per-table ruling granted, issue #230 2026-12-17; Wave 3 build",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "resume-bullet-stats.json"
    },
    "taxonomy_coverage": {
     "note": "per-table ruling granted, issue #230 2026-12-17; capped top-50 word rows, Brysbaert-derived-table shape",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "taxonomy-coverage.json"
    }
   },
   "chat": {
    "burst": {
     "note": "per-table ruling granted, issue #228 2026-12-17; Wave 3 build",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "chat-burst-stats.json"
    },
    "conventions": {
     "note": "per-table ruling granted, issue #228 2026-12-17; thread-revival threshold: in-thread gap >= 24 h",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "chat-conventions.json"
    },
    "disfluency": {
     "note": "per-table ruling granted, issue #228 2026-12-17; English-only rows at build time",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "chat-disfluency-rates.json"
    },
    "latency": {
     "note": "per-table ruling granted, issue #228 2026-12-17; delays are generated values, not human ground truth",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "chat-latency-stats.json"
    }
   },
   "interview": {
    "hedges_rates": {
     "note": "per-table ruling granted, issue #229 2026-12-17; hedge lexicon = the 20-item fixed list",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "interview-hedges-rates.json"
    },
    "question_stats": {
     "note": "per-table ruling granted, issue #229 2026-12-17; Wave 3 build",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "interview-question-stats.json"
    },
    "verbatim_disfluency": {
     "note": "per-table ruling granted, issue #229 2026-12-17; verbatim-only sourcing, ASR corpora excluded",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "verbatim-disfluency-rates.json"
    },
    "vocab": {
     "note": "per-table ruling granted, issue #229 2026-12-17; Wave 3 build",
-    "status": "slot deferred",
+    "status": "table landed 1.21.0 (data/register/)",
     "table": "interview-vocab-stats.json"
    }
   },
-  "role": "11 owner-granted per-situation aggregate tables (Wave 3 build; slots exist now, tables land later)"
+  "role": "11 owner-granted per-situation aggregate tables (Wave 3; tables landed 1.21.0 in data/register/; learn-side wiring lands with the register profile work)"
  },
  "role": "the shipped default-profile surface: one slot per measurable dimension; a slot holds the current best default or a deferral note; user builds override these via learned/profile.json"
 }

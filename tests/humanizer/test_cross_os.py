@@ -116,16 +116,17 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.20.0
 # (issues #249/#248/#250: the linguist advisory block, the deadline and the
 # version fallback in gate.py; the hardening H1-H4 + H8/H9 in voice_tells.py);
+# gate.py moved again in 1.21.0 (the Wave-3 release constant);
 # commands/voice.md moved in 1.20.0 (the "What each measure watches" glossary);
 # voice_check.py stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "dc0be4ba162ed29432f5cb7dedda064b59843fb29601c48e16b60999ff04a388",
+    "gate.py": "fee7f128cd9e15b87572ceba66b9dbcf955e6e36047111a1011ecceb0d7c693a",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
 VOICE_MD_SHA = "c08395d154e5d591ff94e27b177b55096493e7e6827a5f53a6943482965bd56f"
 
-VERSION = "1.20.0"
+VERSION = "1.21.0"
 
 fails = []
 skips = []

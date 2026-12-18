@@ -105,10 +105,11 @@ DISCLOSURE = ("Contextual review: this step sends the draft text to "
               "the session model provider.")
 
 # EOL-normalized sha256 pins: gate.py and voice_tells.py moved in 1.20.0
-# (issues #249/#248/#250); voice_check.py stays byte-identical to the wave-6
+# (issues #249/#248/#250); gate.py moved again in 1.21.0 (the Wave-3 release
+# constant); voice_check.py stays byte-identical to the wave-6
 # base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "dc0be4ba162ed29432f5cb7dedda064b59843fb29601c48e16b60999ff04a388",
+    "gate.py": "fee7f128cd9e15b87572ceba66b9dbcf955e6e36047111a1011ecceb0d7c693a",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
@@ -383,10 +384,13 @@ with tempfile.TemporaryDirectory() as td:
            "canonical order", "no artifact")
 
 # D. off by default; the default flow unchanged ------------------------------------------
-# Snapshot law, restated for 1.20.0 (issue #249): each doc's delta vs its
-# pre-1.20.0 snapshot fixture is exactly one contiguous block - voice.md's
+# Snapshot law, restated for 1.21.0 (Wave 3): each doc's delta vs its
+# pre-release snapshot fixture is exactly one contiguous block - voice.md's
 # novice glossary section ("## What each measure watches", a multi-line
-# block appended at EOF) and SKILL.md's one pointer line. The contextual
+# block appended at EOF, still the delta vs the pre-1.20.0 voice fixture)
+# and SKILL.md's one register-defaults pointer line (the 1.21.0 delta; the
+# 1.20.0 glossary pointer line is part of the refreshed SKILL.md fixture).
+# The contextual
 # review surface keeps its own law: exactly one contiguous sub-bullet
 # line, with no contextual token leaking outside it.
 ck(FIXTURE_VOICE.is_file() and FIXTURE_SKILL.is_file(),
@@ -415,9 +419,11 @@ if ghits:
        "default: voice.md outside the glossary block is byte-identical "
        "to the snapshot",
        f"len got={len(got)} want={len(want)}")
-slines, shits = strip_block(skill_text, "- Every measurement the gate names is taught")
+slines, shits = strip_block(skill_text, "- Register defaults")
 ck(len(shits) == 1,
    "default: SKILL.md adds exactly one contiguous pointer line", str(shits))
+ck(skill_text.count("- Every measurement the gate names is taught") == 1,
+   "default: SKILL.md keeps the novice-glossary pointer line")
 if shits:
     got = "\n".join(slines[:shits[0]] + slines[shits[0] + 1:])
     got = re.sub(r"(?m)^version: .*$", "version: X", got)
