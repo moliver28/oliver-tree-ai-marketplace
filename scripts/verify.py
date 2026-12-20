@@ -567,6 +567,14 @@ fq_skill = ROOT / "engineering" / "file-query" / "SKILL.md"
 if fq_skill.exists():
     ck(fq_skill.stat().st_size <= 12288,
        f"file-query SKILL.md <= 12288 bytes (owner ruling 2026-12-15; {fq_skill.stat().st_size}B)")
+    _fq_insert = ROOT / "engineering" / "file-query" / "scripts" / "agents_insert.py"
+    if _fq_insert.exists():
+        _probe = subprocess.run([sys.executable, str(_fq_insert), "--check"],
+                                capture_output=True, text=True)
+        ck(_probe.returncode == 0,
+           "file-query insert parity audit (agents_insert.py --check)")
+        if _probe.returncode != 0:
+            print(_probe.stdout[-400:], _probe.stderr[-200:])
 ck(len(skills) >= 6, f"skill count {len(skills)} >= 6")
 
 hooks = ROOT / "humanizer" / "hooks" / "gate.py"
