@@ -85,3 +85,11 @@ New "Tool-error recovery" section in SKILL.md — loop-prevention rules (read-be
 | narrow read-back (`rg -c 'new' f`) | exit codes cannot discriminate success from no-op; the bounded read-back is the only reliable gate |
 
 0.2.2 also compressed existing SKILL.md lines (facts and recipes preserved) to stay under the 12,288B SKILL.md cap (verify.py pin, owner ruling 2026-12-15); repo and installed copies verified byte-identical (`cmp`).
+
+## 0.2.3 ETL restructure + doc-generation recipe (2026-12-19)
+
+SKILL.md restructured around the ETL perspective (extract/transform/load; zero model inference on the data; context is the expensive medium) with the data-science discipline promoted to a top section. All recipes preserved; prior measured cuts above stand. Compression pass landed SKILL.md at 12,279B ≤ 12,288B cap.
+
+New "Doc generation from sources (out-of-context)" recipe measured on a real input (owner ruling 2026-12-15 gate), Git Bash win32, 2026-12-19: generator script (`gen.sh`: bash + `wc -c` + `jq`) read the 11 real register JSON tables (`humanizer/data/register/`, 66,005B source bytes) and emitted a 525B md coverage doc directly — source bytes entering model context: 0; only verification outputs (~250B) surfaced. Cross-checks passed: md row count == `fd` source-file count; TOTAL bytes row == `wc -c` over sources; spot key counts == direct `jq keys|length` (chat-conventions 4, taxonomy-coverage 10).
+
+Correction found by the run: jq `.keys|length` (field access) silently returns 0 where `keys|length` (function) is meant — the count cross-check caught it on the first pass; in any doc generator, verify with an independent recount, never the same filter re-run.
