@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.4] - 2026-12-19
+
+Extended-capability battery: tier A+B tool surface audited, every verified recipe measured on real inputs and landed; every win32-broken recipe documented with its substitute (#263).
+
+### Added
+- "Extended capability" section: `duckdb read_json_auto('*.json')` multi-file SQL (one call replaces per-file jq loops), `jq -s` slurp, `gh run watch --exit-status` (one call replaces CI poll loops), `git log -L` function history / `shortlog -sn` / `diff --numstat`, `qsv search`/`tojsonl`, `ctags --output-format=json`, `fd --format` row emission, `mlr split` fan-out, `xargs --no-run-if-empty` guard, `pdftotext -layout` fidelity caveat, and the win32-absent list (`rg --pre`, `pandoc -t csv`, `gron --json`, `scc csv-json`→duckdb) with substitutes.
+- Insert variants updated to current law: ETL/zero-inference opener, doc-gen out-of-context rule, one-call multi-file, `gh run watch` (full ≤ 3,072B, compact < 1,024B caps hold).
+
+### Measured
+- Battery in `references/tool-verification.md` (0.2.4 section): duckdb read_json_auto 66,005B→832B md (99%, one call); jq -s 4B; gh run watch 74B (1 call vs ~10 polls); git log -L 439B; shortlog 22B; fd --format 24B; qsv search 78B; ctags JSON 2,241B; pdftotext -layout +23% (fidelity only). Session self-audit costs folded into battery design.
+
 ## [0.2.3] - 2026-12-19
 
 ETL restructure + doc-generation recipe (#261). Skill content compressed to fit the 12,288B cap.
