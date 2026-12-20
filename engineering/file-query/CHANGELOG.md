@@ -6,7 +6,7 @@ Extended-capability battery: tier A+B tool surface audited, every verified recip
 
 ### Added
 - "Extended capability" section: `duckdb read_json_auto('*.json')` multi-file SQL (one call replaces per-file jq loops), `jq -s` slurp, `gh run watch --exit-status` (one call replaces CI poll loops), `git log -L` function history / `shortlog -sn` / `diff --numstat`, `qsv search`/`tojsonl`, `ctags --output-format=json`, `fd --format` row emission, `mlr split` fan-out, `xargs --no-run-if-empty` guard, `pdftotext -layout` fidelity caveat, and the win32-absent list (`rg --pre`, `pandoc -t csv`, `gron --json`, `scc csv-json`→duckdb) with substitutes.
-- Insert variants updated to current law: ETL/zero-inference opener, doc-gen out-of-context rule, one-call multi-file, `gh run watch` (full ≤ 3,072B, compact < 1,024B caps hold).
+- Insert variants updated to current law and rewritten in dense man/RFC-style notation (arrow chains, stripped filler; tables rejected — overhead exceeds prose): ETL/zero-inference opener, doc-gen out-of-context rule, one-call multi-file, `gh run watch`. Full 2,862B ≤ 3,072B, compact 932B < 1,024B (−5.9%/−8.6% vs prose form, law preserved).
 
 ### Measured
 - Battery in `references/tool-verification.md` (0.2.4 section): duckdb read_json_auto 66,005B→832B md (99%, one call); jq -s 4B; gh run watch 74B (1 call vs ~10 polls); git log -L 439B; shortlog 22B; fd --format 24B; qsv search 78B; ctags JSON 2,241B; pdftotext -layout +23% (fidelity only). Session self-audit costs folded into battery design.

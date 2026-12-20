@@ -122,3 +122,5 @@ Tier A/B audit recipes measured on real inputs (11 register JSON tables 66,005B;
 | `rtk init -g` | — | — | NOT RUN — enablement flagged for a separate session (changes global config; needs its own before/after measurement) |
 
 Session self-audit costs measured into the battery design: 3 CI poll loops (~10 calls) → `gh run watch` (1 call); 11-call bash+jq doc-gen loop → one `read_json_auto` call; chunked Writes below ~30 lines adopted after two full-Write corruptions.
+
+Insert-variant notation compression (same run, presentation-only — no recipe claims, 0.2.2 precedent): both variants rewritten in dense man/RFC-style notation (arrow chains, `a|b` alternatives, stripped filler; tables rejected — pipe/alignment overhead exceeds prose). Full 3,041B→2,862B (−5.9%), compact 1,020B→932B (−8.6%), all law preserved; bulk `ast-grep -U` law added back from SKILL.md at zero net cost. Caps via `agents_insert.py --check`.
