@@ -1,0 +1,9 @@
+{
+  "name": "meta-decision",
+  "description": "Use when the user says: 'decide whether to commit to this architecture', 'pick between these dependencies', 'think through this irreversible call'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

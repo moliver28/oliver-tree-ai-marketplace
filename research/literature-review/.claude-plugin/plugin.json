@@ -1,0 +1,9 @@
+{
+  "name": "literature-review",
+  "description": "Use when the user says: 'do a literature review', 'run a systematic review', 'find research gaps'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

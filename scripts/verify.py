@@ -1150,7 +1150,7 @@ ck("PROVENANCE.md" in readme, "README links provenance ledger")
 # change = explicit owner approval. Zero stubs / markers enforced below.
 TOP_GROUPS = {"business", "engineering", "hobby", "research"}
 TOP_PLUGINS = {"decision-advisor", "humanizer", "uxr-plugin"}
-TOP_WHITELIST = TOP_GROUPS | TOP_PLUGINS | {"scripts", "tests"}
+TOP_WHITELIST = TOP_GROUPS | TOP_PLUGINS | {"scripts", "tests", "references"}
 LEVEL2_WHITELIST = {
     "business": ["side-business-gtm"],
     "engineering": ["codebase-inspection", "deliberation", "file-query", "iit-hci-integration", "llm-integration",

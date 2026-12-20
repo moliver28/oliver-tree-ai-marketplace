@@ -1,0 +1,9 @@
+{
+  "name": "side-business-gtm",
+  "description": "Use when the user says: 'turn my skills into a side business', 'find my first ten outreach targets', 'is this side-business idea viable'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

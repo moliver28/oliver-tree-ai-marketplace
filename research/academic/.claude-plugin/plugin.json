@@ -1,0 +1,9 @@
+{
+  "name": "academic",
+  "description": "Use when the user says: 'find peer-reviewed research on this', 'back this with academic sources', 'what does the literature say'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

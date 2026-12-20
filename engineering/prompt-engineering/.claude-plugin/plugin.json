@@ -1,0 +1,9 @@
+{
+  "name": "prompt-engineering",
+  "description": "Use when the user says: 'optimize this prompt', 'improve my system prompt', 'rewrite this as a COSTAR prompt'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

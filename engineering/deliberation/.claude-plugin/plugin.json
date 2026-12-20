@@ -1,0 +1,9 @@
+{
+  "name": "deliberation",
+  "description": "Use when the user says: 'stress-test this decision', 'what would stakeholders think', 'debate this'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

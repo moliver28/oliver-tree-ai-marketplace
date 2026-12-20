@@ -11,3 +11,5 @@ tests/evals/grounding/runs/
 # humanizer per-user runtime artifacts (zero-commit contract, learned/README)
 humanizer/learned/pool/
 humanizer/learned/state/
+.zcode/
+bash.exe.stackdump

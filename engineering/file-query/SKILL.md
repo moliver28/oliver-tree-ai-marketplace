@@ -104,7 +104,7 @@ Generating docs from sources is the LOAD leg — same law.
 
 ## Extended capability
 
-Multi-file, forge, and LOAD-leg extras — measured cuts in `references/tool-verification.md`:
+Multi-file, forge, and LOAD-leg extras — measured cuts (repo evidence doc):
 
 - **Multi-file in ONE call**: `duckdb read_json_auto('*.json', filename=true)` + SQL (kills per-file jq loops); `jq -s`/`inputs` slurp.
 - **Forge**: `gh run watch <id> --exit-status` = one blocking call replaces poll loops.
@@ -117,7 +117,7 @@ Multi-file, forge, and LOAD-leg extras — measured cuts in `references/tool-ver
 
 Probe `command -v <tool>` first. Core set (scoop on Windows, brew on macOS): `yq dasel gron duckdb miller qsv mdq mq fselect fd sd choose ast-grep poppler mupdf universal-ctags tealdeer jc scc`; Rust: `cargo install ast-grep-cli mdq`; optional extras: `difftastic htmlq ripgrep-all parallel`; page-number PDF search: `pip install pymupdf`.
 
-Reference machine verified 2026-12-09/19; absent: difft, htmlq, pup, rga, parallel, kubectl, docker, aws. Measured cuts per recipe: `references/tool-verification.md`.
+Reference machine verified 2026-12-09/19; absent: difft, htmlq, pup, rga, parallel, kubectl, docker, aws. Measured cuts per recipe (repo evidence doc).
 
 ## Tool-error recovery
 

@@ -1,0 +1,9 @@
+{
+  "name": "python-debugpy",
+  "description": "Use when the user says: 'why is this value wrong in my test', 'step through this function', 'attach to the running daemon and inspect locals', 'post-mortem that crash'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

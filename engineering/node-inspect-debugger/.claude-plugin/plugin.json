@@ -1,0 +1,9 @@
+{
+  "name": "node-inspect-debugger",
+  "description": "Use when the user says: 'this node test fails and console.log is not enough', 'step through the script and watch the state', 'attach and capture a CPU profile'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

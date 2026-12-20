@@ -32,6 +32,86 @@
       "description": "UX research operations for Claude Code: study tickets, specs, recruitment, interview scripts, reports, and decks. Use when the user says: 'recruit participants for my study', 'draft the interview script', 'write the research report'.",
       "version": "0.8.4",
       "category": "research"
+    },
+    {
+      "name": "side-business-gtm",
+      "source": "./business/side-business-gtm",
+      "version": "0.1.0"
+    },
+    {
+      "name": "codebase-inspection",
+      "source": "./engineering/codebase-inspection",
+      "version": "0.1.0"
+    },
+    {
+      "name": "deliberation",
+      "source": "./engineering/deliberation",
+      "version": "0.1.0"
+    },
+    {
+      "name": "iit-hci-integration",
+      "source": "./engineering/iit-hci-integration",
+      "version": "0.1.0"
+    },
+    {
+      "name": "llm-integration",
+      "source": "./engineering/llm-integration",
+      "version": "0.1.0"
+    },
+    {
+      "name": "meta-decision",
+      "source": "./engineering/meta-decision",
+      "version": "0.1.0"
+    },
+    {
+      "name": "node-inspect-debugger",
+      "source": "./engineering/node-inspect-debugger",
+      "version": "0.1.0"
+    },
+    {
+      "name": "prompt-engineering",
+      "source": "./engineering/prompt-engineering",
+      "version": "0.1.0"
+    },
+    {
+      "name": "python-debugpy",
+      "source": "./engineering/python-debugpy",
+      "version": "0.1.0"
+    },
+    {
+      "name": "media-taste-algo",
+      "source": "./hobby/media-taste-algo",
+      "version": "0.1.0"
+    },
+    {
+      "name": "academic",
+      "source": "./research/academic",
+      "version": "0.1.0"
+    },
+    {
+      "name": "document-to-action-items",
+      "source": "./research/document-to-action-items",
+      "version": "0.1.0"
+    },
+    {
+      "name": "grounded-citations",
+      "source": "./research/grounded-citations",
+      "version": "0.1.0"
+    },
+    {
+      "name": "literature-review",
+      "source": "./research/literature-review",
+      "version": "0.1.0"
+    },
+    {
+      "name": "meeting-action-items",
+      "source": "./research/meeting-action-items",
+      "version": "0.1.0"
+    },
+    {
+      "name": "nlp-analyst",
+      "source": "./research/nlp-analyst",
+      "version": "0.1.0"
     }
   ]
 }

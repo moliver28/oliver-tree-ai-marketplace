@@ -1,0 +1,9 @@
+{
+  "name": "grounded-citations",
+  "description": "\"Grounds answers and documents in numbered inline citations backed by a verifiable source ledger. Use when the user says: 'add citations to this report', 'where did that claim come from', 'fact-check this brief', 'what is the current state of X'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}
