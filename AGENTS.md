@@ -7,9 +7,14 @@ Guidance for any agent (zcode, claude-code, codex, hermes-style, or other) worki
 - Never put personal data in commits: no usernames, real-name home paths, tokens, keys, private hostnames, or identifiers belonging to any individual.
 - zcode is the primary engineering agent for this repository. Keep changes minimal, verifiable, and consistent with existing conventions.
 
+## Marketplace layout (2026-12-19)
+
+- 20 packaged plugins / 22 skills total: humanizer-voice 1.21.1, decision-advisor 0.1.0, file-query 0.2.4, uxr-plugin 0.8.4 (+4 skills), and 16 newly packaged bare skills (business/engineering/hobby/research) at 0.1.0. Every skill installs from the Discover tab; `file-query/install.sh` remains the update path for that skill.
+- Repo-side-only material lives in `references/` (root) — evidence docs and measurements deliberately excluded from all payloads; marketplace installs ship plugin dirs wholesale, so nothing end users must not receive may sit inside a plugin dir. file-query's evidence doc: `references/file-query/tool-verification.md` (cited in PR bodies per the gate below).
+
 ## Reference corpora (all plugins; details + rules in [REFERENCE-CORPUS.md](REFERENCE-CORPUS.md))
 
-- Default human voice source (owner: NOT optional, 2026-12-10): `C:/Users/moliv/Downloads/Writing Style References/` — 38 PDFs (Op Eds 9, Professional Long Form 29). The humanizer's shipped default style derives from aggregate statistics over this corpus only.
+- Default human voice source (owner: NOT optional, 2026-12-10): originally `C:/Users/moliv/Downloads/Writing Style References/` — 38 PDFs (Op Eds 9, Professional Long Form 29); that Downloads dir is GONE as of 2026-12-19 and bench PDFs now live under `C:/Users/moliv/uxr-scratch/humanizer-papers/` (NAS archive law in memory). The humanizer's shipped default style derives from aggregate statistics over this corpus only.
 - Extracted pool text (scratch): `C:/Users/moliv/uxr-scratch/voice-beta-out/texts/doc-1.txt` … `doc-4.txt` (5,664 words). Read-only; text never copied into tests, payloads, or commits.
 - LinkedIn short-form corpus: `C:/Users/moliv/uxr-scratch/li-corpus/` — 916 screened real public posts (Bright Data 1,000-post sample + 10 practitioner collections; screen provenance `out/provenance.json`, run 2026-11-28). Analysis + aggregate stats only; see REFERENCE-CORPUS.md before any new scraping.
 - Candidate public source lists (added 2026-12-16): `C:/Users/moliv/uxr-scratch/source-lists/` — `portfolio-resume-corpus.md` (resumes/JDs/ATS + portfolios), `ux-interview-corpus.md` (UX interview transcripts), `dms-reddit-corpus.md` (informal chat/DMs + Reddit proxies). Pointer lists, not ingested corpora: each register needs screening (license + PII + provenance) before ingest; derived tables from them need an owner per-table ruling. Register-measurement issues were filed 2026-12-16; details in [REFERENCE-CORPUS.md](REFERENCE-CORPUS.md).
@@ -18,7 +23,7 @@ Guidance for any agent (zcode, claude-code, codex, hermes-style, or other) worki
 
 ## Tool-effectiveness evidence gate (owner ruling 2026-12-15)
 
-Skill changes that add or change a tool recipe do not merge into develop without measured effectiveness: run each recipe on a real input on the reference machine, record bytes in vs bytes out (percent cut) in the skill's `references/` evidence doc, and cite the doc in the PR body. Absent tools are listed absent with the verified substitute. The evidence doc is repo-side reference material and is NOT part of the end-user-installed payload. Evidence doc for file-query: `engineering/file-query/references/tool-verification.md`.
+Skill changes that add or change a tool recipe do not merge into develop without measured effectiveness: run each recipe on a real input on the reference machine, record bytes in vs bytes out (percent cut) in the repo-side evidence doc under `references/<plugin>/`, and cite the doc in the PR body. Absent tools are listed absent with the verified substitute. Evidence docs are NEVER part of the end-user-installed payload (repo ships them under root `references/`, outside every plugin dir). Evidence doc for file-query: `references/file-query/tool-verification.md`.
 
 ## Agent latency and parallelism law (owner ruling 2026-12-15)
 
