@@ -1,7 +1,7 @@
 {
   "name": "file-query",
   "description": "Query-first file access: extracts the needed slice (md, JSON, CSV, YAML/TOML, PDF, HTML) via CLI query tools; in-place CRUD; command-output compression; session queries. Use when the user says: 'pull that section', 'query this JSON', 'profile this CSV'.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "author": {
     "name": "Michael Oliver"
   },
