@@ -93,3 +93,34 @@ SKILL.md restructured around the ETL perspective (extract/transform/load; zero m
 New "Doc generation from sources (out-of-context)" recipe measured on a real input (owner ruling 2026-12-15 gate), Git Bash win32, 2026-12-19: generator script (`gen.sh`: bash + `wc -c` + `jq`) read the 11 real register JSON tables (`humanizer/data/register/`, 66,005B source bytes) and emitted a 525B md coverage doc directly — source bytes entering model context: 0; only verification outputs (~250B) surfaced. Cross-checks passed: md row count == `fd` source-file count; TOTAL bytes row == `wc -c` over sources; spot key counts == direct `jq keys|length` (chat-conventions 4, taxonomy-coverage 10).
 
 Correction found by the run: jq `.keys|length` (field access) silently returns 0 where `keys|length` (function) is meant — the count cross-check caught it on the first pass; in any doc generator, verify with an independent recount, never the same filter re-run.
+
+## 0.2.4 extended-capability battery (2026-12-19)
+
+Tier A/B audit recipes measured on real inputs (11 register JSON tables 66,005B; real research PDF `uxr-scratch/humanizer-papers/P89-zanotto-2025/paper.pdf`; repo git history; the 0.2.3 doc-gen output), Git Bash win32:
+
+| Recipe | Real input | Out | Verdict |
+|---|---|---|---|
+| `duckdb read_json_auto('*.json', filename=true)` + SQL + markdown | 66,005B / 11 files | 832B (99%) | VERIFIED — one call replaces an 11-call bash+jq loop (supersedes the 0.2.3 doc-gen loop pattern) |
+| `duckdb read_json_auto` totals one-liner | same | 54B | VERIFIED |
+| `jq -s` slurp aggregate over 11 files | 66,005B | 4B | VERIFIED — one call vs 11 |
+| `gh run watch <id> --exit-status` | live CI run 50588456573 | 74B final line | VERIFIED — ONE blocking call replaces ~10 poll-loop calls |
+| `git log -L :func:file` function history | agents_insert.py `probe` | 439B | VERIFIED — one call |
+| `git shortlog -sn --no-merges HEAD` | repo history | 22B | VERIFIED |
+| `git diff --numstat` release diff | 494326c..855c3d0 | 973B | VERIFIED (proportional; churn at a glance) |
+| `fd --format '{.name}'` row emission | register dir | 24B | VERIFIED — LOAD-leg emission without a loop |
+| `qsv search` filtered rows | chat-conventions→CSV | 78B | VERIFIED |
+| `qsv tojsonl` CSV→JSONL bridge | same | 6,721B | VERIFIED (proportional — format bridge, not a cut) |
+| `mlr split -n 2 --prefix part` | same CSV | works | VERIFIED — fan-out to files; emits into CWD (cd first or clean up) |
+| `ctags --output-format=json -R` | scripts dir | 2,241B | VERIFIED — jq-filterable map (`-J` shorthand invalid on this build) |
+| `xargs --no-run-if-empty` | empty stdin | no exec | VERIFIED — guard against empty-input command fires |
+| `pdftotext -layout` | real PDF pages 1-2 | 11,624B vs 9,468B plain | VERIFIED as fidelity (+23% bytes) — doc-gen table preservation ONLY, not a token cut |
+| `rg --pre 'pdftotext {} -'` | real PDF | — | NOT AVAILABLE on win32: rg cannot resolve the pre-processor exe ("could not find executable in PATH"); PDF ladder stays |
+| `pandoc -t csv` | md table | — | NOT AVAILABLE: pandoc has no CSV writer; md tables regenerate from source data via duckdb (0.2.3 law) |
+| `gron --json` round-trip | scratch JSON | — | BROKEN on this build ("failed to form statements"); jq in-place CRUD stays |
+| `scc --format csv-json` → `read_json_auto` | dir | — | NOT VERIFIED: format mismatch with duckdb JSON reader; `scc -f csv` (99%) stays |
+| `pandoc docx -t json` | — | — | UNVERIFIED — no docx on machine |
+| `rtk init -g` | — | — | NOT RUN — enablement flagged for a separate session (changes global config; needs its own before/after measurement) |
+
+Session self-audit costs measured into the battery design: 3 CI poll loops (~10 calls) → `gh run watch` (1 call); 11-call bash+jq doc-gen loop → one `read_json_auto` call; chunked Writes below ~30 lines adopted after two full-Write corruptions.
+
+Insert-variant notation battery (same run, presentation-only — no recipe claims, 0.2.2 precedent), 2026-12-19, content-matched fragments: prose 534B; dense arrows 572B (516B without backticks — backticks are a ~10% tax); S-expr 474B; markdown table 566B (rejected — pipe/alignment overhead); TSV positional **350B (-34%, winner)**; FEN/METAR-style codes 217B (rejected — legend-dependent); typed-separator hybrid on dense rows **350B = +-0%** (tricks only pay on clause collapse); logical symbols (logical symbols measured 122 chars but 143 bytes vs 135 ASCII — **+6% bytes, chars -9.6%**: multi-byte UTF-8 symbols lose to 1-byte ASCII operators and re-trigger the win32 hook decode-crash class — rejected). Shipped wave-final v2: TSV rows + 1-byte ASCII operators + no backticks + no legend + `;;` ABNF parity anchors stripped at emit; full 2,991B / compact 691B emitted (caps 3,072/1,024); parity audit in agents_insert.py --check wired into verify.py. Caps via `agents_insert.py --check`.

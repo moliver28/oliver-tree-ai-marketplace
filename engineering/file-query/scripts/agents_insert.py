@@ -28,12 +28,38 @@ INSTALL = {
 
 
 def load_variants() -> dict[str, str]:
-    """Parse the two ```markdown fences out of the reference doc."""
+    """Parse the two ```markdown fences out of the reference doc (raw, with ;; anchors)."""
     text = REF.read_text(encoding="utf-8")
     blocks = re.findall(r"```markdown\n(.*?)```", text, re.DOTALL)
     if len(blocks) < 2:
         sys.exit(f"reference file malformed (need 2 fenced variants): {REF}")
     return {"full": blocks[0].rstrip() + "\n", "compact": blocks[1].rstrip() + "\n"}
+
+
+def emit(block: str) -> str:
+    """Strip ;; parity-anchor comments - the emitted variant text (ASCII only)."""
+    lines = [ln.split(";;")[0].rstrip() for ln in block.splitlines()]
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def parity_audit(raw_blocks: dict[str, str], skill_md: Path) -> list[str]:
+    """Instruction parity: every emitted TSV row carries ;; src: <SKILL.md heading>,
+    and every anchored heading exists in SKILL.md. Insert subset-of-skill, enforced."""
+    try:
+        text = skill_md.read_text(encoding="utf-8", errors="replace").lower()
+    except OSError as exc:
+        return [f"SKILL.md unreadable: {exc}"]
+    errs: list[str] = []
+    for name, raw in raw_blocks.items():
+        rows = sum(1 for ln in emit(raw).splitlines() if "\t" in ln)
+        anchors = re.findall(r";;\s*src:\s*(.+)", raw)
+        if len(anchors) != rows:
+            errs.append(f"{name}: {rows} rows vs {len(anchors)} src anchors")
+        for frag in anchors:
+            for part in [p.strip().lower() for p in re.split(r"\s*\+\s*", frag.strip())]:
+                if part and part not in text:
+                    errs.append(f"{name}: anchor '{part}' not found in SKILL.md")
+    return errs
 
 
 def probe() -> dict[str, bool]:
@@ -62,11 +88,20 @@ def main() -> None:
             print(f"{'OK ' if ok else '-- '}{t}")
         missing = [t for t, ok in have.items() if not ok]
         print(f"variant: {variant}")
-        print(f"sizes: full {len(variants['full'])}B (cap {FULL_CAP}), compact {len(variants['compact'])}B")
-        if len(variants["full"]) > FULL_CAP:
+        full_text = emit(variants["full"])
+        compact_text = emit(variants["compact"])
+        print(f"sizes: full {len(full_text)}B (cap {FULL_CAP}), compact {len(compact_text)}B")
+        if len(full_text) > FULL_CAP:
             sys.exit(f"full variant exceeds {FULL_CAP}B cap: trim references/agents-insert.md")
-        if len(variants["compact"]) >= 1024:
-            sys.exit(f"compact variant must stay under 1KB ({len(variants['compact'])}B)")
+        if len(compact_text) >= 1024:
+            sys.exit(f"compact variant must stay under 1KB ({len(compact_text)}B)")
+        errs = parity_audit(variants, REF.parents[1] / "SKILL.md")
+        if errs:
+            for e in errs:
+                print(f"parity FAIL: {e}")
+            sys.exit(f"parity audit failed ({len(errs)})")
+        anchored = sum(1 for b in variants.values() for ln in emit(b).splitlines() if "\t" in ln)
+        print(f"parity: {anchored} rows anchored to SKILL.md headings")
         if not have["yq"] or not have["ast-grep"] or not have["difft"]:
             print("no ast-grep/difft/yq -> tested substitutes: jq, mq, ctags (+ coreutils/rg)")
         print("optional extras (semantic diff/HTML/archive query/batch): difftastic htmlq ripgrep-all parallel")
@@ -77,7 +112,7 @@ def main() -> None:
         return
 
     if args.print:
-        sys.stdout.write(variants[variant])
+        sys.stdout.write(emit(variants[variant]))
         return
 
     if args.apply:
@@ -86,7 +121,7 @@ def main() -> None:
         if HEADING_RE.search(current):
             print(f"already present, no edit: {target}")
             return
-        block = variants[variant]
+        block = emit(variants[variant])
         sep = "" if (not current or current.endswith("\n\n")) else ("\n" if current.endswith("\n") else "\n\n")
         target.write_text(current + sep + block, encoding="utf-8")
         after = target.read_text(encoding="utf-8")
