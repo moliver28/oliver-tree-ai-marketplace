@@ -1,0 +1,9 @@
+{
+  "name": "document-to-action-items",
+  "description": "Use when the user says: 'extract deadlines and obligations from this contract', 'turn this report into tasks', 'find risks and follow-ups in these attachments'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

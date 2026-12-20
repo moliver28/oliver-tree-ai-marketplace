@@ -1,0 +1,9 @@
+{
+  "name": "nlp-analyst",
+  "description": "Use when the user says: 'what is the best way to cluster these texts', 'survey current NER methods', 'run topic modeling on this corpus'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

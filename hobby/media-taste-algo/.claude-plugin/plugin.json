@@ -1,0 +1,9 @@
+{
+  "name": "media-taste-algo",
+  "description": "\"Learns each person's movie and show taste from their verdicts and scores watchlists into ranked picks. Use when the user says: 'log that we hated that show', 'what did it learn from my ratings', 'refresh the picks for tonight'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

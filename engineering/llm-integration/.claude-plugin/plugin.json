@@ -1,0 +1,9 @@
+{
+  "name": "llm-integration",
+  "description": "Use when the user says: 'the LLM call returns empty content', 'why does my script fail against LM Studio', 'add a gate that catches bad drafts'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}

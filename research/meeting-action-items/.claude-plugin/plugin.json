@@ -1,0 +1,9 @@
+{
+  "name": "meeting-action-items",
+  "description": "Use when the user says: 'extract action items from this meeting', 'what did we decide and who owns what', 'draft the follow-up and create tickets'.\"",
+  "version": "0.1.0",
+  "author": {
+    "name": "Michael Oliver"
+  },
+  "license": "MIT"
+}
