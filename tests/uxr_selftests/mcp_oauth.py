@@ -25,7 +25,7 @@ import urllib.parse
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SERVE = REPO_ROOT / "uxr-plugin" / "mcp-server" / "serve.py"
+SERVE = REPO_ROOT / "research" / "uxr-plugin" / "mcp-server" / "serve.py"
 MODERN_KEY = "io.modelcontextprotocol/protocolVersion"
 CAPS_KEY = "io.modelcontextprotocol/clientCapabilities"
 

@@ -6,10 +6,11 @@ import subprocess  # selftest-only import (the CLI probes)
 import tempfile  # selftest-only import (hermetic state dirs)
 from pathlib import Path  # selftest-only import (record file paths)
 
-bind("scripts.walkthrough", globals())
+#: the shipped plugin root, two levels up from tests/uxr_selftests/ (computed
+#: before bind(), which rebinds __file__; relocation: owner path ruling 2026-12-21)
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "research" / "uxr-plugin"
 
-#: the shipped plugin root, two levels up from tests/uxr_selftests/
-PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
+bind("scripts.walkthrough", globals())
 
 #: env for CLI probes with no resolvable state dir, whatever the machine has:
 #: UXR_STATE_DIR removed and paths.state_dir overridden to an unexpandable

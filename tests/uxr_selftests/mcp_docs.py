@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PLUGIN_ROOT = REPO_ROOT / "uxr-plugin"
+PLUGIN_ROOT = REPO_ROOT / "research" / "uxr-plugin"
 SERVER_PATH = PLUGIN_ROOT / "mcp-server" / "server.py"
 SCRIPTS = PLUGIN_ROOT / "scripts"
 GEN_DOCS = SCRIPTS / "gen_mcp_docs.py"

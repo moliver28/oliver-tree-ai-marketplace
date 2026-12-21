@@ -16,7 +16,7 @@ Private index of reusable system assets for pointing ANY AI tool (Claude, Codex,
 | Academic sourcing | `research/academic/` | Parallel scholarly database search; peer-review status, evidence hierarchy, citation rigor. |
 | Literature review | `research/literature-review/` | FSM-based systematic review protocol: scoping through PRISMA-style reporting. |
 | Decision advisor plugin | `decision-advisor/` | `/decide` and the decision-advisor agent run the meta-decision pipeline on one-way doors; pairs with `engineering/meta-decision/`. |
-| UX research operations plugin | `uxr-plugin/` | Full UXR ops: study tickets, specs, recruitment, interview scripts, reports, decks; 16 `/uxr-*` commands, 3 skills, fail-open local analytics hooks. |
+| UX research operations plugin | `research/uxr-plugin/` | Full UXR ops: study tickets, specs, recruitment, interview scripts, reports, decks; 16 `/uxr-*` commands, 3 skills, fail-open local analytics hooks. |
 | Triage of everything else | `catalog.md` | Assessed: move-port / list / exclude, with reasons. |
 | Provenance ledger | `PROVENANCE.md` | Origin verification per published asset; removals and folds documented |
 

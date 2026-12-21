@@ -273,8 +273,8 @@ def record(run_dir: str) -> int:
         print("record: run has no scores.json (score first)", file=sys.stderr)
         return 3
     carriers = {
-        "uxr-plugin/references/research-sources.md": None,
-        "uxr-plugin/templates/workspace/CLAUDE.md": None,
+        "research/uxr-plugin/references/research-sources.md": None,
+        "research/uxr-plugin/templates/workspace/CLAUDE.md": None,
     }
     assets = {}
     for rel in carriers:

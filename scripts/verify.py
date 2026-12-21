@@ -1149,7 +1149,7 @@ ck("PROVENANCE.md" in readme, "README links provenance ledger")
 # dir or a level-2 entry requires editing these whitelists -> reviewable code
 # change = explicit owner approval. Zero stubs / markers enforced below.
 TOP_GROUPS = {"business", "engineering", "hobby", "research"}
-TOP_PLUGINS = {"decision-advisor", "humanizer", "uxr-plugin"}
+TOP_PLUGINS = {"decision-advisor", "humanizer"}
 TOP_WHITELIST = TOP_GROUPS | TOP_PLUGINS | {"scripts", "tests", "references"}
 LEVEL2_WHITELIST = {
     "business": ["side-business-gtm"],
@@ -1157,7 +1157,7 @@ LEVEL2_WHITELIST = {
                     "meta-decision", "node-inspect-debugger", "prompt-engineering", "python-debugpy"],
     "hobby": ["media-taste-algo"],
     "research": ["academic", "document-to-action-items", "grounded-citations", "literature-review",
-                 "meeting-action-items", "nlp-analyst"],
+                 "meeting-action-items", "nlp-analyst", "uxr-plugin"],  # level-2 entry + relocation: owner path ruling 2026-12-21 (reviewable approval record)
 }
 for name in sorted(p.name for p in ROOT.iterdir() if p.is_dir() and not p.name.startswith(".")):
     ck(name in TOP_WHITELIST, f"top-level dir whitelisted (issue #8): {name}/")
@@ -1379,7 +1379,7 @@ for doc in ("catalog.md", "PROVENANCE.md"):
 # from its fixture and compares it against the committed expected output, and
 # hash-pins the baseline goldens (tests/goldens/, with DIFFERS markers on the
 # four F1-F4 sections). A failure here means a UX-visible output drifted.
-uxr = ROOT / "uxr-plugin"
+uxr = ROOT / "research" / "uxr-plugin"  # relocated per owner path ruling 2026-12-21
 #: parity harness at repo level; not in the installed plugin
 uxr_tests = ROOT / "tests"
 if FAST:
@@ -1394,9 +1394,9 @@ elif uxr.is_dir() and uxr_tests.is_dir():
 # by the tuning harness's PASS record in tests/evals/hcd-researcher/baseline.json.
 # The harness never runs and is never imported here; this reads its record only.
 RESEARCHER_ASSET_FILES = (
-    "uxr-plugin/agents/hcd-researcher.md",
-    "uxr-plugin/prompts/hcd-gate/prompt.md",
-    "uxr-plugin/references/script-rigor.md",
+    "research/uxr-plugin/agents/hcd-researcher.md",
+    "research/uxr-plugin/prompts/hcd-gate/prompt.md",
+    "research/uxr-plugin/references/script-rigor.md",
 )
 researcher_baseline_path = ROOT / "tests" / "evals" / "hcd-researcher" / "baseline.json"
 if researcher_baseline_path.is_file():
@@ -1407,10 +1407,10 @@ if researcher_baseline_path.is_file():
         rel: _researcher_asset_hash(ROOT / rel)
         for rel in RESEARCHER_ASSET_FILES if (ROOT / rel).is_file()
     }
-    fragment_dir = ROOT / "uxr-plugin" / "prompts" / "hcd-gate" / "fragments"
+    fragment_dir = ROOT / "research" / "uxr-plugin" / "prompts" / "hcd-gate" / "fragments"
     if fragment_dir.is_dir():
         for frag in sorted(fragment_dir.glob("*.md")):
-            current_assets[f"uxr-plugin/prompts/hcd-gate/fragments/{frag.name}"] = \
+            current_assets[f"research/uxr-plugin/prompts/hcd-gate/fragments/{frag.name}"] = \
                 _researcher_asset_hash(frag)
     try:
         researcher_baseline = json.loads(researcher_baseline_path.read_text(encoding="utf-8"))
@@ -1444,14 +1444,14 @@ if "--efficiency" in sys.argv or os.environ.get("VERIFY_EFFICIENCY") == "1":
     eff_just = eff_base.get("justifications", {})
     cur_total, cur_dirs = 0, {}
     for t in tracked:
-        if not t.startswith("uxr-plugin/") or t.startswith("uxr-plugin/tests/"):
+        if not t.startswith("research/uxr-plugin/") or t.startswith("research/uxr-plugin/tests/"):
             continue
         if not t.endswith((".py", ".md", ".yaml", ".yml")):
             continue
         raw = (ROOT / t).read_bytes()
         n = raw.count(b"\n") + (1 if raw and not raw.endswith(b"\n") else 0)
         cur_total += n
-        d = t.split("/")[1] if len(t.split("/")) > 2 else "root"
+        d = t.split("/")[2] if len(t.split("/")) > 3 else "root"
         cur_dirs[d] = cur_dirs.get(d, 0) + n
     floor = eff_base["payload"]["total_lines"]
     grew = sorted(d for d, n in cur_dirs.items() if n > eff_base["payload"]["per_dir"].get(d, 0))
@@ -1462,7 +1462,7 @@ if "--efficiency" in sys.argv or os.environ.get("VERIFY_EFFICIENCY") == "1":
        "payload growth (if any) justified in tests/efficiency-baseline.json (the release PR must argue it)")
     declared = []
     for t in tracked:
-        if not t.startswith("uxr-plugin/") or not t.endswith(".md"):
+        if not t.startswith("research/uxr-plugin/") or not t.endswith(".md"):
             continue
         for line in (ROOT / t).read_text(errors="replace").splitlines():
             if "golden path" not in line.lower():

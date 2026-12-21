@@ -73,21 +73,21 @@ REPO_ROOT = EVALS_DIR.parents[2]
 EVALS_JSON = EVALS_DIR / "evals.json"
 BASELINE = EVALS_DIR / "baseline.json"
 RUNS = EVALS_DIR / "runs"
-PLUGIN_ROOT = REPO_ROOT / "uxr-plugin"
+PLUGIN_ROOT = REPO_ROOT / "research" / "uxr-plugin"  # relocated: owner path ruling 2026-12-21
 
 #: The full dispatch prompt prefix every case input carries (the harness run law).
 DISPATCH_PREFIX = (
-    "You are the researcher defined in `uxr-plugin/agents/hcd-researcher.md`; "
+    "You are the researcher defined in `research/uxr-plugin/agents/hcd-researcher.md`; "
     "follow that file as your agent definition and "
-    "`uxr-plugin/prompts/hcd-gate/fragments/verdict-contract.md` as your output contract."
+    "`research/uxr-plugin/prompts/hcd-gate/fragments/verdict-contract.md` as your output contract."
 )
 
 ASSET_FILES = (
-    "uxr-plugin/agents/hcd-researcher.md",
-    "uxr-plugin/prompts/hcd-gate/prompt.md",
-    "uxr-plugin/references/script-rigor.md",
+    "research/uxr-plugin/agents/hcd-researcher.md",
+    "research/uxr-plugin/prompts/hcd-gate/prompt.md",
+    "research/uxr-plugin/references/script-rigor.md",
 )
-FRAGMENT_GLOB = "uxr-plugin/prompts/hcd-gate/fragments/*.md"
+FRAGMENT_GLOB = "research/uxr-plugin/prompts/hcd-gate/fragments/*.md"
 
 SPEC_LOCATION_RE = re.compile(r"^([A-Za-z_]\w*)(?:\[(\d+)\])?(?:\.([A-Za-z_]\w*))?$")
 
@@ -123,7 +123,7 @@ def instruction_assets() -> dict:
         if path.is_file():
             hashes[rel] = _eol_sha256(path)
     for path in sorted(REPO_ROOT.glob(FRAGMENT_GLOB)):
-        hashes[f"uxr-plugin/prompts/hcd-gate/fragments/{path.name}"] = _eol_sha256(path)
+        hashes[f"research/uxr-plugin/prompts/hcd-gate/fragments/{path.name}"] = _eol_sha256(path)
     return hashes
 
 

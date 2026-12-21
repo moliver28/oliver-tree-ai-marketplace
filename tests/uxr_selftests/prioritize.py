@@ -7,10 +7,11 @@ import subprocess  # selftest-only import (the CLI probes)
 import tempfile  # selftest-only import (the --record probe)
 from pathlib import Path  # selftest-only import (the CLI probe path)
 
-bind("scripts.prioritize", globals())
+#: the shipped plugin root, two levels up from tests/uxr_selftests/ (computed
+#: before bind(), which rebinds __file__; relocation: owner path ruling 2026-12-21)
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "research" / "uxr-plugin"
 
-#: the shipped plugin root, two levels up from tests/uxr_selftests/
-PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
+bind("scripts.prioritize", globals())
 
 #: the preset criteria answered all-3s: mean 3.0 -> P3 Nice to Do
 ALL_THREES = {name: "3" for name in PRESET_NAMES}

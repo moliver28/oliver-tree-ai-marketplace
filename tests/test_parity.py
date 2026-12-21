@@ -27,7 +27,7 @@ from pathlib import Path
 
 #: repo root (this tree lives at <repo>/tests, outside the installed plugin)
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLUGIN_ROOT = REPO_ROOT / "uxr-plugin"
+PLUGIN_ROOT = REPO_ROOT / "research" / "uxr-plugin"  # relocated: owner path ruling 2026-12-21
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 GOLDENS = REPO_ROOT / "tests" / "goldens"
 HASHES = GOLDENS / "hashes.json"

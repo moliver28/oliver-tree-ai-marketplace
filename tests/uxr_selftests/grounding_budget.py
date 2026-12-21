@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PLUGIN_ROOT = REPO_ROOT / "uxr-plugin"
+PLUGIN_ROOT = REPO_ROOT / "research" / "uxr-plugin"
 
 POINTER_MAX = 256
 LAW_LINE_MAX = 256

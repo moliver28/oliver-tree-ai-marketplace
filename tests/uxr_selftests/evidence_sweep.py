@@ -1,7 +1,11 @@
 from _harness import bind
 
 bind("scripts.evidence_sweep", globals())
-FIXTURES = (PLUGIN_ROOT if (PLUGIN_ROOT / "tests").is_dir() else PLUGIN_ROOT.parent) / "tests" / "fixtures" / "evidence"
+_FIX_BASES = (PLUGIN_ROOT, PLUGIN_ROOT.parent, PLUGIN_ROOT.parent.parent)
+FIXTURES = next(
+    (base / "tests" / "fixtures" / "evidence" for base in _FIX_BASES if (base / "tests" / "fixtures" / "evidence").is_dir()),
+    PLUGIN_ROOT.parent / "tests" / "fixtures" / "evidence",
+)  # the relocated plugin resolves the repo fixtures store (owner path ruling 2026-12-21)
 
 
 def _selftest() -> int:

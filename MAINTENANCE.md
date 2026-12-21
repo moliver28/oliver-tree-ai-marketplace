@@ -52,7 +52,7 @@ Anything not implemented NOW becomes a GitHub issue with a scope tag (`provenanc
 
 Top-level folders are the highest grouping in this repo; there is no grouping layer above or between them, and a `plugins/` grouping dir must not reappear. GROUPING depth is capped at 2:
 
-- Level 1 = top-level groups (e.g. `engineering/`, `research/`) and top-level plugin entries (e.g. `humanizer/`, `decision-advisor/`, `uxr-plugin/`).
+- Level 1 = top-level groups (e.g. `engineering/`, `research/`) and top-level plugin entries (e.g. `humanizer/`, `decision-advisor/`). A plugin may live at level 2 inside a group when an owner ruling places it there: `research/uxr-plugin/` (path ruling 2026-12-21, recorded in the `scripts/verify.py` whitelist).
 - Level 2 = entries inside a group (e.g. `research/academic/`) or a plugin entry itself.
 - Entry-internal anatomy (a plugin's own `hooks/`, `references/`, `scripts/`, `commands/`, `.claude-plugin/`; a skill's `references/`) is allowed and NOT new grouping: it is the entry's own structure. A strict repo-wide 2-level cap would outlaw plugin/skill internal anatomy (e.g. the 142-file uxr-plugin tree) and contradict issue #8's own "for all plugins" grouping intent; hence the anatomy exemption.
 - Creating a new top-level group OR a new level-2 entry requires explicit owner approval. Mechanically: the entry must be added to the whitelists in `scripts/verify.py` (top-level dir whitelist; per-group level-2 list), so approval is a reviewable code change, not a convention. The verifier fails on any unlisted level-1 dir or unlisted level-2 entry.

@@ -8,7 +8,7 @@ A change is accepted when all three conditions hold. First, all three gates pass
 
 ## Directory layout
 
-Top-level folders are the highest grouping. There is no grouping layer above them (organization law, MAINTENANCE.md section 12). Plugins live at the top level: `humanizer/`, `voice-gate/`, `decision-advisor/`, `uxr-plugin/`. Skill mirrors live in `business/`, `engineering/`, `hobby/`, `onboarding/`, `research/`, `voice/`, `writing/`. The verifier lives in `scripts/`; the parity harness and baselines live in `tests/`. A new top-level dir, or a new level-2 entry inside a group, requires a whitelist edit in `scripts/verify.py`. That edit is the reviewable owner-approval record. Plugin source dirs ship whole to end users. Dev tests live in repo-level tests/.
+Top-level folders are the highest grouping. There is no grouping layer above them (organization law, MAINTENANCE.md section 12). Plugins live at the top level (`humanizer/`, `decision-advisor/`) or under a group dir when an owner path ruling places them there (`research/uxr-plugin/`, relocation ruling 2026-12-21). Group entries live in `business/`, `engineering/`, `hobby/`, `onboarding/`, `research/`, `voice/`, `writing/`. The verifier lives in `scripts/`; the parity harness and baselines live in `tests/`. A new top-level dir, or a new level-2 entry inside a group, requires a whitelist edit in `scripts/verify.py`. That edit is the reviewable owner-approval record. Plugin source dirs ship whole to end users. Dev tests live in repo-level tests/.
 
 ## Branch model (two lanes)
 
@@ -35,7 +35,7 @@ Run each command on its own, in this order. Do not fold the three into one wrapp
 
 Run `python3 scripts/verify.py --efficiency`, or set env `VERIFY_EFFICIENCY=1`. This mode adds checks over the base checks. The recorded floor lives in `tests/efficiency-baseline.json`, written with the repo's shipped ex-tests counting convention (cited in the file).
 
-- Payload lines: shipped `uxr-plugin/` lines (git-tracked `.py`, `.md`, `.yaml`, `.yml`, ex-tests) against the baseline total and per-dir floor. Tolerance is 0. Any growth FAILs, and the gate lists the growing dirs. To ship growth, record `justifications.payload_growth` in the baseline file in the same PR and argue the growth in the PR body. The release review judges that argument.
+- Payload lines: shipped `research/uxr-plugin/` lines (git-tracked `.py`, `.md`, `.yaml`, `.yml`, ex-tests) against the baseline total and per-dir floor. Tolerance is 0. Any growth FAILs, and the gate lists the growing dirs. To ship growth, record `justifications.payload_growth` in the baseline file in the same PR and argue the growth in the PR body. The release review judges that argument.
 - Call budget: the gate reads the golden-path model-call budget declared in the plugin markdown and compares it with `golden_path_model_calls` in the baseline. Growth FAILs unless `justifications.golden_path_growth` records the reason.
 - Golden immobility and the 54 hash pins are enforced by `tests/test_parity.py` in every run. The efficiency gate references that check. It does not duplicate it.
 

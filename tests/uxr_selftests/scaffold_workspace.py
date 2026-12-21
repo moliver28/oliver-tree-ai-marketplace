@@ -636,8 +636,8 @@ def _selftest() -> int:
     # --- validate-recruitment, approved two-table shape (issue 135) ---------------
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        shipped = (Path(__file__).resolve().parents[2] / "uxr-plugin" / "templates"
-                   / "workspace" / "recruitment" / "participants.md").read_text(encoding="utf-8")
+        shipped = (PLUGIN_ROOT / "templates" / "workspace" / "recruitment"
+                   / "participants.md").read_text(encoding="utf-8")
         participants = root / "participants.md"
         participants.write_text(shipped, encoding="utf-8")
         check("the shipped two-table template validates clean (exit 0)",

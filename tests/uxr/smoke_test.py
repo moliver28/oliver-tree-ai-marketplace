@@ -41,7 +41,7 @@ from pathlib import Path
 # This file lives at <repo>/tests/uxr/, so the plugin root is the repo
 # root's uxr-plugin/ neighbor -- NOT parent.parent (that resolved to the
 # plugin when the file sat in uxr-plugin/scripts/; issue 245 moved it).
-PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "research" / "uxr-plugin"  # relocated: owner path ruling 2026-12-21
 
 #: Minimum shipped commands and skills (check 2). Placeholder ``.gitkeep``
 #: files count until real command and skill files land; raise these floors

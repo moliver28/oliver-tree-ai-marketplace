@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 #: <repo>/uxr-plugin — two levels up from tests/uxr_selftests/
-PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "research" / "uxr-plugin"  # relocated: owner path ruling 2026-12-21
 if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 

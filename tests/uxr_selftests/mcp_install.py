@@ -21,7 +21,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PLUGIN_ROOT = REPO_ROOT / "uxr-plugin"
+PLUGIN_ROOT = REPO_ROOT / "research" / "uxr-plugin"
 INSTALLER = PLUGIN_ROOT / "mcp-server" / "install.py"
 
 

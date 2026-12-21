@@ -12,14 +12,16 @@ end). Rides the smoke check-3 glob; parity enrollment is out of scope
 """
 from _harness import bind
 
-bind("scripts.recruit_funnel", globals())
-
 import tempfile  # selftest-only import (no shipped surface)
 from pathlib import Path
 
-EXIT_SELFTEST = 3  # selftest failure exit (runner convention)
+#: the shipped plugin root, two levels up from tests/uxr_selftests/ (computed before
+#: bind(), which rebinds __file__; relocation: owner path ruling 2026-12-21)
+_PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "research" / "uxr-plugin"
 
-_PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "uxr-plugin"
+bind("scripts.recruit_funnel", globals())
+
+EXIT_SELFTEST = 3  # selftest failure exit (runner convention)
 
 
 def _read(*parts: str) -> str:
