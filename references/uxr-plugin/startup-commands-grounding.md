@@ -45,3 +45,19 @@ Design rulings for the three startup-stage commands added in uxr-plugin 0.9.0: p
 - Ulwick, Strategyn white paper, c. 2014. https://innovationroundtable.com/summit/wp-content/uploads/2014/05/Strategyn_what_is_Outcome_Driven_Innovation.pdf
 - Manning, Jun 2025. https://manningbooks.medium.com/how-to-identify-high-value-ai-product-opportunities-5206c4250700
 - Waveup, 2026. https://waveup.com/blog/top-down-and-bottom-up-market-size-calculation
+
+## Revision 2 (2026-12-21, owner directives)
+
+Applied on PR #281 before merge:
+
+1. Rename: `uxr-ideate` -> `uxr-find-market-pop` (matches the seed's Identify Market Populations step).
+2. Theory in the steps, not just links: each step now names the operating concept it uses (commitments over compliments, circumstances not attributes, nonconsumers/overservice, lead users, prospective hindsight, confidence-gate scoring).
+3. Optional scan memory: `uxr-find-market-pop` accepts a prior scan (file or pasted); repeat winners quarantine to a Known Durable Signals register, re-entering only on 30-90-day regime-shift evidence, never on score alone (recurrence is the same measurement twice, not validation). Stateless default unchanged.
+4. Pre-approved source list: `references/market-scan-sources.md` ships in the payload as the floor. Staleness fix (owner-flagged risk): floor-not-ceiling, at least one third of queries date-bounded to the last 90 days, fresh query formulations every run, verify each source live before citing, no cached reuse across runs.
+5. Source-strength grading: one unified S1-S4 scale (transactional / behavioral / declared / speculative) in the shared reference; grades cap scores (S1-S2 support 7+, S3 caps 6, S4 caps 4); no grade, no cite.
+6. Competitor mapping incl. OSS: `uxr-validate` F4 is now a three-layer map (commercial incumbents, OSS tools with repo-activity and issue-pain signals, workaround ecosystem) with a structural-vs-closable gap argument.
+7. Problem/solution space = market/competitor space: `uxr-validate` step 1 states the mapping explicitly (problem space is the market; solution space is the competitor set, commercial or improvised).
+8. Primary scan method is underserved needs + workaround builders; secondary lenses (nonconsumers, overserved, lead users) sharpen but never replace it.
+9. Proto-persona stays a standardized one-line instruction, identical across all three commands, defined once in the shared reference.
+10. Qual-to-scales ruling (owner question "why not use research-method thinking to operationalize qual review into scales"): adopted. A score is a code-anchored scale: unitize evidence into citable units, grade each unit S1-S4, run constant comparison across sources, and let the coded units plus their grade distribution set the dimension value and its ceiling; a dimension with no coded units scores 0. This replaces impressionistic 0-10 ratings with an ordinal anchored in coded, graded evidence.
+
