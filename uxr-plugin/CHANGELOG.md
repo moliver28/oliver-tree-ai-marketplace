@@ -2,6 +2,11 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.9.0] - 2026-12-21
+
+### Added
+- Three startup-stage commands for orgs at the beginning stages: `/uxr-ideate` (scan one domain or 5+ diverse domains, screen on evidence, shortlist the top 3 with JTBD statements, workaround evidence, and concept cards), `/uxr-validate` (qualitative stress-test: ranked assumption map with desirability/viability/feasibility tags, the riskiest assumption with an earliest testable artifact and a pre-committed numeric kill signal, a pivot map of founder-actionable Ries types, a competitive teardown; verdict proceed / pivot / park), and `/uxr-market-score` (evidence-tiered 8-dimension weighted scorecard to 0-100 with tier caps, bottom-up-first market sizing, a validation-confidence block, a 3-line pre-mortem whose contradictions move scores, verdict bands). All three are prompt-only: web search + reasoning, chat output only, no persistence, no tracker or adapter plumbing, so they run with zero org setup. Design rulings and sources: `references/uxr-plugin/startup-commands-grounding.md` (repo-side only, not shipped in the payload).
+
 ## [0.8.4] - 2026-12-17
 
 ### Changed

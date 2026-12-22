@@ -1,6 +1,6 @@
 # uxr-plugin
 
-UX research operations plugin for Claude Code, currently v0.8.4.
+UX research operations plugin for Claude Code, currently v0.9.0.
 
 One plugin for the research lifecycle: study tickets, specs, recruitment, interview scripts, reports, and decks. Code owns the rules (deterministic scripts; their offline selftests live in the repo's tests/uxr_selftests/); the model owns judgment. Drafts, never sends. Hooks fail open; exclusions fail closed. See docs/ARCHITECTURE.md for the vocabulary and principles.
 
@@ -68,6 +68,9 @@ Fill the values by hand from the contract comments (there is no wizard); verify 
 | `/uxr-stats` | Usage stats from journal + analytics (offline) |
 | `/uxr-feedback` | File plugin feedback as a GitHub issue after explicit `go` |
 | `/uxr-doctor` | Harness health check, optional-module pruning, install repair |
+| `/uxr-ideate` | Find startup opportunities: evidence-screened scan, JTBD + workaround evidence, top-3 shortlist |
+| `/uxr-validate` | Stress-test one idea: assumption map, kill-signal test, pivot map, competitive teardown |
+| `/uxr-market-score` | Market value 0-100: evidence-tiered 8-dimension scorecard with caps, sizing, pre-mortem, verdict |
 
 Optional modules: `python3 scripts/plugin_doctor.py profile apply scripting` (or `mcp`) prunes that module from an installed copy and records it in `.profile.json`; the repo tree never shrinks, and any plugin update or `plugin_doctor.py fix` restores the full copy. `plugin_doctor.py` (no arguments) health-checks the harness.
 

@@ -1,0 +1,47 @@
+# Startup commands grounding (uxr-ideate, uxr-validate, uxr-market-score)
+
+Design rulings for the three startup-stage commands added in uxr-plugin 0.9.0: prompt-only (web search + reasoning), chat-first, standalone; no lib, hooks, tracker, or adapter plumbing. Full source URLs: delta table in the research output (session artifact; full URLs below where cited).
+
+## Provenance (seed -> command)
+
+- uxr-ideate: Identify Market Populations scan (domain rotation, means-blind population-first screening) + Ideation Engine (needs layers, JTBD framing, H/M/L viability screen).
+- uxr-validate: Validate Business Idea (theory formation, assumption bridge, pivot map) + assumption mapping (Bland 2019) + pre-committed kill criteria (2025-26 practice).
+- uxr-market-score: Market Evaluation 8-dimension weighted rubric + evidence tiers with caps, pre-mortem, validation confidence; scorecard-with-confidence-gate precedent is RICE (Intercom 2016). Honesty rules carry into all three.
+
+## Keep / change / adopt (publication + year; full URLs at bottom)
+
+1. Keep: 4-tier taxonomy with caps (Helix Canvas 2026).
+2. Keep: honesty rules + market-first default (Mom Test 2013; Savoia 2019).
+3. Keep: weighted scorecard + bands (McBride, Intercom 2016).
+4. Keep: JTBD format (Christensen et al., HBR 2016).
+5. Keep+adopt: importance x uncertainty map with D/V/F tags (Bland 2019).
+6. Adopt: kill signals as metric + threshold + deadline (INITE 2026).
+7. Change (narrowed): founder-actionable Ries pivot types (Ries 2011).
+8. Keep: Klein pre-mortem, findings move scores (HBR 2007).
+9. Keep+caveat: latent layer contested (Ulwick, Strategyn, c. 2014), so hunt behavioral proxies; AI-discoverable layer owner-original (adjacent: Manning, Jun 2025).
+10. Keep: bottom-up sizing first (Waveup 2026).
+11. Owner-original as designed: 4-class AI opportunity classifier (Cheap-with-AI / Only-AI-Can-Do / AI-Discoverable Need / AI-Optional).
+
+## Deliberately left out
+
+- Scan-memory / novelty-gate machinery: needs a persistent scan store; early orgs have no corpus; commands must run stateless.
+- Persona slates: proto-personas stay one-line hypothetical flags.
+- Notion / tracker persistence: chat-first; no org-setup coupling.
+- Numeric scoring in uxr-validate: phase 2 kills cheaply on structure; scoring needs phase 3's evidence pass.
+- HMW prompts + 7 divergent lenses: workshop generation aids; solo founders need the screening half.
+- Problem-space / solution-space question batteries: field instruments; the interview-script and survey-script skills cover them.
+
+## Sources
+
+- Helix Canvas, 2026. https://helixcanvas.ai/blog/how-to-validate-a-startup-idea-the-2026-founders-guide
+- Fitzpatrick, The Mom Test, 2013. https://www.momtestbook.com/
+- Savoia, The Right It, 2019. https://d1xcdyhu7q1ws8.cloudfront.net/wp-content/uploads/2019/01/05174226/RightIt_Enhance.pdf
+- McBride, Intercom blog, 2016. https://www.intercom.com/blog/rice-simple-prioritization-for-product-managers
+- Christensen et al., HBR, 2016. https://hbr.org/2016/09/know-your-customers-jobs-to-be-done
+- Bland, Testing Business Ideas, 2019. https://designsprintkit.withgoogle.com/methodology/phase2-define/assumptions-mapping
+- INITE Studio, 2026. https://inite.studio/en/blog/kill-criteria-in-practice
+- Ries, The Lean Startup, 2011 (excerpt). https://www.fastcompany.com/1669814/eric-ries-10-classic-strategies-for-a-fast-user-focused-company-reboot
+- Klein, HBR, 2007. https://hbr.org/2007/09/performing-a-project-premortem
+- Ulwick, Strategyn white paper, c. 2014. https://innovationroundtable.com/summit/wp-content/uploads/2014/05/Strategyn_what_is_Outcome_Driven_Innovation.pdf
+- Manning, Jun 2025. https://manningbooks.medium.com/how-to-identify-high-value-ai-product-opportunities-5206c4250700
+- Waveup, 2026. https://waveup.com/blog/top-down-and-bottom-up-market-size-calculation
