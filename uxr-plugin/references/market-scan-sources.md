@@ -1,9 +1,11 @@
 # Market scan sources (pre-approved floor)
 
 Shared reference for `uxr-find-market-pop`, `uxr-validate`, and
-`uxr-market-score`: the pre-approved source floor, the S1-S4 grade scale,
-the staleness protocol, and the standard proto-persona line. Chat-output
-commands read this file; it ships in the payload.
+`uxr-market-score`: the pre-approved source floor, the S1-S4 grade
+scale, unit and actor-tag rules, the staleness protocol, the run output
+contract, the saturation stop, the threshold library, and the standard
+proto-persona line. Chat-output commands read this file; it ships in
+the payload.
 
 ## Grade scale (S1-S4)
 
@@ -21,6 +23,17 @@ Grading rule: grade the unit, not the source. One issue thread can hold
 an S2 script and S3 complaints; points and upvotes are clicks, not
 commitments. The strongest grade present sets the ceiling. S3 alone caps
 at 6; S4 alone caps at 4. Declared evidence stays flagged, never upgraded.
+
+## Units, actor tags, and independence
+
+A unit is one claim from one actor in one place. Count a unit as
+independent only when both its source and its actor differ from every
+other unit counted: three quotes from one forum thread are one unit; the
+same person posting on two sites is one unit; a vendor's blog post and
+that vendor's customer testimonial are one unit (both supply side).
+Every unit gets an actor tag: demand side (a buyer or user speaks) or
+supply side (a seller speaks). Volume counts demand-side units only;
+supply-side units still inform, never set a dimension's volume.
 
 ## Pre-approved sources (floor, not ceiling)
 
@@ -61,6 +74,54 @@ this list is usable once graded.
 7. With scan memory active (see `uxr-find-market-pop` step 4), quarantined
    winners re-enter only on regime-shift evidence from the last 30-90
    days, never on score alone.
+
+## Run output contract
+
+Every run of the three commands renders, in this order:
+
+1. Q, the query log (staleness protocol rule 4).
+2. U, the unit log: one line per unit, ID (U1, U2, ...), actor tag
+   (demand/supply), grade, date, source. Cost caps per run: at most 15
+   queries and 30 units.
+3. The command's fields, citing unit IDs instead of re-quoting sources.
+4. A lint line: queries used (n/15), units logged (n/30), S1 count, S2
+   count, demand-side count, and "all fields cite unit IDs".
+
+The caps are a budget, not a quota: stopping earlier at saturation (see
+below) is correct.
+
+## Saturation stop and negative pass
+
+Hunting stops when fresh sources stop producing new units, not when a
+count is reached. For one homogeneous population, Hennink and Kaiser
+(2022) measured saturation between 9 and 17 sources; read that as the
+expected range, never a quota. Before any shortlist or verdict is
+final, run one negative pass per candidate: search for what would
+disprove it and state what was checked (Heuer's Analysis of Competing
+Hypotheses: evidence that fits every hypothesis decides nothing, so
+prefer the disconfirming kind).
+
+## Graded threshold library
+
+Thresholds are declared instruments: name the number and where it comes
+from, never invent one silently.
+
+| Threshold | Instrument | Provenance |
+|---|---|---|
+| At least X% of Y will do Z by D | XYZ hypothesis | Savoia's grammar, threshold declared by the runner |
+| 40% "very disappointed" without the product | Sean Ellis test | Ellis, 2009, benchmarked across ~100 startups |
+| Opportunity 10+ = underserved | Ulwick's Opportunity Algorithm: importance + max(importance - satisfaction, 0) | Strategyn |
+| Ahead of the trend + high expected benefit | Lead-user test | von Hippel 1986; in practice, users actively innovating to serve the need |
+
+## S3 authenticity check
+
+AI-generated text now pollutes declared channels: curl shut its bug
+bounty in January 2026 over an explosion of AI-slop vulnerability
+reports, and review platforms carry the same wave. Before an S3 unit
+carries weight, check the tells: template phrasing, identical structure
+across accounts, review or issue bursts inside a short window, accounts
+with no history. A unit that fails the check is discarded, not
+downgraded.
 
 ## Standard proto-persona line
 
