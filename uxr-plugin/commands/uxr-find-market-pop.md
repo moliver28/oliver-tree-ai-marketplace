@@ -8,6 +8,8 @@ shortlist name(s). Chat output only; no files.
 Grounding: `references/market-scan-sources.md` (pre-approved source floor,
 S1-S4 grade definitions, staleness protocol); fresh web search always
 supplements the floor; every factual claim carries a dated, graded source.
+Output opens with Q, the query log: every search string used this run,
+flagged date-bounded or not.
 
 Input: `$ARGUMENTS`. A domain/need focuses the scan; empty = open scan
 across 5+ diverse domains (vary industry, life stage, work context). Name
@@ -30,7 +32,7 @@ Steps:
    `references/market-scan-sources.md`: the list is a floor, never a
    ceiling; at least a third of queries date-bounded to the last 90 days;
    fresh query formulations every run; verify each source live before
-   citing; grade every source S1-S4.
+   citing; grade every unit S1-S4.
 4. Optional scan memory: if `$ARGUMENTS` names a prior scan (file or
    pasted), extract its shortlist as the prior-winner archive. Quarantine
    repeat winners into a Known Durable Signals register: acknowledged, but

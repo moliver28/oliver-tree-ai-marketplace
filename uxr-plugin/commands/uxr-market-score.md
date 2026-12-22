@@ -10,6 +10,8 @@ files.
 Grounding: `references/market-scan-sources.md` for S1-S4 grade definitions
 and the source floor; fresh web search; every factual claim carries a
 dated, graded source.
+Output opens with Q, the query log: every search string used this run,
+flagged date-bounded or not.
 
 Input: `$ARGUMENTS`. One idea, optionally with notes from earlier phases.
 
