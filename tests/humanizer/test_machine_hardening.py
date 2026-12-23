@@ -518,7 +518,7 @@ with tempfile.TemporaryDirectory() as td:
     spec_g.loader.exec_module(gate_mod)
     v = gate_mod._plugin_version()
     check("K1-H7 no manifest: the stamp reads the baked-in version, never 'unknown'",
-          v == "1.25.0", repr(v))
+          v == "1.25.1", repr(v))
 
 # L-H8/H9: the model cache lives under the learned chain; a deadline refuses
 # the in-scan download with the warm-up fix named.
