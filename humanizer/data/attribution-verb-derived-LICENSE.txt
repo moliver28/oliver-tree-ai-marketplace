@@ -1,0 +1,25 @@
+Journalistic attribution-verb list: license and attribution
+===========================================================
+
+The shipped file attribution-verb-derived.json is our selection of 16
+reporting verbs named in:
+
+  Li, Z., Zhao, R., & Lou, B. (2023). Corpus-based critical discourse
+  analysis of reporting practices in English news reports on public
+  health event in China and United States. Frontiers in Psychology,
+  14, 1137382. doi: 10.3389/fpsyg.2023.1137382
+
+The article is open access under CC BY 4.0. It adopts the reporting-verb
+classification of Xin & Gao 2019 (speech, mental, speech act) and quotes
+Yamashita 1998 for the manner-of-speaking class. Twelve verbs come from
+the article's Table 1 (the two news corpora); wonder, warn, shout, and
+howl are examples the article names when it describes those
+classifications. The mix of the two classifications is noted in the
+table's _provenance.
+
+Terms: research-grade measurement aid only. Do not resell it. Cite Li,
+Zhao & Lou 2023 on reuse.
+
+What ships: one or more group labels per verb for 16 single words.
+What does not ship: any article file. The open article was read online;
+no raw file is kept in the repository.

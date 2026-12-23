@@ -391,7 +391,7 @@ with tempfile.TemporaryDirectory() as td:
                         input=clean_ok, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0
        and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.22.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.23.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}, '
        '"measures": {"pairs": [[1, 2, 0.0, 0], [2, 3, 0.0, 0], [3, 4, 0.0, 0]], '
        '"repeats": 0, "polite": 0.0, "conc_mean": 3.57, "conc_cov": 66.7, '
@@ -440,8 +440,8 @@ with tempfile.TemporaryDirectory() as td:
        "report: L10-18 reads n/a with the defined note while uncalibrated")
     ck("outside  L10-19" in out1 and "sections over budget" in out1,
        "report: L10-19 reads outside against the budget on over-budget text")
-    ck("readings " in out1 and " of 93;" in out1,
-       "report: the length note counts the three method rows (93-row total)")
+    ck("readings " in out1 and " of 106;" in out1,
+       "report: the length note counts the three method rows (106-row total)")
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "learn" / "voice_battery_report.py"),
                          str(cand)], capture_output=True, text=True, env=env_nc)
     ck(r2.returncode == 0 and r2.stdout == out1,

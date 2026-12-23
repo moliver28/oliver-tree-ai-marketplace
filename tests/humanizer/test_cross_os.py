@@ -120,13 +120,13 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # commands/voice.md moved in 1.20.0 (the "What each measure watches" glossary);
 # voice_check.py stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b4e621ee777051f6f7338e075e0bb4b3a014a431f95b590c57ea879b4cabaafb",
+    "gate.py": "13041b1a0352706194201bea43678c0884572070e61415fbf2bafe26d4dbbb1b",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
 VOICE_MD_SHA = "c08395d154e5d591ff94e27b177b55096493e7e6827a5f53a6943482965bd56f"
 
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 
 fails = []
 skips = []

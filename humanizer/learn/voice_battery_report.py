@@ -124,6 +124,12 @@ EDIT_READINGS = {
     "L2-16": ("more even emotional wording than the author", "more varied emotional wording than the author", "tone"),
     "L2-17": ("calmer wording than the author", "more arousing wording than the author: lower the intensity", "tone"),
     "L2-18": ("less dominant wording than the author", "more dominant wording than the author: soften the command", "tone"),
+    "L2-19": ("fewer sensory-perceptual markers than the author", "more sensory-perceptual markers than the author: cut detail the event does not support", "word choice"),
+    "L2-20": ("fewer spatial markers than the author", "more spatial markers than the author: cut the location detail", "word choice"),
+    "L2-21": ("fewer temporal markers than the author", "more temporal markers than the author: cut the time detail", "word choice"),
+    "L2-22": ("fewer cognitive-operation markers than the author", "more cognitive-operation markers than the author: state the event, not the thinking", "word choice"),
+    "L2-23": ("fewer propositions per word than the author", "more propositions per word than the author: unpack the dense clauses", "sentence length"),
+    "L2-24": ("more concrete action verbs than the author", "more abstract state verbs than the author: name the action", "word choice"),
     "L3-1": ("fewer nominalizations than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
     "L3-2": ("fewer adjective-suffix words than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
     "L3-3": ("fewer adverbs in -ly than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
@@ -172,6 +178,13 @@ EDIT_READINGS = {
     "L9-18": ("fewer LM litigious words than the author", "more LM litigious words than the author: remove the legal framing", "tone"),
     "L9-19": ("fewer LM constraining words than the author", "more LM constraining words than the author: remove the constraint framing", "tone"),
     "L9-20": ("fewer LM modal words than the author", "more LM modal words than the author: state the fact", "tone"),
+    "L9-21": ("more prevention-framed than the author", "more promotion-framed than the author", "tone"),
+    "L9-22": ("fewer attribution verbs than the author", "more attribution verbs than the author: name the source once or let the claim stand", "tone"),
+    "L9-23": ("less care framing than the author", "more care framing than the author: cut moral wording the point does not need", "tone"),
+    "L9-24": ("less fairness framing than the author", "more fairness framing than the author: cut moral wording the point does not need", "tone"),
+    "L9-25": ("less loyalty framing than the author", "more loyalty framing than the author: cut moral wording the point does not need", "tone"),
+    "L9-26": ("less authority framing than the author", "more authority framing than the author: cut moral wording the point does not need", "tone"),
+    "L9-27": ("less sanctity framing than the author", "more sanctity framing than the author: cut moral wording the point does not need", "tone"),
     "L10-1": ("no marker word", "marker words present: delete them", "machine patterns"),
     "L10-2": ("fewer banned words and phrases than the author", "more banned words and phrases than the author: delete them", "machine patterns"),
     "L10-9": ("fewer noun-heavy constructions than the author", "more noun-heavy constructions than the author: use a verb at some places", "machine patterns"),
@@ -195,6 +208,7 @@ SUPPRESS_TEXT = {
     "ref": "needs a reference and %s words",
     "user": "needs %s words",
     "user_unavailable": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
+    "emfd_unavailable": "needs the user-local eMFD table (run learn/emfd_derive.py on a fetched emfd_scoring.csv)",
 }
 
 SIDE_FILE_REASON = {
@@ -214,6 +228,10 @@ def _suppress_reason(mk, mv, mid=None):
         if vb.lm_table() is None:
             return SUPPRESS_TEXT["user_unavailable"]
         return SUPPRESS_TEXT["user"] % format(mv, ",")
+    if mk == "emfd":
+        if vb.emfd_table() is None:
+            return SUPPRESS_TEXT["emfd_unavailable"]
+        return SUPPRESS_TEXT["w"] % format(mv, ",")
     return SUPPRESS_TEXT.get(mk, "needs more text")
 
 
@@ -583,6 +601,9 @@ def build_report(candidate_text, profile, profile_note=None, sample_files=None, 
             elif mid in SIDE_FILE_REASON and heavy_note:
                 suppressed.append("%s (%s)" % (mid, heavy_note))
             elif mk == "user" and vb.lm_table() is None:
+                suppressed.append("%s: unavailable (%s)"
+                                  % (mid, _suppress_reason(mk, mv, mid)))
+            elif mk == "emfd" and vb.emfd_table() is None:
                 suppressed.append("%s: unavailable (%s)"
                                   % (mid, _suppress_reason(mk, mv, mid)))
             else:

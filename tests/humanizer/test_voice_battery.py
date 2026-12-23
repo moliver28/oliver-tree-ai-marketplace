@@ -8,9 +8,11 @@ Exit 0 = every contract gate green.
 
 The contract this file pins:
 
-1. Spec: the 90 per-text Tier A rows (the 79 rows of the 1.21 line plus the
-   W1 norm rows: 6 AoA/VAD, 4 Loughran-McDonald, 1 language style matching);
-   the battery totals 96 rows with the 3 corpus-level report rows (L11-12
+1. Spec: the 103 per-text Tier A rows (the 79 rows of the 1.21 line plus the
+   W1 norm rows: 6 AoA/VAD, 4 Loughran-McDonald, 1 language style matching,
+   plus the W2 rows: 4 RM, propositional density, LCM abstraction, Gamache
+   predominance, attribution verbs, 5 eMFD foundations);
+   the battery totals 109 rows with the 3 corpus-level report rows (L11-12
    MMD two-sample, L10-16 and L10-17 variability) and the 3 wave H-C method
    rows (L10-18 chunk-pair divergence, L10-19 aphorism shapes, L10-20
    compression profile), with the per-level counts, and every row carries a
@@ -81,14 +83,14 @@ core = load_module("voice_battery_core_contract", PLUGIN_DIR / "learn" / "voice_
 bvp = load_module("voice_profile_contract", PLUGIN_DIR / "learn" / "build_voice_profile.py")
 
 # 1. Spec pins -----------------------------------------------------------------
-PER_LEVEL = {"L1": 13, "L2": 15, "L3": 6, "L4": 12, "L5": 8, "L6": 1,
-             "L7": 4, "L8": 2, "L9": 15, "L10": 7, "L11": 7}
+PER_LEVEL = {"L1": 13, "L2": 21, "L3": 6, "L4": 12, "L5": 8, "L6": 1,
+             "L7": 4, "L8": 2, "L9": 22, "L10": 7, "L11": 7}
 got_levels = {}
 for mid in vb.ALL_IDS:
     lv = vb.SPEC[mid][0]
     got_levels[lv] = got_levels.get(lv, 0) + 1
-ck(len(vb.ALL_IDS) == 90 and got_levels == PER_LEVEL,
-   "spec: the 90 Tier A rows (79 at the 1.21 line plus the W1 norm rows) with the per-level counts",
+ck(len(vb.ALL_IDS) == 103 and got_levels == PER_LEVEL,
+   "spec: the 103 Tier A rows (79 at the 1.21 line plus the W1 and W2 rows) with the per-level counts",
    str(got_levels))
 ck(all(vb.SPEC[mid][2] in vb.UNIT_TEXT for mid in vb.ALL_IDS),
    "spec: every row carries a known unit")
@@ -301,6 +303,81 @@ with tempfile.TemporaryDirectory() as td:
         else:
             os.environ["VOICE_LEARNED_DIR"] = env_old
 
+# 4c3. W2 lexicon rows (RM, Gamache, attribution, LCM/PD, eMFD; report-only) ----
+rm_t = vb.category_table("rm")
+gam_t = vb.category_table("gamache")
+att_t = vb.attribution_table()
+lcm_t = vb.category_table("lcm")
+ck(isinstance(rm_t, dict) and len(rm_t) == 96
+   and isinstance(gam_t, dict) and len(gam_t) == 52
+   and isinstance(att_t, dict) and len(att_t) == 65
+   and isinstance(lcm_t, dict) and len(lcm_t) == 7477,
+   "lex: the four shipped W2 tables load with their pinned sizes",
+   "%s/%s/%s/%s" % (len(rm_t or {}), len(gam_t or {}), len(att_t or {}), len(lcm_t or {})))
+ck(set(rm_t.values()) == set(vb.RM_CATEGORIES),
+   "lex: the RM table carries exactly the four RM categories", str(set(rm_t.values())))
+ck([sum(1 for v in gam_t.values() if v == "promotion"),
+    sum(1 for v in gam_t.values() if v == "prevention")] == [27, 25],
+   "lex: the Gamache table carries the published 27 promotion and 25 prevention words")
+ck(set(lcm_t.values()) == {"dav", "iav", "sv"}
+   and all(isinstance(g, tuple) and g for g in att_t.values()),
+   "lex: the LCM classes and the attribution groups read their fixed vocabularies")
+lex_text = ("see heard felt where inside before after thought knew decided accomplish "
+            "avoid risk said reported confirmed abandon abandons abhor abhorred " * 20)
+lvals = vb.values(vb.scan(lex_text), ref={})
+ck(all(isinstance(lvals[mid], float) for mid in
+       ("L2-19", "L2-20", "L2-21", "L2-22", "L2-23", "L2-24", "L9-21", "L9-22")),
+   "lex: the eight shipped-table rows read numbers on ordinary prose",
+   str({m: lvals[m] for m in ("L2-19", "L2-20", "L2-21", "L2-22")}))
+ck(lvals["L2-19"] > 0 and lvals["L2-20"] > 0 and lvals["L2-21"] > 0 and lvals["L2-22"] > 0
+   and 0.0 < lvals["L2-23"] <= 1.0 and 0.0 <= lvals["L2-24"] <= 1.0
+   and -1.0 <= lvals["L9-21"] <= 1.0 and lvals["L9-22"] > 0,
+   "lex: the row values stay in their defined ranges")
+with tempfile.TemporaryDirectory() as td:
+    tdp = pathlib.Path(td)
+    env_old = os.environ.get("VOICE_LEARNED_DIR")
+    os.environ["VOICE_LEARNED_DIR"] = td
+    try:
+        ck(vb.emfd_table() is None
+           and vb.values(vb.scan("cared unfair " * 200), ref={})["L9-23"] is None,
+           "emfd: an absent user table reads None (unavailable), never an error")
+        rows = ["word,care_p,fairness_p,loyalty_p,authority_p,sanctity_p"]
+        for i in range(3000):
+            rows.append("word%d,0.01,0,0,0,0" % i)
+        rows += ["cared,0.8,0.05,0.05,0.05,0.05", "unfair,0.05,0.8,0.05,0.05,0.05"]
+        csvp = tdp / "emfd.csv"
+        csvp.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        deriver = PLUGIN_DIR / "learn" / "emfd_derive.py"
+        rchk = subprocess.run([sys.executable, "-I", str(deriver), str(csvp), "--check"],
+                              capture_output=True, text=True)
+        ck(rchk.returncode == 0 and re.search(r"sha256 [0-9a-f]{64}", rchk.stdout),
+           "emfd: --check validates the CSV and prints the full source sha256",
+           (rchk.stdout + rchk.stderr).strip()[:80])
+        bad = tdp / "bad.csv"
+        bad.write_text("not a dictionary\n", encoding="utf-8")
+        rbad = subprocess.run([sys.executable, "-I", str(deriver), str(bad), "--check"],
+                              capture_output=True, text=True)
+        ck(rbad.returncode == 2, "emfd: --check rejects a non-dictionary CSV with exit 2")
+        out = tdp / "emfd-derived.json"
+        rder = subprocess.run([sys.executable, "-I", str(deriver), str(csvp), "--out", str(out)],
+                              capture_output=True, text=True)
+        tbl = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
+        ck(rder.returncode == 0 and "_provenance" in tbl
+           and len(tbl.get("words", [])) == 3002
+           and re.search(r"sha256 [0-9a-f]{64}", rder.stdout),
+           "emfd: the deriver writes the foundation table and prints the full source sha256")
+        evals = vb.values(vb.scan("cared unfair " * 200), ref={})
+        ck(evals["L9-23"] is not None and evals["L9-23"] > evals["L9-24"],
+           "emfd: the care row dominates on care-heavy text",
+           str({m: evals[m] for m in ("L9-23", "L9-24")}))
+        mass = sum(evals[m] for m in ("L9-23", "L9-24", "L9-25", "L9-26", "L9-27"))
+        ck(abs(mass - 1.0) < 1.0e-12, "emfd: the five foundation proportions sum to 1")
+    finally:
+        if env_old is None:
+            os.environ.pop("VOICE_LEARNED_DIR", None)
+        else:
+            os.environ["VOICE_LEARNED_DIR"] = env_old
+
 # 4d. MMD two-sample goldens (P84; delta2; owner-approved 2026-11-27) ----------
 GOLD_A = [[0.0, 0.0, 2.0], [0.2, 0.1, 1.8], [0.1, 0.2, 2.2]]
 GOLD_B = [[4.0, 5.0, 0.5], [4.2, 4.8, 0.3], [3.8, 5.2, 0.7], [4.1, 4.9, 0.4]]
@@ -464,10 +541,10 @@ full_rows = [vb.values(a, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled,
 cand_vals = vb.run(CAND_TEXT, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled, 5), window=window)
 golden_payload = json.dumps({mid: (round(v, 6) if isinstance(v, float) else v)
                              for mid, v in sorted(cand_vals.items())}, sort_keys=True)
-GOLDEN_SHA = "6d6d69db5eaeb5576209dbf408c5c1bafa0b6296d1bda127ce1a2db8038b7dd0"
+GOLDEN_SHA = "185a1a8a75bf27cd3ab2971e48006ce29f1554e68f1fcaf0dabd6dcaca8362df"
 got_sha = hashlib.sha256(golden_payload.encode("utf-8")).hexdigest()
 ck(got_sha == GOLDEN_SHA,
-   "goldens: the candidate battery row pins its SHA-256 (90 rounded values, Python 3.11.15 run)",
+   "goldens: the candidate battery row pins its SHA-256 (103 rounded values, Python 3.11.15 run)",
    got_sha)
 ck(abs(cand_vals["L4-1"] - 11.010870) < 1.0e-6 and abs(cand_vals["L11-4"] - 0.511455) < 1.0e-6,
    "goldens: named floats (mean sentence length 11.010870, Jensen-Shannon 0.511455)",
@@ -566,6 +643,8 @@ with tempfile.TemporaryDirectory() as td:
     sup_join = " ".join(jrep.get("suppressed") or [])
     ck("L9-17" in sup_join and "unavailable" in sup_join,
        "report: the LM rows read unavailable with the defined note when the user table is absent")
+    ck("L9-23" in sup_join and "eMFD" in sup_join,
+       "report: the eMFD rows read unavailable with the defined note when the user table is absent")
     # fail-open: no profile at all
     env_np = {**os.environ, "VOICE_LEARNED_DIR": str(tdp / "absent")}
     rnp = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "learn" / "voice_battery_report.py"),
@@ -604,7 +683,7 @@ with tempfile.TemporaryDirectory() as td:
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.22.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.23.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}, "measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, "conc_cov": 77.8, "conc_n": [9, 7]}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
     # per-hit repair naming pins (1.14.0, short-text wave): one instruction line
