@@ -118,6 +118,12 @@ EDIT_READINGS = {
     "L2-10": ("fewer content words than the author", "more content words than the author: remove filler nouns", "word choice"),
     "L2-11": ("fewer vague intensifiers than the author", "more vague intensifiers than the author: remove some or state the degree", "tone"),
     "L2-12": ("fewer numbers than the author", "more numbers than the author: remove some", "word choice"),
+    "L2-13": ("earlier-learned words than the author", "later-learned words than the author: prefer the plainer earlier word", "word choice"),
+    "L2-14": ("a smaller share of late-learned words than the author", "a larger share of late-learned words than the author: swap some for the early-learned word", "word choice"),
+    "L2-15": ("more negative wording than the author", "more positive wording than the author", "tone"),
+    "L2-16": ("more even emotional wording than the author", "more varied emotional wording than the author", "tone"),
+    "L2-17": ("calmer wording than the author", "more arousing wording than the author: lower the intensity", "tone"),
+    "L2-18": ("less dominant wording than the author", "more dominant wording than the author: soften the command", "tone"),
     "L3-1": ("fewer nominalizations than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
     "L3-2": ("fewer adjective-suffix words than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
     "L3-3": ("fewer adverbs in -ly than the author", "more words of this form than the author: use the plain word or the verb", "word choice"),
@@ -162,6 +168,10 @@ EDIT_READINGS = {
     "L9-11": ("fewer politeness markers than the author", "more of this tone: remove some", "tone"),
     "L9-12": ("fewer indirect requests than the author", "more of this tone: remove some", "tone"),
     "L9-16": ("fewer direct starts than the author", "more direct starts than the author: start the sentence with another word", "tone"),
+    "L9-17": ("fewer LM uncertainty words than the author", "more LM uncertainty words than the author: state the fact", "tone"),
+    "L9-18": ("fewer LM litigious words than the author", "more LM litigious words than the author: remove the legal framing", "tone"),
+    "L9-19": ("fewer LM constraining words than the author", "more LM constraining words than the author: remove the constraint framing", "tone"),
+    "L9-20": ("fewer LM modal words than the author", "more LM modal words than the author: state the fact", "tone"),
     "L10-1": ("no marker word", "marker words present: delete them", "machine patterns"),
     "L10-2": ("fewer banned words and phrases than the author", "more banned words and phrases than the author: delete them", "machine patterns"),
     "L10-9": ("fewer noun-heavy constructions than the author", "more noun-heavy constructions than the author: use a verb at some places", "machine patterns"),
@@ -175,6 +185,7 @@ EDIT_READINGS = {
     "L11-5": ("no edit (closer than a typical own document)", "the candidate reads less like the reference distribution: look at the word rates that stand out", "word choice"),
     "L11-8": ("no edit (character habits closer than typical)", "the character-level habits differ: check dashes, quotes, and word endings", "word choice"),
     "L11-11": ("no edit (the correlated profile matches)", "the correlated pattern of word rates differs: look at word pairs that move together", "word choice"),
+    "L11-13": ("less style matching with the reference than typical", "more style matching with the reference than typical", "word choice"),
 }
 
 SUPPRESS_TEXT = {
@@ -182,6 +193,8 @@ SUPPRESS_TEXT = {
     "wc10": "needs 2,000 words or 10 counts", "pairs": "needs 10 sentence pairs",
     "win": "needs windows of the reference length", "docs": "needs 5 reference documents",
     "ref": "needs a reference and %s words",
+    "user": "needs %s words",
+    "user_unavailable": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
 }
 
 SIDE_FILE_REASON = {
@@ -197,6 +210,10 @@ def _suppress_reason(mk, mv, mid=None):
         return SUPPRESS_TEXT[mk] % format(mv, ",")
     if mk == "ref":
         return SUPPRESS_TEXT["ref"] % format(mv, ",")
+    if mk == "user":
+        if vb.lm_table() is None:
+            return SUPPRESS_TEXT["user_unavailable"]
+        return SUPPRESS_TEXT["user"] % format(mv, ",")
     return SUPPRESS_TEXT.get(mk, "needs more text")
 
 
@@ -565,6 +582,9 @@ def build_report(candidate_text, profile, profile_note=None, sample_files=None, 
                 suppressed.append("%s (needs --samples for the pooled character 3-gram rows)" % mid)
             elif mid in SIDE_FILE_REASON and heavy_note:
                 suppressed.append("%s (%s)" % (mid, heavy_note))
+            elif mk == "user" and vb.lm_table() is None:
+                suppressed.append("%s: unavailable (%s)"
+                                  % (mid, _suppress_reason(mk, mv, mid)))
             else:
                 # Ruling P2 condition 1 (2026-12-05): a per-output report
                 # renders a row below its minimum as absent with the row's

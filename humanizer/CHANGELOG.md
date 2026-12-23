@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.22.0] - 2026-12-22
+
+### Added
+- W1 writing-measurement wave (issues #268 #276; owner rulings D1 + D4, 2026-12-20). Two psycholinguistic norm tables ship under `data/` with LICENSE sidecars: `aoa-derived.json` (31,105 words, mean age of acquisition in years; Kuperman, Stadthagen-Gonzalez & Brysbaert 2012, doi 10.3758/s13428-012-0210-4) and `vad-derived.json` (13,802 words, mean valence, arousal, dominance on the 1-9 scale; Warriner, Kuperman & Brysbaert 2013, doi 10.3758/s13428-012-0314-x). Battery report rows (report-only, fail-open, zero gate coupling): L2-13 mean AoA, L2-14 late-acquired word share (the cut is the table's upper quartile, computed against the table), L2-15 mean valence, L2-16 valence SD, L2-17 mean arousal, L2-18 mean dominance, and L11-13 language style matching (nine style groups over the existing 60 function-word counts; no new data). The Loughran-McDonald list never ships: `learn/lm_derive.py` derives a user-local category table (uncertainty, litigious, constraining, modal) from a user-fetched SRAF CSV, with a `--check` validation mode, and `learn/lm-LICENSE.txt` carries the academic-research terms plus the Loughran & McDonald 2011 citation; battery rows L9-17 to L9-20 read that table when it exists and read unavailable (never an error) when it does not. New contract suite `tests/humanizer/test_norm_tables.py` (provenance-first shape, parallel arrays, required counts, value ranges, EOL-normalized byte pins, LICENSE sidecars), wired into verify.py.
+- Deferred (dispositions, no table shipped): the RM credibility-marker lists, the Gamache 52-word regulatory-focus list, and the journalistic attribution-verb list. Their primary sources were not retrievable from this environment (the RM and Gamache lists live in paywalled operationalizations; no single published attribution list was identified).
+
+### Changed
+- Version pins move to 1.22.0 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin, the gate.py baked-in fallback) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION, and the gate.py sha pins). The battery spec reads 90 per-text rows (96 total with the 3 corpus-level report rows and the 3 wave H-C method rows); the battery contract suite pins the new per-level counts and the regenerated candidate golden. `plugin.yaml` lists `learn/lm_derive.py` among the learn tools. Docs: `COVERAGE.md` gains the norm-table section and the new totals; `data/PROVENANCE.md` gains the two tables and their sidecars; the root `PROVENANCE.md` gains the table and deriver rows.
+
 ## [1.21.1] - 2026-12-18
 
 ### Changed
