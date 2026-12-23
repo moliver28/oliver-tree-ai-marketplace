@@ -67,10 +67,17 @@ SPACY_HINT = ("Cohesion rows need the opt-in parse extra: pip install spacy "
 
 def load_nlp():
     """The spaCy pipeline, or None when the extra is absent or broken
-    (fail-open; the ValueError case covers a blocked sys.modules entry)."""
+    (fail-open; the ValueError case covers a blocked sys.modules entry).
+    The model-version probe runs BEFORE the spaCy import so a present
+    interpreter with no installed model costs the hint path nothing."""
     try:
         import importlib.util
         if importlib.util.find_spec("spacy") is None:
+            return None
+        from importlib.metadata import PackageNotFoundError, version
+        try:
+            version("en_core_web_sm")
+        except PackageNotFoundError:
             return None
     except (ValueError, ModuleNotFoundError):
         return None
