@@ -77,7 +77,7 @@ Checks:
     contract suite tests/humanizer/test_voice_fit.py exits 0 (sitefactory
     parity fixture, gate no-op byte-pin, fail-open, spread rule,
     stdlib-only); the measurement battery contract suite
-    tests/humanizer/test_voice_battery.py exits 0 (111-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 117 total,
+    tests/humanizer/test_voice_battery.py exits 0 (117-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 123 total,
     closed-list size pins, tokenizer sync, goldens on the synthetic
     corpus, the profile battery section, the gate fast core, the report
     shape, stdlib-only); version parity moves with the wave (1.6.1, rule 15).
@@ -134,6 +134,25 @@ Checks:
     stored through the one token-key writer, and model-free Doc pins hold
     (MDD / tree depth / clause depth, entity-grid X role, the sentence-local
     pronoun window); the present-extra paths SKIP without the model.
+20. Surprisal tool (W4, issue #270): learn/voice_surprisal.py is the opt-in
+    LM tool (minicons over a local causal LM; transformers + torch are
+    user-side installs; the hot path stays stdlib-only and the gate imports
+    nothing new). Backend law: local direct only, zero cloud-LM scoring,
+    zero network at run time (HF_HUB_OFFLINE before the load). The contract
+    suite tests/humanizer/test_surprisal_tool.py exits 0: absent extra
+    prints one install hint and writes no table, the minicons import stays
+    lazy, rows are stored through the one token-key writer, the digest-keyed
+    cache stores keys + measures only (never text), and model-free pins hold
+    (surprisal mean / sample variance / UID deviation rate / contour trend /
+    peak position / burstiness); the present-extra path probes the local
+    model first and SKIPs with an honest note when minicons imports but no
+    local model loads.
+21. Voice contract suites (W4 fix pass): the seven hand-run voice suites
+    (test_contextual, test_voice_rerank, test_repair_rank, test_voice_store,
+    test_voice_retrieval, test_voice_steer, test_voice_brief) spawn in the
+    full lane beside the parse-tools and surprisal spawns, each in its own
+    learned-state dir, so a stale pin or a regression fails verify instead
+    of hiding in a suite nobody runs.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -239,7 +258,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.24.0", f"humanizer-voice is at 1.24.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence) + the linguist-promote advisory rows (issue #249: eight bench-proven measurements on the additive advisory_measures key, union law, embedded b99 bands with learned per-situation supersede, never gates) + the persistent-process serve mode (issue #250: loopback NDJSON, verdict field, adapter persistent-first with one-shot fallback, measured latency baseline) + the durability laws (issue #248: rules-layer error visibility, compile cache + 200-rule cap, format-pinned state loaders, payload-wide encoding pins with the grep gate, phrases.log 200-line rotation, the optional gate deadline, the baked-in version fallback, the learned-dir model cache + warm-up law) + the novice glossary (What each measure watches) + the Wave 3 register defaults (issues #228 #229 #230: 11 owner-granted aggregate tables in data/register/ - 4 chat, 4 interview, 3 application; aggregate-only contract suite; learn-side reference targets, never gate scans) + the W3 opt-in parse rows (deep-syntax MDD/tree depth/clause depth, cohesion entity grid/adjacency/referential/ambiguous-pronoun, causal-relation density)): got {mj.get('version')}")
+        ck(mj.get("version") == "1.25.0", f"humanizer-voice is at 1.25.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence) + the linguist-promote advisory rows (issue #249: eight bench-proven measurements on the additive advisory_measures key, union law, embedded b99 bands with learned per-situation supersede, never gates) + the persistent-process serve mode (issue #250: loopback NDJSON, verdict field, adapter persistent-first with one-shot fallback, measured latency baseline) + the durability laws (issue #248: rules-layer error visibility, compile cache + 200-rule cap, format-pinned state loaders, payload-wide encoding pins with the grep gate, phrases.log 200-line rotation, the optional gate deadline, the baked-in version fallback, the learned-dir model cache + warm-up law) + the novice glossary (What each measure watches) + the Wave 3 register defaults (issues #228 #229 #230: 11 owner-granted aggregate tables in data/register/ - 4 chat, 4 interview, 3 application; aggregate-only contract suite; learn-side reference targets, never gate scans) + the W3 opt-in parse rows (deep-syntax MDD/tree depth/clause depth, cohesion entity grid/adjacency/referential/ambiguous-pronoun, causal-relation density) + the W4 opt-in surprisal rows (mean / sample variance / UID deviation rate / contour trend / peak position / burstiness over a local causal LM, never gate)): got {mj.get('version')}")
         # Hermes v2 manifest shape (release #251): the yaml manifest carries
         # top-level name/version/description and manifest_version 2. A
         # yaml.safe_load parse asserts the shape so a regression fails here.
@@ -978,7 +997,7 @@ if not FAST:
                 r_cb = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_battery.py")],
                                       capture_output=True, text=True, env=_suite_env("voice-battery"))
                 ck(r_cb.returncode == 0,
-                   f"voice_battery contract suite (111-row spec / list sizes / tokenizer sync / goldens / "
+                   f"voice_battery contract suite (117-row spec / list sizes / tokenizer sync / goldens / "
                    f"profile battery section / gate fast core / report shape / stdlib-only): "
                    f"{_suite_tail(r_cb)}")
                 r_cs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_setup.py")],
@@ -1080,6 +1099,55 @@ if not FAST:
                    f"import, one token-key writer, model-free parse-tree pins (MDD / tree depth / clause depth), "
                    f"entity-grid X role, sentence-local pronoun window; present-extra paths SKIP without the "
                    f"model): {_suite_tail(r_parse)}")
+                r_sur = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_surprisal_tool.py")],
+                                       capture_output=True, text=True, env=_suite_env("surprisal"))
+                ck(r_sur.returncode == 0,
+                   f"surprisal tool suite (W4 issue #270: absent-extra hint + no table write, lazy minicons "
+                   f"import, one token-key writer, model-free surprisal / UID / contour pins, digest-keyed "
+                   f"cache with no text stored; present-extra path SKIPs without minicons or a local model): "
+                   f"{_suite_tail(r_sur)}")
+                # W4 fix pass (F1): the seven voice contract suites below used
+                # to run only by hand (and their gate.py sha pin had gone
+                # stale), so a regression could pass CI blind. Each spawns
+                # with its own learned-state dir like the suites above.
+                r_ctx = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_contextual.py")],
+                                       capture_output=True, text=True, env=_suite_env("contextual"))
+                ck(r_ctx.returncode == 0,
+                   f"contextual notes suite (issue #166: once-then-remember/apply per situation/profile "
+                   f"pair, OFF by default, one disclosure line, the notes never gate): {_suite_tail(r_ctx)}")
+                r_vrr = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_rerank.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-rerank"))
+                ck(r_vrr.returncode == 0,
+                   f"voice rerank suite (issue #173 wave 3 item 5: three-component composite, cost line "
+                   f"first, only rank-1 reaches the gate, fail-open notes): {_suite_tail(r_vrr)}")
+                r_rrk = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_repair_rank.py")],
+                                       capture_output=True, text=True, env=_suite_env("repair-rank"))
+                ck(r_rrk.returncode == 0,
+                   f"repair rank suite (issue #173 wave 2 item 4: tier table + composite severity, "
+                   f"deterministic and stateless, zero gate-path): {_suite_tail(r_rrk)}")
+                r_vst = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_store.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-store"))
+                ck(r_vst.returncode == 0,
+                   f"voice store suite (issue #172: one client two backends, files byte-identical, "
+                   f"migration verbs, dual-read fallback; the live duckdb part SKIPs without the library): "
+                   f"{_suite_tail(r_vst)}")
+                r_vrt = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_retrieval.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-retrieval"))
+                ck(r_vrt.returncode == 0,
+                   f"voice retrieval suite (issue #173 wave 3 item 3: chunk-level sha256-keyed cache, "
+                   f"measured-once law, k = 3 query shape, no text in the cache, literal long query text "
+                   f"never crashes the path probe): {_suite_tail(r_vrt)}")
+                r_vsr = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_steer.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-steer"))
+                ck(r_vsr.returncode == 0,
+                   f"tier B extras suite (issue #174: OFF by default, one skip line without "
+                   f"VOICE_LOCAL_RUNTIME, digest-keyed steer cache and refusal, the gate never reads them): "
+                   f"{_suite_tail(r_vsr)}")
+                r_vbf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_brief.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-brief"))
+                ck(r_vbf.returncode == 0,
+                   f"voice brief suite (issue #173 wave 1 items 1+2: per-line fail-open numeric targets, "
+                   f"at most 2 contrastive pairs, pool text runtime-only, zero gate-path): {_suite_tail(r_vbf)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

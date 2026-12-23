@@ -8,20 +8,21 @@ Exit 0 = every contract gate green.
 
 The contract this file pins:
 
-1. Spec: the 111 per-text Tier A rows (the 79 rows of the 1.21 line plus the
+1. Spec: the 117 per-text Tier A rows (the 79 rows of the 1.21 line plus the
    W1 norm rows: 6 AoA/VAD, 4 Loughran-McDonald, 1 language style matching,
    plus the W2 rows: 4 RM, propositional density, LCM abstraction, Gamache
    predominance, attribution verbs, 5 eMFD foundations, plus the W3 rows:
-   3 deep-syntax, 4 cohesion, causal-relation density);
-   the battery totals 117 rows with the 3 corpus-level report rows (L11-12
+   3 deep-syntax, 4 cohesion, causal-relation density, plus the W4 rows:
+   6 surprisal / UID contour);
+   the battery totals 123 rows with the 3 corpus-level report rows (L11-12
    MMD two-sample, L10-16 and L10-17 variability) and the 3 wave H-C method
    rows (L10-18 chunk-pair divergence, L10-19 aphorism shapes, L10-20
    compression profile), with the per-level counts, and every row carries a
    unit, a minimum rule, and a count-floor rule; the renderer carries an
    edit reading for every row. Two different numbers share this section and
-   each states what it counts: 117 is the battery total (111 + 3 corpus + 3
+   each states what it counts: 123 is the battery total (117 + 3 corpus + 3
    method), while the report's own denominator line reads len(vb.ALL_IDS) + 3
-   = 114, because the 3 corpus rows are excluded from the report's row count
+   = 120, because the 3 corpus rows are excluded from the report's row count
    by design (they print only in their own sections, e.g. --samples).
 2. Closed-list sizes (deterministic; the payload contract of decision D1b):
    5.6 KB of R0/R1 lists in total, never more.
@@ -89,18 +90,18 @@ bvp = load_module("voice_profile_contract", PLUGIN_DIR / "learn" / "build_voice_
 
 # 1. Spec pins -----------------------------------------------------------------
 PER_LEVEL = {"L1": 13, "L2": 21, "L3": 6, "L4": 15, "L5": 13, "L6": 1,
-             "L7": 4, "L8": 2, "L9": 22, "L10": 7, "L11": 7}
+             "L7": 4, "L8": 2, "L9": 22, "L10": 13, "L11": 7}
 got_levels = {}
 for mid in vb.ALL_IDS:
     lv = vb.SPEC[mid][0]
     got_levels[lv] = got_levels.get(lv, 0) + 1
-ck(len(vb.ALL_IDS) == 111 and got_levels == PER_LEVEL,
-   "spec: the 111 Tier A rows (79 at the 1.21 line plus the W1, W2 and W3 rows) with the per-level counts",
+ck(len(vb.ALL_IDS) == 117 and got_levels == PER_LEVEL,
+   "spec: the 117 Tier A rows (79 at the 1.21 line plus the W1, W2, W3 and W4 rows) with the per-level counts",
    str(got_levels))
-ck(len(vb.ALL_IDS) == 111 and len(vb.ALL_IDS) + 3 == 114
-   and (len(vb.ALL_IDS) + 3 + 3) == 117,
-   "spec: the totals pin 111 per-text + 3 corpus + 3 method = 117, and the report's own "
-   "denominator is 114 (len(vb.ALL_IDS) + 3, corpus rows excluded by design)")
+ck(len(vb.ALL_IDS) == 117 and len(vb.ALL_IDS) + 3 == 120
+   and (len(vb.ALL_IDS) + 3 + 3) == 123,
+   "spec: the totals pin 117 per-text + 3 corpus + 3 method = 123, and the report's own "
+   "denominator is 120 (len(vb.ALL_IDS) + 3, corpus rows excluded by design)")
 ck(all(vb.SPEC[mid][2] in vb.UNIT_TEXT for mid in vb.ALL_IDS),
    "spec: every row carries a known unit")
 ck(all(vb.SPEC[mid][4] is not None for mid in vb.ALL_IDS if vb.SPEC[mid][3] != "win"),
@@ -556,10 +557,10 @@ full_rows = [vb.values(a, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled,
 cand_vals = vb.run(CAND_TEXT, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled, 5), window=window)
 golden_payload = json.dumps({mid: (round(v, 6) if isinstance(v, float) else v)
                              for mid, v in sorted(cand_vals.items())}, sort_keys=True)
-GOLDEN_SHA = "56ae040f42197a4ae061ef32f85faa46dc0f262423c0de8c40bf3ec52e12d3ec"
+GOLDEN_SHA = "f8e30adafd4ec666c76634467e178f378fb4a4577a78061ca6a66b0d4572c9ef"
 got_sha = hashlib.sha256(golden_payload.encode("utf-8")).hexdigest()
 ck(got_sha == GOLDEN_SHA,
-   "goldens: the candidate battery row pins its SHA-256 (111 rounded values, Python 3.11.15 run)",
+   "goldens: the candidate battery row pins its SHA-256 (117 rounded values, Python 3.11.15 run)",
    got_sha)
 ck(abs(cand_vals["L4-1"] - 11.010870) < 1.0e-6 and abs(cand_vals["L11-4"] - 0.511455) < 1.0e-6,
    "goldens: named floats (mean sentence length 11.010870, Jensen-Shannon 0.511455)",
@@ -705,7 +706,7 @@ with tempfile.TemporaryDirectory() as td:
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.24.0", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.25.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}, "measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, "conc_cov": 77.8, "conc_n": [9, 7]}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
     # per-hit repair naming pins (1.14.0, short-text wave): one instruction line

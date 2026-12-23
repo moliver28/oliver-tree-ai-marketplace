@@ -381,6 +381,12 @@ SPEC = {
     "L10-13": ("L10", "lower lexical diversity", "words", "w", 100, "none", None),
     "L10-14": ("L10", "register-profile mismatch", "zmean", "w", 500, "none", None),
     "L10-15": ("L10", "excess-vocabulary rate", "per1000w", "w", 2000, "rate1000w", None),
+    "L10-21": ("L10", "mean surprisal", "bits", "parse", 300, "none", None),
+    "L10-22": ("L10", "surprisal variance", "bits2", "parse", 300, "none", None),
+    "L10-23": ("L10", "UID deviation rate", "ratio", "parse", 300, "none", None),
+    "L10-24": ("L10", "surprisal contour trend", "ratio", "parse", 300, "none", None),
+    "L10-25": ("L10", "surprisal peak position", "share01", "parse", 300, "none", None),
+    "L10-26": ("L10", "surprisal contour burstiness", "ratio", "parse", 300, "none", None),
     "L11-1": ("L11", "Burrows' Delta", "delta", "ref", 500, "none", None),
     "L11-2": ("L11", "Cosine Delta", "cosdist", "ref", 1500, "none", None),
     "L11-4": ("L11", "Jensen-Shannon distance", "jsd", "ref", 500, "none", None),
@@ -404,6 +410,7 @@ UNIT_TEXT = {
     "slen": "words", "words": "words", "spread": "spread", "zmean": "mean z", "score": "score",
     "delta": "delta", "jsd": "distance", "kl": "divergence", "cosdist": "distance",
     "mahal": "distance", "aoa": "years", "rating": "rating (1 to 9)",
+    "bits": "bits", "bits2": "bits squared",
 }
 
 # MATTR window (Kendro et al. 2025, Method section: window 50). The map
@@ -1574,9 +1581,11 @@ def values(a, ref=None, window=None):
         out["L4-11"] = _per(cnt[C_COPULA], n, 1000.0)
     if want("L4-16"):
         out["L4-16"] = _per(cnt[C_MODPOS] + cnt[C_MODNEC] + cnt[C_MODPRED], n, 1000.0)
-    # the opt-in parse rows (written offline by learn/voice_deepsyntax.py)
+    # the opt-in offline rows (written by learn/voice_deepsyntax.py,
+    # learn/voice_cohesion.py and learn/voice_surprisal.py)
     parse_vals = parse_rows(a["tokens"])
-    for mid in ("L4-17", "L4-18", "L4-19"):
+    for mid in ("L4-17", "L4-18", "L4-19",
+                "L10-21", "L10-22", "L10-23", "L10-24", "L10-25", "L10-26"):
         if want(mid):
             out[mid] = parse_vals[mid]
     # L5 cohesion
