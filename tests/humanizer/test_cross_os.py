@@ -117,19 +117,20 @@ VERIFY_PY = REPO_ROOT / "scripts" / "verify.py"
 # (issues #249/#248/#250: the linguist advisory block, the deadline and the
 # version fallback in gate.py; the hardening H1-H4 + H8/H9 in voice_tells.py);
 # gate.py moved again in 1.22.0 (the Wave-3 release constant) and in 1.24.0
-# (the W3 release constant); the pin below is the regenerated EOL-normalized
+# (the W3 release constant), and in 1.25.0 (the W4 release constant); the pin
+# below is the regenerated EOL-normalized
 # sha256 of the landed file (CONTRIBUTING: regenerate hash-pinned goldens in
 # the same change when code really changes).
 # commands/voice.md moved in 1.20.0 (the "What each measure watches" glossary);
 # voice_check.py stays byte-identical to the wave-6 base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b42d5db293b15307025c50a3c77bd1a37bd8659fb4e6297f2c0d948012faf19f",
+    "gate.py": "413f3d2d31ae998ed6d6b0014e01a321a664a0f0f8e9072dca5b1c3dd1c9bf46",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
 VOICE_MD_SHA = "c08395d154e5d591ff94e27b177b55096493e7e6827a5f53a6943482965bd56f"
 
-VERSION = "1.24.0"
+VERSION = "1.25.0"
 
 fails = []
 skips = []
