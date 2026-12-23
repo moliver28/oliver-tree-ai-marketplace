@@ -8,13 +8,14 @@ Exit 0 = every contract gate green.
 
 The contract this file pins:
 
-1. Spec: the 79 per-text Tier A rows (the 74 rows of the measures map section
-   3a plus the 5 rows of the re-tier pass delta1); the battery totals 85 rows
-   with the 3 corpus-level report rows (L11-12 MMD two-sample, L10-16 and
-   L10-17 variability) and the 3 wave H-C method rows (L10-18 chunk-pair
-   divergence, L10-19 aphorism shapes, L10-20 compression profile), with
-   the per-level counts, and every row carries a unit, a minimum rule, and
-   a count-floor rule; the renderer carries an edit reading for every row.
+1. Spec: the 90 per-text Tier A rows (the 79 rows of the 1.21 line plus the
+   W1 norm rows: 6 AoA/VAD, 4 Loughran-McDonald, 1 language style matching);
+   the battery totals 96 rows with the 3 corpus-level report rows (L11-12
+   MMD two-sample, L10-16 and L10-17 variability) and the 3 wave H-C method
+   rows (L10-18 chunk-pair divergence, L10-19 aphorism shapes, L10-20
+   compression profile), with the per-level counts, and every row carries a
+   unit, a minimum rule, and a count-floor rule; the renderer carries an
+   edit reading for every row.
 2. Closed-list sizes (deterministic; the payload contract of decision D1b):
    5.6 KB of R0/R1 lists in total, never more.
 3. Tokenizer sync: voice_battery_core.py mirrors build_voice_profile.py
@@ -54,7 +55,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent      # tests/humanizer/
 REPO_ROOT = HERE.parent.parent                     # the repository root
 PLUGIN_DIR = REPO_ROOT / "humanizer"               # humanizer/
-ALLOWED_IMPORTS = {"importlib", "math", "os", "random", "re"}
+ALLOWED_IMPORTS = {"importlib", "json", "math", "os", "pathlib", "random", "re"}
 ALLOWED_IMPORTS_REPORT = {"argparse", "importlib", "json", "math", "os", "sys", "pathlib"}
 
 fails = []
@@ -80,14 +81,14 @@ core = load_module("voice_battery_core_contract", PLUGIN_DIR / "learn" / "voice_
 bvp = load_module("voice_profile_contract", PLUGIN_DIR / "learn" / "build_voice_profile.py")
 
 # 1. Spec pins -----------------------------------------------------------------
-PER_LEVEL = {"L1": 13, "L2": 9, "L3": 6, "L4": 12, "L5": 8, "L6": 1,
-             "L7": 4, "L8": 2, "L9": 11, "L10": 7, "L11": 6}
+PER_LEVEL = {"L1": 13, "L2": 15, "L3": 6, "L4": 12, "L5": 8, "L6": 1,
+             "L7": 4, "L8": 2, "L9": 15, "L10": 7, "L11": 7}
 got_levels = {}
 for mid in vb.ALL_IDS:
     lv = vb.SPEC[mid][0]
     got_levels[lv] = got_levels.get(lv, 0) + 1
-ck(len(vb.ALL_IDS) == 79 and got_levels == PER_LEVEL,
-   "spec: the 79 Tier A rows (74 at dispatch plus the 5 re-tier rows) with the per-level counts",
+ck(len(vb.ALL_IDS) == 90 and got_levels == PER_LEVEL,
+   "spec: the 90 Tier A rows (79 at the 1.21 line plus the W1 norm rows) with the per-level counts",
    str(got_levels))
 ck(all(vb.SPEC[mid][2] in vb.UNIT_TEXT for mid in vb.ALL_IDS),
    "spec: every row carries a known unit")
@@ -217,6 +218,88 @@ excess_text = " ".join(["plain"] * 1998 + ["delve", "intricate"])
 excess_vals = vb.values(vb.scan(excess_text), ref={})
 ck(excess_vals["L10-15"] == 1.0,
    "rows: two excess words in 2,000 tokens read 1.0 per 1,000 words", str(excess_vals["L10-15"]))
+
+# 4c2. W1 norm rows (AoA, VAD, LM, LSM; report-only) ---------------------------
+aoa = vb.norm_table("aoa")
+vad = vb.norm_table("vad")
+ck(isinstance(aoa, dict) and len(aoa) == 31105
+   and isinstance(vad, dict) and len(vad) == 13802,
+   "norms: the shipped AoA (31,105 words) and VAD (13,802 words) tables load",
+   "%s / %s" % (len(aoa or {}), len(vad or {})))
+ck(abs(vb.aoa_late_cut() - 13.2) < 1.0e-9,
+   "norms: the late-acquired cut is computed against the table (upper quartile, 13.2 years)",
+   str(vb.aoa_late_cut()))
+ck(all(len(t) == 3 and all(1.0 <= x <= 9.0 for x in t) for t in list(vad.values())[:5000]),
+   "norms: every VAD entry carries three ratings on the 1-9 scale")
+norm_text = "the system report stays simple and clear " * 60
+nvals = vb.values(vb.scan(norm_text), ref={})
+ck(all(isinstance(nvals[mid], float)
+       for mid in ("L2-13", "L2-14", "L2-15", "L2-16", "L2-17", "L2-18")),
+   "norms: the six AoA/VAD rows read numbers on ordinary prose",
+   str({mid: nvals[mid] for mid in ("L2-13", "L2-14", "L2-15")}))
+ck(0.0 <= nvals["L2-14"] <= 1.0 and nvals["L2-16"] >= 0.0,
+   "norms: the late-acquired share stays in 0 to 1 and the valence SD is non-negative")
+noval = vb.values(vb.scan("123 456 " * 200), ref={})
+ck(all(noval[mid] is None
+       for mid in ("L2-13", "L2-14", "L2-15", "L2-16", "L2-17", "L2-18")),
+   "norms: no in-table token reads None, never a seeded 0.0")
+grouped = [w for _name, ws in vb.LSM_GROUPS for w in ws.split()]
+ck(sorted(grouped) == sorted(bvp.FUNCTION_WORDS),
+   "lsm: the nine style groups partition the 60 function words exactly once",
+   "%d grouped" % len(grouped))
+fw_mean_fix = {w: 1000.0 / 60 for w in bvp.FUNCTION_WORDS}
+ck(abs(vb.lsm_synchrony({w: 1 for w in bvp.FUNCTION_WORDS}, 60, fw_mean_fix) - 1.0) < 1.0e-12
+   and vb.lsm_synchrony({}, 0, fw_mean_fix) is None,
+   "lsm: identical rates read 1.0, no counts read None")
+with tempfile.TemporaryDirectory() as td:
+    tdp = pathlib.Path(td)
+    env_old = os.environ.get("VOICE_LEARNED_DIR")
+    os.environ["VOICE_LEARNED_DIR"] = td
+    try:
+        ck(vb.lm_table() is None
+           and vb.values(vb.scan("perhaps risk must " * 200), ref={})["L9-17"] is None,
+           "lm: an absent user table reads None (unavailable), never an error")
+        rows = ["Word,Uncertainty,Litigious,Constraining,Strong_Modal,Weak_Modal"]
+        for i in range(1200):
+            rows.append("word%d,0,0,0,0,0" % i)
+        rows += ["perhaps,3,0,0,0,0", "removed,-1,0,0,0,0", "risk,0,2,0,0,0",
+                 "must,0,0,0,1,0", "could,0,0,0,0,2", "bound,0,0,1,0,0"]
+        csvp = tdp / "lm.csv"
+        csvp.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        deriver = PLUGIN_DIR / "learn" / "lm_derive.py"
+        rchk = subprocess.run([sys.executable, "-I", str(deriver), str(csvp), "--check"],
+                              capture_output=True, text=True)
+        ck(rchk.returncode == 0,
+           "lm: --check validates the fetched CSV (Word column, category columns, row count)",
+           rchk.stderr.strip()[:80])
+        bad = tdp / "bad.csv"
+        bad.write_text("not a dictionary\n", encoding="utf-8")
+        rbad = subprocess.run([sys.executable, "-I", str(deriver), str(bad), "--check"],
+                              capture_output=True, text=True)
+        ck(rbad.returncode == 2, "lm: --check rejects a non-dictionary CSV with exit 2")
+        out = tdp / "lm-derived.json"
+        rder = subprocess.run([sys.executable, "-I", str(deriver), str(csvp), "--out", str(out)],
+                              capture_output=True, text=True)
+        tbl = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
+        ck(rder.returncode == 0 and "_provenance" in tbl
+           and "perhaps" in tbl.get("uncertainty", [])
+           and "removed" not in tbl.get("uncertainty", [])
+           and "risk" in tbl.get("litigious", [])
+           and "bound" in tbl.get("constraining", [])
+           and "must" in tbl.get("modal", []) and "could" in tbl.get("modal", []),
+           "lm: the deriver keeps values above 0, drops negative removal flags, and merges the modal columns")
+        ck(any("Loughran" in line for line in tbl.get("_provenance", [])),
+           "lm: the derived table cites Loughran-McDonald in its provenance")
+        lm_vals = vb.values(vb.scan("perhaps risk must could bound " * 200), ref={})
+        ck(all(lm_vals[mid] is not None and lm_vals[mid] > 0
+               for mid in ("L9-17", "L9-18", "L9-19", "L9-20")),
+           "lm: the four category rows read rates when the user table exists",
+           str({mid: lm_vals[mid] for mid in ("L9-17", "L9-18", "L9-19", "L9-20")}))
+    finally:
+        if env_old is None:
+            os.environ.pop("VOICE_LEARNED_DIR", None)
+        else:
+            os.environ["VOICE_LEARNED_DIR"] = env_old
 
 # 4d. MMD two-sample goldens (P84; delta2; owner-approved 2026-11-27) ----------
 GOLD_A = [[0.0, 0.0, 2.0], [0.2, 0.1, 1.8], [0.1, 0.2, 2.2]]
@@ -381,10 +464,10 @@ full_rows = [vb.values(a, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled,
 cand_vals = vb.run(CAND_TEXT, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled, 5), window=window)
 golden_payload = json.dumps({mid: (round(v, 6) if isinstance(v, float) else v)
                              for mid, v in sorted(cand_vals.items())}, sort_keys=True)
-GOLDEN_SHA = "1044b725ce634e4ee01db410b27251978b54837fbdcc6f6cd3e4e5b027c66aa7"
+GOLDEN_SHA = "6d6d69db5eaeb5576209dbf408c5c1bafa0b6296d1bda127ce1a2db8038b7dd0"
 got_sha = hashlib.sha256(golden_payload.encode("utf-8")).hexdigest()
 ck(got_sha == GOLDEN_SHA,
-   "goldens: the candidate battery row pins its SHA-256 (79 rounded values, Python 3.11.15 run)",
+   "goldens: the candidate battery row pins its SHA-256 (90 rounded values, Python 3.11.15 run)",
    got_sha)
 ck(abs(cand_vals["L4-1"] - 11.010870) < 1.0e-6 and abs(cand_vals["L11-4"] - 0.511455) < 1.0e-6,
    "goldens: named floats (mean sentence length 11.010870, Jensen-Shannon 0.511455)",
@@ -480,6 +563,9 @@ with tempfile.TemporaryDirectory() as td:
     ck(rj.returncode == 0 and jrep.get("overall") in ("inside", "near the edge", "outside")
        and "L11-8" in " ".join(jrep.get("suppressed") or []),
        "report: --json carries the overall band and lists L11-8 as suppressed without --samples")
+    sup_join = " ".join(jrep.get("suppressed") or [])
+    ck("L9-17" in sup_join and "unavailable" in sup_join,
+       "report: the LM rows read unavailable with the defined note when the user table is absent")
     # fail-open: no profile at all
     env_np = {**os.environ, "VOICE_LEARNED_DIR": str(tdp / "absent")}
     rnp = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "learn" / "voice_battery_report.py"),
@@ -518,7 +604,7 @@ with tempfile.TemporaryDirectory() as td:
     r2 = subprocess.run([sys.executable, "-I", str(PLUGIN_DIR / "hooks" / "gate.py"), "--surface", "public"],
                         input=CLEAN_TEXT, capture_output=True, text=True, env=env)
     ck(r2.returncode == 0 and r2.stdout.strip() == '{"status": "pass", "surface": "public", "tokens_to_model": 0, "instrument": '
-       '{"ruleset_version": "1.21.1", "battery_version": "1.3.0", "learned_digests": "none", '
+       '{"ruleset_version": "1.22.0", "battery_version": "1.3.0", "learned_digests": "none", '
        '"surface": "public", "situation": "public", "profile": "public"}, "measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, "conc_cov": 77.8, "conc_n": [9, 7]}}',
        "gate: the clean pass line stays byte-identical with the battery core loaded")
     # per-hit repair naming pins (1.14.0, short-text wave): one instruction line

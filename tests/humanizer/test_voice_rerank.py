@@ -114,7 +114,7 @@ COST_LINE = "Best-of-n: this flag runs n model passes, not one."
 # (epic #243: the capitalization family and the situation filter); voice_check.py
 # keeps its 1.16.3 hash.
 GATE_SHA = {
-    "gate.py": "fee7f128cd9e15b87572ceba66b9dbcf955e6e36047111a1011ecceb0d7c693a",
+    "gate.py": "b4e621ee777051f6f7338e075e0bb4b3a014a431f95b590c57ea879b4cabaafb",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
@@ -528,12 +528,12 @@ versions = {skill_version.group(1).strip() if skill_version else None,
             pj.get("version"),
             next((p.get("version") for p in mj.get("plugins", [])
                   if p.get("name") == "humanizer-voice"), None)}
-ck(versions == {"1.21.1"},
+ck(versions == {"1.22.0"},
    "parity: SKILL.md frontmatter == plugin.json == marketplace.json at 1.12.0",
    str(versions))
 ck(CHANGELOG.is_file() and "[1.11.0]" in CHANGELOG.read_text(encoding="utf-8"),
    "parity: the changelog carries the 1.11.0 entry")
-ck('"1.21.1"' in verify_src,
+ck('"1.22.0"' in verify_src,
    "parity: the verify.py pin moves to 1.12.0")
 
 # the default-flow pin: the refreshed #166 fixtures carry the new flag block,

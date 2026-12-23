@@ -1,0 +1,26 @@
+Loughran-McDonald Master Dictionary: license and citation
+========================================================
+
+The Loughran-McDonald (LM) financial sentiment word lists are distributed by
+the Software Repository for Accounting and Finance (SRAF) at the University
+of Notre Dame:
+
+  https://sraf.nd.edu/loughranmcdonald-master-dictionary
+
+Citation:
+
+  Loughran, T., & McDonald, B. (2011). When is a liability not a liability?
+  Textual analysis, dictionaries, and 10-Ks. Journal of Finance, 66(1),
+  35-65.
+
+Terms: free for academic research use. A commercial license is available
+from the authors. That is why the word list itself is never committed to this
+repository: the plugin ships only the deterministic deriver
+(learn/lm_derive.py), the user fetches the CSV under the SRAF terms, and the
+derived category table stays on the user's machine under the learned-state
+directory. Owner ruling D4 (issue #276, 2026-12-20) approved this
+derived-scores-only route.
+
+What ships: code only (the deriver and this notice).
+What does not ship: the LM word list, in any form, and any derived table
+built from it. Do not commit the fetched CSV or the derived JSON.
