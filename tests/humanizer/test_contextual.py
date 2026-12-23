@@ -109,7 +109,7 @@ DISCLOSURE = ("Contextual review: this step sends the draft text to "
 # constant); voice_check.py stays byte-identical to the wave-6
 # base (2565f65, PR #199 head).
 GATE_SHA = {
-    "gate.py": "b3baae5462470087ba246cf97cbdb1d57b4fc048855724ccb510713c5d72639b",
+    "gate.py": "bdf927eb2203c29ce56d7bdc6082bdf4b4e7550f297ce16ddc6b65fd48b13d55",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.25.2] - 2026-12-23
+- fix(humanizer): learn/voice_surprisal.py scores texts longer than the model's context window in consecutive chunks cut only at word boundaries (each chunk re-tokenizes to the same stream; every chunk's no-context first token drops like the unchunked first), so texts over the GPT-2-class 1,024-token window score rows instead of crashing the position embeddings; model-free chunk pins in the tool suite.
+- fix(humanizer): the scorer's log-probabilities now negate into surprisals (the live run read a negative mean without the negation; base-two bits stay the declared unit); the fakes and the math pins updated to the logp contract.
+- docs(humanizer): COVERAGE.md records the measured live-path latencies on this host (deep-syntax 2.22 s and cohesion 1.79 s end-to-end with the model load; gpt2 surprisal: 2.69 s cold / 0.98 s warm on 1,540 words chunked, 0.24 s on 400 words, about 0.6 ms per token).
+- version 1.25.2 across pins and ruleset goldens; battery measure-set stays 1.3.0.
+
 ## [1.25.1] - 2026-12-23
 - fix(humanizer): the cohesion opt-in tool (learn/voice_cohesion.py) now probes the spaCy model version through importlib.metadata BEFORE importing spaCy, so a present interpreter with no installed model costs the fail-open hint path about 50 ms instead of about 1.4 s of spaCy+thinc import; hint text and exit code unchanged.
 - docs(humanizer): COVERAGE.md gains the wave latency records block: in-process battery scan reads 2.51 ms at 1,540 words (117 report rows) and 8.23 ms at 5,042 words (seven-run min, CPython 3.11.15); absent-extra hint paths measure voice_deepsyntax 39.9 ms, voice_cohesion 51.5 ms (after this fix; 1,374 ms before), voice_surprisal 38.2 ms end-to-end; the live-LM paths stay environment-absent on this host and are recorded absent, never estimated. The gate hot path is unchanged by construction (drift check pins the gate byte-identical to the published mirror).

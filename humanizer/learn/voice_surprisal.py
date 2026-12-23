@@ -47,6 +47,15 @@ it has no context):
            (Goh & Barabasi 2008, "Burstiness and memory in complex
            systems", EPL 81:48002)
 
+Texts longer than the model's context window score in consecutive chunks
+cut only at word boundaries (each chunk re-tokenizes to the same stream);
+every chunk's no-context first token drops like the unchunked first, so the
+rows stay on one causal per-word stream.
+
+The scorer reports log-probabilities in the requested base; the surprisal
+is their negation (the 1.25.2 correction: the un-negated run read a
+negative mean).
+
 Fewer than 3 scored words reads every row None (a contour needs a
 contour), never a seeded 0.0.
 
@@ -158,13 +167,15 @@ def snapshot_digest(scorer):
 
 def token_pairs(scorer, text):
     """[(token surface, surprisal in bits)] from the scorer, the no-context
-    first token dropped. The scorer is duck-typed: the minicons
-    IncrementalLMScorer in production, a fake pair list in the tests."""
+    first token dropped. The scorer reports log-probabilities in the
+    requested base (negative), so the surprisal is their negation. The
+    scorer is duck-typed: the minicons IncrementalLMScorer in production, a
+    fake pair list in the tests."""
     scored = scorer.token_score(text, base_two=True)
     if scored and isinstance(scored[0], (list, tuple)) and scored[0] \
             and isinstance(scored[0][0], (list, tuple)):
         scored = scored[0]
-    return [(tok, float(score)) for tok, score in scored[1:]]
+    return [(tok, -float(score)) for tok, score in scored[1:]]
 
 
 def token_surprisals(scorer, text):
@@ -214,14 +225,80 @@ def align_words(scores, spans, words):
     return [v for v, hit in zip(sums, seen) if hit]
 
 
+def context_budget(scorer):
+    """Tokens a chunk may carry: the model's context window minus the
+    special-token margin, or None when the config exposes no cap (then the
+    text scores unchunked, the historical behavior)."""
+    for obj in (getattr(scorer, "model", None), getattr(scorer, "lm", None)):
+        cfg = getattr(obj, "config", None)
+        if cfg is None:
+            continue
+        n = getattr(cfg, "n_positions", None) or \
+            getattr(cfg, "max_position_embeddings", None)
+        if isinstance(n, int) and n > 16:
+            return n - 5
+    return None
+
+
+def chunk_starts(spans, words, budget):
+    """Token indices where context chunks start (pure function). Chunk
+    boundaries sit only where the token begins at a word start or at
+    inter-word whitespace (GPT-2-class pre-tokenizers never merge across
+    such a boundary, so each chunk re-tokenizes to the same stream). Greedy:
+    every stretch of `budget` tokens ends at the last boundary inside it;
+    with no boundary in a window, the stretch hard-cuts short of budget."""
+    starts_of = {wa for wa, _wb in words}
+    ends_of = {wb for _wa, wb in words}
+    boundary = [i > 0 and (a in starts_of or a - 1 in ends_of)
+                for i, (a, _b) in enumerate(spans)]
+    out, prev = [], 0
+    while len(spans) - prev > budget:
+        window = [i for i in range(prev + 1, prev + budget) if boundary[i]]
+        cut = window[-1] if window else prev + budget - 1
+        out.append(cut)
+        prev = cut
+    return out
+
+
+def sliced_chunks(spans, starts):
+    """Contiguous (i0, i1) offset ranges from the chunk starts: chunk 0
+    starts at token 0, every next at a boundary, the last ends at
+    len(spans)."""
+    edges = sorted(set([0] + [s for s in starts if 0 < s < len(spans)]))
+    return [(edges[k], edges[k + 1] if k + 1 < len(edges) else len(spans))
+            for k in range(len(edges))]
+
+
 def word_surprisals(scorer, text):
     """Per-battery-word surprisals, or None when the token stream and the
-    tokenizer offsets do not align 1:1 (fail-open, never a guess)."""
-    pairs = token_pairs(scorer, text)
-    spans = token_spans(scorer, text)
-    if spans is None or len(spans) != len(pairs) + 1:
+    tokenizer offsets do not align 1:1 (fail-open, never a guess). A text
+    longer than the model's context window is scored in consecutive chunks
+    cut at word boundaries (cut chunks re-tokenize identically), and each
+    chunk's no-context first token is dropped like the unchunked first; the
+    per-chunk streams splice into one before alignment."""
+    words = word_spans(text)
+    offsets = token_spans(scorer, text)
+    if offsets is None:
         return None
-    return align_words([s for _tok, s in pairs], spans[1:], word_spans(text))
+    budget = context_budget(scorer)
+    if budget is None or len(offsets) <= budget:
+        pairs = token_pairs(scorer, text)
+        if len(offsets) != len(pairs) + 1:
+            return None
+        return align_words([s for _tok, s in pairs], offsets[1:], words)
+    scores, chunk_spans = [], []
+    for i0, i1 in sliced_chunks(offsets, chunk_starts(offsets, words, budget)):
+        chunk = text[offsets[i0][0]:offsets[i1 - 1][1]]
+        cpairs = token_pairs(scorer, chunk)
+        cspans = token_spans(scorer, chunk)
+        if cspans is None or len(cspans) != len(cpairs) + 1:
+            return None
+        scores.extend(s for _tok, s in cpairs)
+        chunk_spans.extend((a + offsets[i0][0], b + offsets[i0][0])
+                           for a, b in cspans[1:])
+    if len(chunk_spans) != len(scores):
+        return None
+    return align_words(scores, chunk_spans, words)
 
 
 def measure_surprisals(vals):
