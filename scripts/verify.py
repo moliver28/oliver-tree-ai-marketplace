@@ -77,7 +77,7 @@ Checks:
     contract suite tests/humanizer/test_voice_fit.py exits 0 (sitefactory
     parity fixture, gate no-op byte-pin, fail-open, spread rule,
     stdlib-only); the measurement battery contract suite
-    tests/humanizer/test_voice_battery.py exits 0 (103-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 109 total,
+    tests/humanizer/test_voice_battery.py exits 0 (111-row Tier A spec, 3 corpus rows, and the 3 wave H-C method rows, 117 total,
     closed-list size pins, tokenizer sync, goldens on the synthetic
     corpus, the profile battery section, the gate fast core, the report
     shape, stdlib-only); version parity moves with the wave (1.6.1, rule 15).
@@ -126,6 +126,14 @@ Checks:
     sha256 pins anchor the bytes. The Loughran-McDonald list never ships:
     learn/lm_derive.py derives a user-local category table from a
     user-fetched SRAF CSV, and learn/lm-LICENSE.txt carries the terms.
+19. Parse tools (W3, issues #271 #272): learn/voice_deepsyntax.py and
+    learn/voice_cohesion.py are opt-in parse tools (spaCy plus a model are
+    user-side installs; the hot path stays stdlib-only). The contract suite
+    tests/humanizer/test_parse_tools.py exits 0: absent extra prints one
+    install hint and writes no table, the spaCy import stays lazy, rows are
+    stored through the one token-key writer, and model-free Doc pins hold
+    (MDD / tree depth / clause depth, entity-grid X role, the sentence-local
+    pronoun window); the present-extra paths SKIP without the model.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -231,7 +239,7 @@ for p in data["plugins"]:
     ck(mj.get("name") == p["name"], f"manifest name matches for {p['name']}")
     ck(mj.get("version") == p.get("version"), f"version parity {p['name']} (manifest vs marketplace)")
     if p["name"] == "humanizer-voice":
-        ck(mj.get("version") == "1.23.0", f"humanizer-voice is at 1.23.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence) + the linguist-promote advisory rows (issue #249: eight bench-proven measurements on the additive advisory_measures key, union law, embedded b99 bands with learned per-situation supersede, never gates) + the persistent-process serve mode (issue #250: loopback NDJSON, verdict field, adapter persistent-first with one-shot fallback, measured latency baseline) + the durability laws (issue #248: rules-layer error visibility, compile cache + 200-rule cap, format-pinned state loaders, payload-wide encoding pins with the grep gate, phrases.log 200-line rotation, the optional gate deadline, the baked-in version fallback, the learned-dir model cache + warm-up law) + the novice glossary (What each measure watches) + the Wave 3 register defaults (issues #228 #229 #230: 11 owner-granted aggregate tables in data/register/ - 4 chat, 4 interview, 3 application; aggregate-only contract suite; learn-side reference targets, never gate scans)): got {mj.get('version')}")
+        ck(mj.get("version") == "1.24.0", f"humanizer-voice is at 1.24.0 (battery + gap register + situational rules + passive harvest + trust hardening + gate modes + preservation checks + file exceptions + contextual review + brief builder + repair ranker + passage retrieval + best-of-n rerank + reference store + tier B local-runtime extras + cross-OS learning loop + per-output improvement report: instrument stamp, too-short floor, paired event deltas + one-line-per-break repair naming + the four-scan measure set on the gate row (politeness depth 2, pair overlap, MATTR drop, concreteness) + the opt-in style-embedding extra + the em-dash formatting allowances (bullet-label separator, em-dash-only table cell) + the environment-divergence hardening (hermetic vector-layer probe, per-suite learned-state sandboxes with the failure tail on report, duckdb 1.5+ empty-batch store guard) + the learn-after-every-use delivery ledger with phrase promotion + the capitalization family in chat and email + the Claude Code hook adapter + the write read-back recorder (fallback) + the HUMANIZER_HOOKS mute mode (silent-but-learning: gate and ledger and read-back record still run; nudge and deny and Stop output suppressed, deny becomes a bare allow) + the user-authored voice rules (/voice rule add|list|remove: ONE authoring model pass, y/N confirm, learned rules.yaml, require/avoid/rate_max over line_item/sentence/paragraph/document scopes with when bindings, block capped at five lines + the overflow line, advise advisory only, 32-rule cap, the 3.0 ms per-rule save-time cost guard on the 5 KB sample, zero per-scan tokens, OFF/mute precedence) + the linguist-promote advisory rows (issue #249: eight bench-proven measurements on the additive advisory_measures key, union law, embedded b99 bands with learned per-situation supersede, never gates) + the persistent-process serve mode (issue #250: loopback NDJSON, verdict field, adapter persistent-first with one-shot fallback, measured latency baseline) + the durability laws (issue #248: rules-layer error visibility, compile cache + 200-rule cap, format-pinned state loaders, payload-wide encoding pins with the grep gate, phrases.log 200-line rotation, the optional gate deadline, the baked-in version fallback, the learned-dir model cache + warm-up law) + the novice glossary (What each measure watches) + the Wave 3 register defaults (issues #228 #229 #230: 11 owner-granted aggregate tables in data/register/ - 4 chat, 4 interview, 3 application; aggregate-only contract suite; learn-side reference targets, never gate scans) + the W3 opt-in parse rows (deep-syntax MDD/tree depth/clause depth, cohesion entity grid/adjacency/referential/ambiguous-pronoun, causal-relation density)): got {mj.get('version')}")
         # Hermes v2 manifest shape (release #251): the yaml manifest carries
         # top-level name/version/description and manifest_version 2. A
         # yaml.safe_load parse asserts the shape so a regression fails here.
@@ -970,7 +978,7 @@ if not FAST:
                 r_cb = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_battery.py")],
                                       capture_output=True, text=True, env=_suite_env("voice-battery"))
                 ck(r_cb.returncode == 0,
-                   f"voice_battery contract suite (103-row spec / list sizes / tokenizer sync / goldens / "
+                   f"voice_battery contract suite (111-row spec / list sizes / tokenizer sync / goldens / "
                    f"profile battery section / gate fast core / report shape / stdlib-only): "
                    f"{_suite_tail(r_cb)}")
                 r_cs = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_setup.py")],
@@ -1065,6 +1073,13 @@ if not FAST:
                    f"_provenance is the first key with doi + license + counts, parallel arrays share one length, "
                    f"required row counts and value ranges hold, the LICENSE sidecars ship, EOL-normalized byte "
                    f"pins, and the LM word list never ships): {_suite_tail(r_norm)}")
+                r_parse = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_parse_tools.py")],
+                                         capture_output=True, text=True, env=_suite_env("parse-tools"))
+                ck(r_parse.returncode == 0,
+                   f"parse tools suite (W3 issues #271/#272: absent-extra hint + no table write, lazy spaCy "
+                   f"import, one token-key writer, model-free parse-tree pins (MDD / tree depth / clause depth), "
+                   f"entity-grid X role, sentence-local pronoun window; present-extra paths SKIP without the "
+                   f"model): {_suite_tail(r_parse)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

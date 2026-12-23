@@ -396,7 +396,7 @@ _digest_cache = {}
 # lose the ruleset_version stamp. When the manifest is absent or unreadable the
 # stamp reads this release constant instead of "unknown" - the manifest wins
 # whenever it parses.
-_FALLBACK_PLUGIN_VERSION = "1.23.0"
+_FALLBACK_PLUGIN_VERSION = "1.24.0"
 
 
 def _plugin_version():

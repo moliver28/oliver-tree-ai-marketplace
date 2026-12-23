@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.24.0] - 2026-12-23
+
+### Added
+- W3 FP bench over the W1/W2 rows (issue #277, brief Phase A; owner standing approval 2026-12-23). Bench on the repo's own shipped proxy fixtures only (no new corpus): 5 non-AI-register proxy documents (200 words; the label provenance is proxy-only, no fixture verified as human-written) against 25 labeled synthetic AI-register documents (451 words). Every candidate row stays report-only: at n human = 5 the human flag rate is 0/5 with a Wilson-95 upper bound of 0.434, above the 0.15 promote bar, and the separation ratio is undefined at a zero human rate. No row promotes to the advisory key. Numbers verbatim in `COVERAGE.md` and `references/humanizer/fp-bench-w3.md`.
+- Deep-syntax opt-in tool (issue #271): `learn/voice_deepsyntax.py` (spaCy + TextDescriptives lazy import, user-side installs, one install hint when absent) computes MDD, dependency-tree depth, and clause-embedding depth offline and stores them in the user-local parse table; battery rows L4-17 to L4-19 read them report-only. The parse-tree entropy stretch row is skipped (second tree pass, report-only value).
+- Cohesion opt-in tool (issue #272): `learn/voice_cohesion.py` (opt-in spaCy parse, stdlib graph math, no networkx) computes the entity-grid coherence index, adjacent-sentence shared-entity adjacency, referential density, and ambiguous-pronoun rate from published formulas (Barzilay & Lapata 2008; Centering Theory after Grosz, Joshi & Weinstein 1995 and Poesio et al. 2004); battery rows L5-11 to L5-14 read them report-only. No TAACO code or data; no embedding cosine.
+- Causal-relation lexicon (issue #272): `data/causal-lexicon-derived.json` (71 words: 10 causal connectives, 61 causative verb forms) with `_provenance` and `causal-lexicon-derived-LICENSE.txt`; our selection instantiating the causal categories of Halliday & Hasan 1976, Sanders, Spooren & Noordman 1992, Kintsch 1998, Trabasso & Sperry 1985, and Wolff 2003 (owned selection, no published list). Battery row L5-15 causal-relation density, report-only.
+- The opt-in parse channel: `learned/parse-derived.json`, keyed by the sha256 of the battery tokens, read by `learn/voice_battery.py`; absent file or key reads unavailable, never an error. Both tools write through the one `write_parse_rows` helper, so the key law cannot drift.
+
+### Changed
+- Battery spec 103 -> 111 per-text rows (117 total with the 3 corpus rows and 3 method rows); per-level L4 12 -> 15 and L5 8 -> 13. Version pins move to 1.24.0 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin, the gate.py baked-in fallback) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION, and the gate.py sha pins). The battery measure-set version does not move (1.3.0): the added rows are report-only, and #274 carries no rule for a BATTERY_VERSION bump (the same reading as W1 and W2). `plugin.yaml` lists `learn/voice_deepsyntax.py` and `learn/voice_cohesion.py` among the learn tools. Docs: `COVERAGE.md` gains the W3 section, the bench section, and the new totals; `data/PROVENANCE.md` gains the causal lexicon; the root `PROVENANCE.md` gains the two tools and the table.
+
 ## [1.23.0] - 2026-12-22
 
 ### Added

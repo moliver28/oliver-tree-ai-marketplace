@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Norm-tables contract suite (W1 1.22.0 + W2 1.23.0; issues #268 #269 #275 #276).
+"""Norm-tables contract suite (W1 1.22.0 + W2 1.23.0 + W3 1.24.0; issues #268 #269 #272 #275 #276 #277).
 
 The derived-table law as a contract test over the shipped derived tables in
 ``humanizer/data/``:
@@ -167,6 +167,45 @@ def main():
             text = lic.read_text(encoding="utf-8")
             ck(want["doi"] in text and re.search(r"(?i)citation|cite|attribution", text) is not None,
                f"{name}: the sidecar names the doi and the citation duty")
+
+    # the causal-relation lexicon (W3, issue #272): our selection over the
+    # published causal categories; the papers define the categories only
+    p = DATA / "causal-lexicon-derived.json"
+    ck(p.is_file(), "causal-lexicon-derived.json: ships in humanizer/data/")
+    want_pin = "0b532c5f40cf025bfe78f5a90221ccb3bac10e14acbf6e82b7966265cce4164c"
+    ck(p.is_file() and eol_sha256(p) == want_pin,
+       "causal-lexicon-derived.json: byte pin matches the landed table",
+       eol_sha256(p)[:12] if p.is_file() else "")
+    if p.is_file():
+        cobj = json.loads(p.read_text(encoding="utf-8"))
+        ck(next(iter(cobj)) == "_provenance",
+           "causal-lexicon-derived.json: _provenance is the first key")
+        cprov = " ".join(cobj.get("_provenance") or [])
+        ck("Halliday" in cprov and "Kintsch" in cprov and "Wolff" in cprov,
+           "causal-lexicon-derived.json: provenance names the category sources")
+        ck(re.search(r"(?i)license", cprov) is not None,
+           "causal-lexicon-derived.json: provenance carries a license line")
+        ck(re.search(r"(?i)\brows:.*connective 10 words, causative_verb 61", cprov) is not None,
+           "causal-lexicon-derived.json: the Rows chain reconciles to the shipped counts")
+        ck(re.search(r"\d{4}-\d{2}-\d{2}", cprov) is not None,
+           "causal-lexicon-derived.json: provenance records the derivation date")
+        cwords = cobj.get("words") or []
+        clabels = cobj.get("labels") or []
+        ck(len(cwords) == 71 and cwords == sorted(set(cwords))
+           and all(WORD_OK.match(w) for w in cwords),
+           "causal-lexicon-derived.json: 71 sorted unique lowercase word keys",
+           str(len(cwords)))
+        ck(len(clabels) == len(cwords)
+           and set(clabels) == {"connective", "causative_verb"},
+           "causal-lexicon-derived.json: one vocabulary label per word")
+        ck(sorted(cwords) == sorted((cobj.get("categories") or {}).get("connective", [])
+                                    + (cobj.get("categories") or {}).get("causative_verb", [])),
+           "causal-lexicon-derived.json: the category lists partition the words")
+        clic = DATA / "causal-lexicon-derived-LICENSE.txt"
+        ck(clic.is_file(), "causal-lexicon-derived.json: LICENSE sidecar ships beside the table")
+        ctext = clic.read_text(encoding="utf-8") if clic.is_file() else ""
+        ck("Barzilay" not in ctext and "Halliday" in ctext and "owned selection" in ctext,
+           "causal-lexicon-derived.json: the sidecar names the sources and the owned selection")
 
     # the LM word list never ships: the deriver and its notice do
     ck((LEARN / "lm_derive.py").is_file(), "lm: the deriver ships in learn/")
