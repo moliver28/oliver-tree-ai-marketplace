@@ -29,6 +29,28 @@ B. Local small-LM perplexity + burstiness (--backend onnx; OPTIONAL, offline
    "onnx backend unavailable: pip install onnxruntime + place <model> (see docs)"
    + usage + exit 2 (defined behavior, not an unfinished placeholder).
 
+Signal-B family diagnostic: mean surprisal (issue #301, 1.25.3; offline,
+report-only, never gate, never advisory): reads the offline surprisal
+artifacts written by learn/voice_surprisal.py (learned/surprisal-cache.json,
+keyed by the model name, the raw-text sha256, and the snapshot digest) and
+adds ONE value per row: mean surprisal L10-21 in base-two bits. Why mean
+surprisal: it is the direct mean of the local causal LM's negated base-two
+log-probabilities (positive by construction) and carries no owned formula,
+while the UID deviation rate (L10-23) is an owned operationalization and
+contour burstiness (L10-26) is a scale-dependent variance/mean ratio. Zero
+coupling into the delivery gate or any enforce path; the value is a
+diagnostic beside the acceptance rows only.
+
+Backend constraint (#267 matrix posture, binding): the signal is meaningful
+only when the surprisal artifacts came from a local LM run
+(learn/voice_surprisal.py hard-sets HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE
+before the model load; the Claude API exposes no logprobs). A cache row
+counts as a local-LM record only when it carries a non-empty model name and
+snapshot id, snapshot_sha256 == sha256(snapshot_id) (the tool's recorded
+snapshot identity), and a finite positive base-two mean surprisal. Absent,
+unreadable, mismatched-model, ambiguous, or foreign artifacts are omitted
+with a reason string, never an error and never a fabricated 0.0.
+
 Setup-time breakdown (estimate, pending owner confirmation on M2 16GB-class):
    Delta backend: none (seconds to run).
    ONNX backend: model download ~250 MB (1-3 min broadband)
@@ -44,6 +66,7 @@ Exit codes: 0 = scored (advisory); 2 = bad arguments / missing profile /
 onnx backend unavailable.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import math
@@ -62,6 +85,15 @@ _bvp_spec = importlib.util.spec_from_file_location(
 bvp = importlib.util.module_from_spec(_bvp_spec)
 _bvp_spec.loader.exec_module(bvp)
 WORD_RE = bvp.WORD_RE
+
+# The surprisal cache reader lives in voice_surprisal.py (one schema source).
+_vs_spec = importlib.util.spec_from_file_location(
+    "voice_surprisal_acceptance", HERE / "voice_surprisal.py")
+vs = importlib.util.module_from_spec(_vs_spec)
+_vs_spec.loader.exec_module(vs)
+
+SURPRISAL_SIGNAL = "mean_surprisal"
+SURPRISAL_ROW = "L10-21"
 
 ONNX_BACKEND_LINE = "onnx backend unavailable: pip install onnxruntime + place <model> (see docs)"
 MODEL_DIR_PARTS = ("models", "gpt2-onnx")
@@ -257,6 +289,88 @@ def onnx_scores(model, text):
     return ppl, burstiness, len(sent_means)
 
 
+# ---------------- Signal-B family diagnostic: mean surprisal ----------------
+
+def surprisal_cache_label():
+    """The cache path as text for omission reasons (never raises)."""
+    try:
+        return str(vs.cache_path())
+    except Exception:
+        return "surprisal-cache.json"
+
+
+def load_surprisal_cache():
+    """The surprisal cache rows, or None when the cache file is absent or
+    unreadable (fail-open). The file is the one written by
+    learn/voice_surprisal.py; this reader never creates or rewrites it."""
+    try:
+        path = vs.cache_path()
+        if not path.is_file():
+            return None
+        obj = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    rows = obj.get("rows") if isinstance(obj, dict) else None
+    return rows if isinstance(rows, dict) else None
+
+
+def _surprisal_omit(reason):
+    return {"signal": SURPRISAL_SIGNAL, "status": "omitted", "reason": reason}
+
+
+def surprisal_diagnostic(text, cache=None):
+    """One report-only Signal-B family diagnostic for one text: mean
+    surprisal (L10-21) in bits from a verified local-LM cache row, or an
+    omitted record carrying the reason. Never raises, never advisory, never
+    a gate input. The local-LM proof is the voice_surprisal record identity:
+    a non-empty model name and snapshot id with snapshot_sha256 equal to
+    sha256(snapshot_id), plus a finite positive base-two mean."""
+    if cache is None:
+        cache = load_surprisal_cache()
+    if not isinstance(cache, dict):
+        return _surprisal_omit(
+            "no local-LM surprisal artifact at %s (run learn/voice_surprisal.py)"
+            % surprisal_cache_label())
+    try:
+        model = vs.model_name()
+        row = vs.find_cached(cache, model, vs.text_digest(text))
+    except Exception:
+        return _surprisal_omit("surprisal cache lookup failed; diagnostic omitted")
+    if not isinstance(row, dict):
+        return _surprisal_omit(
+            "no local-LM surprisal artifact for this text under model %s" % model)
+    row_model = row.get("model")
+    snapshot_id = row.get("snapshot_id")
+    snapshot_sha = row.get("snapshot_sha256")
+    if (not isinstance(row_model, str) or not row_model
+            or not isinstance(snapshot_id, str) or not snapshot_id
+            or not isinstance(snapshot_sha, str) or not snapshot_sha):
+        return _surprisal_omit(
+            "foreign surprisal artifact: missing model or snapshot identity "
+            "(local-LM records only, #267)")
+    expected_sha = hashlib.sha256(snapshot_id.encode("utf-8")).hexdigest()
+    if snapshot_sha != expected_sha:
+        return _surprisal_omit(
+            "foreign surprisal artifact: snapshot digest does not match snapshot id "
+            "(local-LM records only, #267)")
+    rows = row.get("rows")
+    value = rows.get(SURPRISAL_ROW) if isinstance(rows, dict) else None
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value <= 0):
+        return _surprisal_omit(
+            "surprisal artifact carries no valid %s mean surprisal in positive bits"
+            % SURPRISAL_ROW)
+    return {"signal": SURPRISAL_SIGNAL, "status": "ok",
+            "value": round(float(value), 3), "unit": "bits", "model": row_model}
+
+
+def format_surprisal_diagnostic(diag):
+    """The plain-text fragment for one diagnostic record."""
+    if diag.get("status") == "ok":
+        return "mean_surprisal=%s bits (%s)" % (diag["value"], diag["model"])
+    return "mean_surprisal=omitted (%s)" % diag.get("reason", "unavailable")
+
+
 # ---------------- CLI ----------------
 
 def main():
@@ -283,6 +397,7 @@ def main():
             print(f"missing path: {f}", file=sys.stderr)
             return 2
     rows = []
+    surprisal_cache = load_surprisal_cache()
     if a.backend == "delta":
         profile_path = Path(a.profile).expanduser() if a.profile else bvp.DEFAULT_OUT
         fw = load_profile(profile_path)
@@ -291,24 +406,27 @@ def main():
             delta, n, used = burrows_delta(text, fw)
             rows.append({"file": f, "backend": "delta",
                          "burrows_delta": round(delta, 3) if delta is not None else None,
-                         "words_counted": used, "words": n})
+                         "words_counted": used, "words": n,
+                         "surprisal_diagnostic": surprisal_diagnostic(text, surprisal_cache)})
     else:
         model = _GPT2()
         for f in a.files:
             text = Path(f).expanduser().read_text(encoding="utf-8", errors="replace")
             ppl, burst, ns = onnx_scores(model, text)
             rows.append({"file": f, "backend": "onnx", "perplexity": round(ppl, 3),
-                         "burstiness": round(burst, 3), "sentences": ns})
+                         "burstiness": round(burst, 3), "sentences": ns,
+                         "surprisal_diagnostic": surprisal_diagnostic(text, surprisal_cache)})
     if a.json:
         print(json.dumps(rows, indent=2))
     else:
         for r in rows:
+            diag = format_surprisal_diagnostic(r["surprisal_diagnostic"])
             if r["backend"] == "delta":
                 d = "n/a" if r["burrows_delta"] is None else r["burrows_delta"]
-                print(f"{r['file']}  burrows_delta={d}  words={r['words']}")
+                print(f"{r['file']}  burrows_delta={d}  words={r['words']}  {diag}")
             else:
                 print(f"{r['file']}  perplexity={r['perplexity']}  burstiness={r['burstiness']}  "
-                      f"sentences={r['sentences']}")
+                      f"sentences={r['sentences']}  {diag}")
     return 0
 
 

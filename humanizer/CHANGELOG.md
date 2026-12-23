@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.25.3] - 2026-12-23
+- feat(humanizer): issue #301 (W4 #270 item 3): `learn/acceptance_check.py` gains ONE Signal-B family diagnostic over the offline surprisal artifacts (`learned/surprisal-cache.json`): mean surprisal L10-21 in base-two bits, chosen because it is the direct mean of the local causal LM's negated base-two log-probabilities with no owned formula (UID deviation rate is an owned operationalization; contour burstiness is a scale-dependent variance/mean ratio). Report-only diagnostic: never gate, never advisory, zero coupling into `gate.py` or any enforce path; fail-open with an omission reason when artifacts are absent.
+- docs(humanizer): backend constraint recorded per the #267 local-LM posture: a surprisal cache row counts only as a verified local-LM record (non-empty model and snapshot id, `snapshot_sha256 == sha256(snapshot_id)`, finite positive L10-21); absent, unreadable, mismatched-model, ambiguous, or foreign artifacts are omitted with a reason, never an error and never a seeded 0.0. COVERAGE.md gains the diagnostic row; LEARN-VOICE.md and PROVENANCE.md document the signal.
+- tests(humanizer): new contract suite `tests/humanizer/test_signal_b_diagnostic.py`, spawned in `scripts/verify.py` (pure diagnostic pins, CLI fail-open rows, foreign-artifact omission, gate-coupling absence, stdlib-only import shape).
+- version 1.25.3 across pins and ruleset goldens (gate.py fallback constant bump re-pins the eight gate sha suites); battery measure-set stays 1.3.0.
+
 ## [1.25.2] - 2026-12-23
 - fix(humanizer): learn/voice_surprisal.py scores texts longer than the model's context window in consecutive chunks cut only at word boundaries (each chunk re-tokenizes to the same stream; every chunk's no-context first token drops like the unchunked first), so texts over the GPT-2-class 1,024-token window score rows instead of crashing the position embeddings; model-free chunk pins in the tool suite.
 - fix(humanizer): the scorer's log-probabilities now negate into surprisals (the live run read a negative mean without the negation; base-two bits stay the declared unit); the fakes and the math pins updated to the logp contract.
