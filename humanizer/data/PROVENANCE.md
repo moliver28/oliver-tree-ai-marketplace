@@ -62,8 +62,8 @@ No data table lands with the 1.25.0 surprisal wave, so this ledger gains no
 row. The six battery rows (L10-21 to L10-26) are computed at run time from
 the user's own local causal LM by `learn/voice_surprisal.py`, and nothing
 from that computation ships: the model-output cache under the learned-state
-directory stores digest keys plus measures only (model name and snapshot
-sha256, never text). The MIT-licensed minicons wrapper is a user-side
+directory stores digest keys plus measures only (model name, snapshot id
+and sha256, never text). The MIT-licensed minicons wrapper is a user-side
 dependency, not vendored data, so it needs no LICENSE sidecar here; the
 root `PROVENANCE.md` carries the tool row with the source chain and the
 local-LM posture.

@@ -83,18 +83,21 @@ Published assets in this repo must originate with us (moliver28 / Hermes Agent /
 
 ## W4 surprisal formulas (1.25.0, issue #270)
 
-Recorded with the tool row above, for the six report-only rows. With
-s_i = -log2 p(t_i | t_<i) over the scored tokens (the no-context first token
-dropped), mu the mean, sigma the sample SD (divide by n - 1):
+Recorded with the tool row above, for the six report-only rows, on the
+battery word unit (tokenizer-token surprisals sum within their word through
+the tokenizer's offset mapping; the 300-word floors stay word-based). With
+s_i = the summed surprisal of word i (the no-context first token dropped),
+mu the mean, sigma the sample SD (divide by n - 1):
 
 - L10-21 mean surprisal = mu (bits)
 - L10-22 surprisal variance = sigma^2
-- L10-23 UID deviation rate = mean(|s_i - mu|) / mu (0 = the uniform
-  allocation; UID after Jaeger 2010 and Levy & Jaeger 2007)
+- L10-23 UID deviation rate = mean(|s_i - mu|) / mu (OWNED
+  OPERATIONALIZATION: the formula is ours; 0 = the uniform allocation, and
+  Jaeger 2010 and Levy & Jaeger 2007 motivate the principle, not it)
 - L10-24 contour trend = Pearson r between position 1..n and s (0.0 when
   either side has no spread)
 - L10-25 contour peak position = argmax_j m_j / (n - 1), m_j the mean over
-  the centered 5-token window truncated at the edges (0.0 when n < 2)
+  the centered 5-word window truncated at the edges
 - L10-26 contour burstiness = (sigma - mu) / (sigma + mu) (Goh & Barabasi
   2008: -1 perfectly regular, 1 bursty)
 

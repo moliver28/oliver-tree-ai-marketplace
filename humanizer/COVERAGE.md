@@ -471,7 +471,11 @@ L10-22 surprisal variance, L10-23 UID deviation rate, L10-24 contour trend,
 L10-25 contour peak position, L10-26 contour burstiness. The formulas sit in
 the tool docstring and `PROVENANCE.md`; UID after Jaeger 2010 (Cognitive
 Science 34(4):680-722) and Levy & Jaeger 2007 (NIPS 19), burstiness after
-Goh & Barabasi 2008 (EPL 81:48002).
+Goh & Barabasi 2008 (EPL 81:48002). All six rows sit on the battery word
+unit: tokenizer-token surprisals aggregate into the containing battery word
+through the tokenizer's offset mapping, and the 300-word floors stay
+word-based. L10-23 is an OWNED OPERATIONALIZATION: Jaeger 2010 and Levy &
+Jaeger 2007 motivate the equal-information principle, not our formula.
 
 Tier: opt-in offline batch, report-only. Never gate, never advisory: no row
 of this family is on the gate path, and promotion would need its own
@@ -481,7 +485,8 @@ Backend constraint (binding): local causal LM only, through the MIT
 minicons wrapper over transformers + torch (user-side installs, never
 vendored; `VOICE_SURPRISAL_MODEL` names the model, default `gpt2`). Zero
 cloud-LM scoring (the Claude API has no logprobs; see #267), zero network at
-run time: `HF_HUB_OFFLINE` is set before the model load, so a model that is
+run time: `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` are hard-set to 1
+before the model load, so a model that is
 not already on the machine fails open with one install hint and exit 0.
 Absent extra behaves identically (one hint, exit 0, no table and no cache
 write).
@@ -495,8 +500,8 @@ are absent on this machine), so it is recorded as UNMET, not estimated.
 The gate imports nothing new: `grep -n voice_surprisal humanizer/hooks/*.py
 humanizer/learn/voice_battery_core.py` is empty.
 
-Cache: `learned/surprisal-cache.json`, digest-keyed (sha256 of the model name
-and the battery token key), rows carry the model name, the sha256 of the HF
-snapshot id, and the six measures only, never text; bounded to the most
-recent 200 documents. The contract suite is
-`tests/humanizer/test_surprisal_tool.py`.
+Cache: `learned/surprisal-cache.json`, digest-keyed (sha256 of the model
+name, the raw-text sha256, and the snapshot digest), rows carry the model
+name, the raw-text sha256, the snapshot id beside its sha256, and the six
+measures only, never text; bounded to the most recent 200 documents. The
+contract suite is `tests/humanizer/test_surprisal_tool.py`.
