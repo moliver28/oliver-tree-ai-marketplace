@@ -2,39 +2,52 @@
 """voice_surprisal.py: surprisal / UID contour battery rows (opt-in LM
 extra; W4, issue #270, 1.25.0).
 
-The rows (report-only, never gate):
+The rows (report-only, never gate), all on the battery word unit:
 
   L10-21  mean surprisal in bits (base two)
   L10-22  surprisal variance (sample variance, divide by n - 1)
   L10-23  UID deviation rate: the mean absolute deviation from the
           equal-information allocation, normalized by the mean
-          surprisal (0 = perfectly uniform; UID after Jaeger 2010,
-          "Redundancy and reduction: speakers manage syntactic
-          information density", Cognitive Science 34(4):680-722, and
+          surprisal (0 = perfectly uniform). OWNED OPERATIONALIZATION:
+          the formula below is ours; Jaeger 2010 and Levy & Jaeger 2007
+          motivate the equal-information principle, not this formula
+          (Jaeger 2010, "Redundancy and reduction: speakers manage
+          syntactic information density", Cognitive Science 34(4):680-722;
           Levy & Jaeger 2007, "Speakers optimize information density
           through syntactic reduction", NIPS 19)
-  L10-24  contour trend: Pearson r between token position and surprisal
-  L10-25  contour peak position: the argmax of the centered 5-token
+  L10-24  contour trend: Pearson r between word position and surprisal
+  L10-25  contour peak position: the argmax of the centered 5-word
           moving average, mapped to 0..1
   L10-26  contour burstiness: the Goh & Barabasi 2008 burstiness
           parameter over the surprisal values
 
-Formulas, recorded here and in PROVENANCE.md (s_i = the surprisal of
-token i, i = 1..n, the first token dropped: it has no context):
+Unit and alignment: the battery declares a word surface (WORD_RE, the
+same tokenization as every battery measure, and the 300-word floors stay
+word-based). The causal LM scores subword tokens, so each tokenizer token
+maps to the battery word with the largest character overlap through the
+tokenizer's offset mapping (ties: the earlier word) and the token
+surprisals sum within their word; a token that overlaps no word
+(whitespace, punctuation) contributes nowhere. A tokenizer without an
+offset mapping is unsupported: one plain line, no rows.
 
-  s_i = -log2 p(t_i | t_<i)
+Formulas, recorded here and in PROVENANCE.md (s_i = the surprisal of
+battery word i, i = 1..n; the first token's surprisal is dropped because
+it has no context):
+
+  s_i = the sum of -log2 p(t | context) over the tokenizer tokens that
+        map to word i
   mu = mean(s), sigma = the sample SD (divide by n - 1)
   L10-21 = mu
   L10-22 = sigma^2
   L10-23 = mean(|s_i - mu|) / mu
   L10-24 = Pearson r(position 1..n, s); 0.0 when either side has no spread
   L10-25 = argmax_j m_j / (n - 1), m_j = mean of s over the centered
-           window [j - 2, j + 3) truncated at the edges; 0.0 when n < 2
+           window [j - 2, j + 3) truncated at the edges
   L10-26 = (sigma - mu) / (sigma + mu): -1 is perfectly regular, 1 bursty
            (Goh & Barabasi 2008, "Burstiness and memory in complex
            systems", EPL 81:48002)
 
-Fewer than 3 scored tokens reads every row None (a contour needs a
+Fewer than 3 scored words reads every row None (a contour needs a
 contour), never a seeded 0.0.
 
 Why opt-in: surprisal needs a causal LM forward pass, which violates the
@@ -47,14 +60,24 @@ Backend law (issue #270, binding): logprob methods are LOCAL DIRECT only.
 The scorer is the MIT-licensed minicons wrapper (kanishkamisra/minicons)
 over a local causal LM from transformers + torch; all three are user-side
 installs, never vendored. Zero cloud-LM scoring, zero network at run
-time: HF_HUB_OFFLINE is set before the model load, so a model that is not
-already on the machine fails open instead of downloading. A GPT-2-class
-local model is enough; VOICE_SURPRISAL_MODEL names it (default gpt2).
+time: HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE are hard-set to "1" before
+the model load (never setdefault: an inherited value must not re-enable
+the network), so a model that is not already on the machine fails open
+instead of downloading. A GPT-2-class local model is enough;
+VOICE_SURPRISAL_MODEL names it (default gpt2).
 
-Cache: the per-document rows land in learned/surprisal-cache.json, keyed
-by sha256(model name + "|" + battery token key); a row carries the model
-name, the sha256 of the HF snapshot id, and the six measures only, never
-text. A cache hit needs no LM load at all.
+Cache: the per-document rows land in learned/surprisal-cache.json. A row
+is keyed by sha256(model name + "|" + sha256(raw scored text) + "|" +
+snapshot digest), so two texts that differ only in case or punctuation
+never share an entry and a model snapshot change never reuses a stale
+row; a row carries the model name, the raw-text sha256, the snapshot id
+beside the snapshot sha256, and the six measures only, never text.
+snapshot_id is the HF snapshot commit hash when the model came from a hub
+cache; for a plain local model directory it falls back to the model name,
+so snapshot_sha256 is then sha256 of that name: a fallback identity, not
+a digest of the weights. A lookup without the LM accepts a row only when
+exactly one row matches the model name and the raw-text digest, so a
+cache hit needs no LM load at all.
 
 Usage:
   python3 learn/voice_surprisal.py DRAFT.md     measure and store the rows
@@ -85,6 +108,8 @@ CACHE_FILE = "surprisal-cache.json"
 CACHE_CAP = 200
 LM_HINT = ("Surprisal rows need the opt-in LM extra: pip install minicons transformers torch "
            "and a local GPT-2-class model (%s); the tool skips." % MODEL_ENV)
+ALIGN_HINT = ("Surprisal rows need a tokenizer with an offset mapping (a fast "
+              "tokenizer); this model exposes none, so the word-aligned rows are skipped.")
 
 
 def model_name():
@@ -95,8 +120,9 @@ def model_name():
 def load_scorer():
     """The minicons scorer over the local causal LM, or None when the extra
     or the local model is absent (fail-open; the caller prints one hint).
-    The hub runs offline: HF_HUB_OFFLINE is set before the load, so the
-    backend law holds (local direct only, zero network at run time)."""
+    The hub runs offline: HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE are
+    hard-set before the load, so the backend law holds (local direct only,
+    zero network at run time)."""
     try:
         import importlib.util
         for mod in EXTRA_MODULES:
@@ -105,7 +131,10 @@ def load_scorer():
     except (ValueError, ModuleNotFoundError):
         return None
     try:
-        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        # Backend law: hard offline assignment (never setdefault, which an
+        # inherited 0 could defeat) BEFORE the lazy import / model load.
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
         from minicons import scorer as mn_scorer
         return mn_scorer.IncrementalLMScorer(model_name(), device="cpu")
     except Exception:
@@ -123,19 +152,76 @@ def snapshot_id(scorer):
 
 
 def snapshot_digest(scorer):
-    """sha256 of the snapshot id, recorded beside the model name."""
+    """sha256 of the snapshot id, recorded beside it in the cache row."""
     return hashlib.sha256(snapshot_id(scorer).encode("utf-8")).hexdigest()
 
 
-def token_surprisals(scorer, text):
-    """Per-token surprisals in bits (base two), the no-context first token
-    dropped. The scorer is duck-typed: the minicons IncrementalLMScorer in
-    production, a fake pair list in the tests."""
+def token_pairs(scorer, text):
+    """[(token surface, surprisal in bits)] from the scorer, the no-context
+    first token dropped. The scorer is duck-typed: the minicons
+    IncrementalLMScorer in production, a fake pair list in the tests."""
     scored = scorer.token_score(text, base_two=True)
     if scored and isinstance(scored[0], (list, tuple)) and scored[0] \
             and isinstance(scored[0][0], (list, tuple)):
         scored = scored[0]
-    return [float(score) for _tok, score in scored[1:]]
+    return [(tok, float(score)) for tok, score in scored[1:]]
+
+
+def token_surprisals(scorer, text):
+    """Per-token surprisals in bits (base two), first token dropped."""
+    return [score for _tok, score in token_pairs(scorer, text)]
+
+
+def word_spans(text):
+    """Character spans of the battery words in text (the declared unit)."""
+    return [m.span() for m in vb.WORD_RE.finditer(text)]
+
+
+def token_spans(scorer, text):
+    """One character span per tokenizer token, from the tokenizer's offset
+    mapping (add_special_tokens=False, the same encoding the scorer runs),
+    or None when the tokenizer is slow / exposes no offsets."""
+    tok = getattr(scorer, "tokenizer", None)
+    if tok is None:
+        return None
+    try:
+        enc = tok(text, add_special_tokens=False, return_offsets_mapping=True)
+        spans = enc["offset_mapping"]
+    except Exception:
+        return None
+    if spans is None:
+        return None
+    return [(int(a), int(b)) for a, b in spans]
+
+
+def align_words(scores, spans, words):
+    """Sum token surprisals within battery words: each token belongs to the
+    word with the largest character overlap (ties: the earlier word); a
+    token that overlaps no word contributes nowhere. A word that received
+    no token is dropped from the sequence (never a seeded 0.0)."""
+    sums, seen = [0.0] * len(words), [False] * len(words)
+    for score, (a, b) in zip(scores, spans):
+        if b <= a:
+            continue
+        best, best_ov = -1, 0
+        for wi, (wa, wb) in enumerate(words):
+            ov = min(b, wb) - max(a, wa)
+            if ov > best_ov:
+                best, best_ov = wi, ov
+        if best >= 0:
+            sums[best] += score
+            seen[best] = True
+    return [v for v, hit in zip(sums, seen) if hit]
+
+
+def word_surprisals(scorer, text):
+    """Per-battery-word surprisals, or None when the token stream and the
+    tokenizer offsets do not align 1:1 (fail-open, never a guess)."""
+    pairs = token_pairs(scorer, text)
+    spans = token_spans(scorer, text)
+    if spans is None or len(spans) != len(pairs) + 1:
+        return None
+    return align_words([s for _tok, s in pairs], spans[1:], word_spans(text))
 
 
 def measure_surprisals(vals):
@@ -164,10 +250,26 @@ def cache_path():
     return pathlib.Path(vb.learned_dir()) / CACHE_FILE
 
 
-def cache_key(tokens, model):
+def text_digest(text):
+    """sha256 of the raw scored text: the exact-bytes identity, so two texts
+    differing only in case or punctuation never share a cache entry."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def cache_key(text_sha256, model, snapshot_sha256):
     """Content key of one document's model output: sha256 over the model
-    name and the battery token key (the same text key the parse rows use)."""
-    return hashlib.sha256(("%s|%s" % (model, vb.token_key(tokens))).encode("utf-8")).hexdigest()
+    name, the raw-text digest, and the model snapshot digest."""
+    return hashlib.sha256(("%s|%s|%s" % (model, text_sha256,
+                                        snapshot_sha256)).encode("utf-8")).hexdigest()
+
+
+def find_cached(rows, model, text_sha256):
+    """The one cache row for (model, raw text), or None when none or more
+    than one snapshot matches (an ambiguous hit always misses, never
+    guesses)."""
+    hits = [r for r in rows.values() if isinstance(r, dict)
+            and r.get("model") == model and r.get("text_sha256") == text_sha256]
+    return hits[0] if len(hits) == 1 else None
 
 
 def load_cache():
@@ -239,8 +341,8 @@ def main(argv=None):
     cache_dirty = False
     for label, text in docs:
         tokens = vb.scan(text, phrases=False)["tokens"]
-        key = cache_key(tokens, model_name())
-        row = cache.get(key)
+        text_sha = text_digest(text)
+        row = find_cached(cache, model_name(), text_sha)
         if row is None:
             if scorer is None:
                 scorer = load_scorer()
@@ -249,13 +351,24 @@ def main(argv=None):
                     print(LM_HINT, file=sys.stderr)
                     hint_printed = True
                 continue
-            vals = token_surprisals(scorer, text)
-            rows = measure_surprisals(vals)
-            row = {"model": model_name(), "snapshot_sha256": snapshot_digest(scorer),
-                   "rows": rows}
-            cache[key] = row
-            cache_dirty = True
+            snap = snapshot_digest(scorer)
+            key = cache_key(text_sha, model_name(), snap)
+            row = cache.get(key)
+            if row is None:
+                vals = word_surprisals(scorer, text)
+                if vals is None:
+                    if not hint_printed:
+                        print(ALIGN_HINT, file=sys.stderr)
+                        hint_printed = True
+                    continue
+                rows = measure_surprisals(vals)
+                row = {"model": model_name(), "text_sha256": text_sha,
+                       "snapshot_id": snapshot_id(scorer),
+                       "snapshot_sha256": snap, "rows": rows}
+                cache[key] = row
+                cache_dirty = True
         print(json.dumps({"doc": label, "model": row.get("model"),
+                          "snapshot_id": row.get("snapshot_id"),
                           "snapshot_sha256": row.get("snapshot_sha256"),
                           "rows": row.get("rows") or {}}, sort_keys=True))
         stored = row.get("rows") or {}

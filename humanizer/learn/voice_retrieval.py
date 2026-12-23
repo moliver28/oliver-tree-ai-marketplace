@@ -456,7 +456,14 @@ def _query_text(arg):
     """--query value: an existing file's text, else the literal text.
     (None, err) on an unreadable file or empty text."""
     p = Path(arg).expanduser()
-    if p.is_file():
+    try:
+        is_file = p.is_file()
+    except OSError:
+        # a path-shaped probe can raise on a literal query (ENAMETOOLONG and
+        # friends): the tool is zero-model/zero-network, so an unusable probe
+        # means the argument is literal query text, never a crash
+        is_file = False
+    if is_file:
         try:
             text = p.read_text(encoding="utf-8", errors="replace")
         except Exception:

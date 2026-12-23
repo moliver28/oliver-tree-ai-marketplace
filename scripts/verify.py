@@ -144,8 +144,15 @@ Checks:
     lazy, rows are stored through the one token-key writer, the digest-keyed
     cache stores keys + measures only (never text), and model-free pins hold
     (surprisal mean / sample variance / UID deviation rate / contour trend /
-    peak position / burstiness); the present-extra path SKIPs without
-    minicons or a local model.
+    peak position / burstiness); the present-extra path probes the local
+    model first and SKIPs with an honest note when minicons imports but no
+    local model loads.
+21. Voice contract suites (W4 fix pass): the seven hand-run voice suites
+    (test_contextual, test_voice_rerank, test_repair_rank, test_voice_store,
+    test_voice_retrieval, test_voice_steer, test_voice_brief) spawn in the
+    full lane beside the parse-tools and surprisal spawns, each in its own
+    learned-state dir, so a stale pin or a regression fails verify instead
+    of hiding in a suite nobody runs.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -1099,6 +1106,48 @@ if not FAST:
                    f"import, one token-key writer, model-free surprisal / UID / contour pins, digest-keyed "
                    f"cache with no text stored; present-extra path SKIPs without minicons or a local model): "
                    f"{_suite_tail(r_sur)}")
+                # W4 fix pass (F1): the seven voice contract suites below used
+                # to run only by hand (and their gate.py sha pin had gone
+                # stale), so a regression could pass CI blind. Each spawns
+                # with its own learned-state dir like the suites above.
+                r_ctx = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_contextual.py")],
+                                       capture_output=True, text=True, env=_suite_env("contextual"))
+                ck(r_ctx.returncode == 0,
+                   f"contextual notes suite (issue #166: once-then-remember/apply per situation/profile "
+                   f"pair, OFF by default, one disclosure line, the notes never gate): {_suite_tail(r_ctx)}")
+                r_vrr = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_rerank.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-rerank"))
+                ck(r_vrr.returncode == 0,
+                   f"voice rerank suite (issue #173 wave 3 item 5: three-component composite, cost line "
+                   f"first, only rank-1 reaches the gate, fail-open notes): {_suite_tail(r_vrr)}")
+                r_rrk = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_repair_rank.py")],
+                                       capture_output=True, text=True, env=_suite_env("repair-rank"))
+                ck(r_rrk.returncode == 0,
+                   f"repair rank suite (issue #173 wave 2 item 4: tier table + composite severity, "
+                   f"deterministic and stateless, zero gate-path): {_suite_tail(r_rrk)}")
+                r_vst = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_store.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-store"))
+                ck(r_vst.returncode == 0,
+                   f"voice store suite (issue #172: one client two backends, files byte-identical, "
+                   f"migration verbs, dual-read fallback; the live duckdb part SKIPs without the library): "
+                   f"{_suite_tail(r_vst)}")
+                r_vrt = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_retrieval.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-retrieval"))
+                ck(r_vrt.returncode == 0,
+                   f"voice retrieval suite (issue #173 wave 3 item 3: chunk-level sha256-keyed cache, "
+                   f"measured-once law, k = 3 query shape, no text in the cache, literal long query text "
+                   f"never crashes the path probe): {_suite_tail(r_vrt)}")
+                r_vsr = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_steer.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-steer"))
+                ck(r_vsr.returncode == 0,
+                   f"tier B extras suite (issue #174: OFF by default, one skip line without "
+                   f"VOICE_LOCAL_RUNTIME, digest-keyed steer cache and refusal, the gate never reads them): "
+                   f"{_suite_tail(r_vsr)}")
+                r_vbf = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_voice_brief.py")],
+                                       capture_output=True, text=True, env=_suite_env("voice-brief"))
+                ck(r_vbf.returncode == 0,
+                   f"voice brief suite (issue #173 wave 1 items 1+2: per-line fail-open numeric targets, "
+                   f"at most 2 contrastive pairs, pool text runtime-only, zero gate-path): {_suite_tail(r_vbf)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

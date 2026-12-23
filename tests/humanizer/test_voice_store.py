@@ -131,7 +131,7 @@ HINT_CORE = "pip install duckdb"
 # (epic #243: the capitalization family and the situation filter); voice_check.py
 # keeps its 1.16.3 hash.
 GATE_SHA = {
-    "gate.py": "13041b1a0352706194201bea43678c0884572070e61415fbf2bafe26d4dbbb1b",
+    "gate.py": "413f3d2d31ae998ed6d6b0014e01a321a664a0f0f8e9072dca5b1c3dd1c9bf46",
     "voice_check.py": "835fc923985efce0fa9c9511b87146c9e9fb3e89d5bb7fd2018f77b8e37ef85e",
     "voice_tells.py": "bed641dacaa587572516eb5acd7a005f035410dcc35ad6bc96a11c31250a3ab0",
 }
