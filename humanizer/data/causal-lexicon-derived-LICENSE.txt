@@ -1,0 +1,41 @@
+Causal-relation lexicon: attribution and terms
+===============================================
+
+The shipped file causal-lexicon-derived.json is our own word selection
+that instantiates the causal-relation categories of:
+
+  Halliday, M. A. K., & Hasan, R. (1976). Cohesion in English. Longman.
+  (causal conjunction)
+
+  Sanders, T. J. M., Spooren, W. P. M., & Noordman, L. G. M. (1992).
+  Toward a taxonomy of coherence relations. Discourse Processes, 15(1),
+  1-35. (coherence-relation taxonomy)
+
+  Kintsch, W. (1998). Comprehension: A paradigm for cognition. Cambridge
+  University Press. (causal links in the situation model)
+
+  Trabasso, T., & Sperry, L. L. (1985). Causal relatedness and importance
+  of story events. Journal of Memory and Language, 24(5), 595-611.
+
+  Wolff, P. (2003). Direct causation in the linguistic coding and
+  individuation of causal events. Cognition, 88(1), 1-48.
+
+The sources define the categories but publish no enumerated word list.
+Word membership is our selection of common English words that
+instantiate each category. It is an owned selection, not a verbatim
+published list: the owner's standing execution order of 2026-12-23 chat
+("you do everything") plus the W2 RM precedent (the RM marker table,
+issue #276 ruling D4) accept it as an OWNED SELECTION instantiating the
+cited categories.
+
+Sense-ambiguity caveat: single-token matches include non-causal uses of
+since, so, lead, drive, force and result. The row is report-only, and
+promotion to advisory stays reserved (a measured FP bench plus a
+separate owner ruling are required first).
+
+Terms: report-only measurement aid (battery row L5-15). It never gates.
+Do not resell it. No membership change this wave.
+
+What ships: one category label per word for 71 single words (10 causal
+connectives, 61 causative verb forms). What does not ship: any source
+text. The category definitions are cited above.

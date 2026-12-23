@@ -5,7 +5,7 @@ One shared pass over a text produces every measure of the battery map
 (.zcode/agent-tasks/humanizer-measures-map.out.md, section 3a, plus the five
 rows the methodologist's re-tier pass added: L2-5, L7-6, L10-15, L11-2,
 L11-11). The rows are
-the spec: 103 measures in the levels L1 to L11, each with a source paper of
+the spec: 111 measures in the levels L1 to L11, each with a source paper of
 status "read in full" and a resource class R0 or R1 (closed lists, 5.6 KB in
 all). No packages, corpora, models, or VADER-derived data ship. Standard
 library only.
@@ -58,6 +58,7 @@ adds that floor: s_eff = sqrt(s^2 + floor). Shares use p * (1 - p) / n.
 Shape measures (medians, ratios, spreads, distances) carry no floor and say
 so in the length note.
 """
+import hashlib
 import importlib.util
 import json
 import math
@@ -271,7 +272,9 @@ def _left_edge(low, s):
 #       ratio | score100w | score1000w | slen | words | spread | zmean |
 #       delta | jsd | kl | cosdist
 # min_kind: w (words) | s (sentences) | q (quotes) | wc10 (2000 words or 10
-#           counts) | pairs | win (windows) | docs | ref (needs a reference)
+#           counts) | pairs | win (windows) | docs | ref (needs a reference) |
+#           user (needs the user-local LM table) | emfd (needs the user-local
+#           eMFD table) | parse (needs an opt-in parse row for this text)
 # floor: the variance floor kind for the band step (map 4.2)
 SPEC = {
     "L1-1": ("L1", "em dashes per 1,000 words", "per1000w", "wc10", ("\u2014", 10), "rate1000w", "\u2014"),
@@ -326,6 +329,9 @@ SPEC = {
     "L4-10": ("L4", "passive-marker share", "share01", "s", 20, "share_s", None),
     "L4-11": ("L4", "copula rate", "per1000w", "w", 300, "rate1000w", None),
     "L4-16": ("L4", "modal rate", "per1000w", "w", 300, "rate1000w", None),
+    "L4-17": ("L4", "mean dependency distance", "ratio", "parse", 300, "none", None),
+    "L4-18": ("L4", "dependency-tree depth", "ratio", "parse", 300, "none", None),
+    "L4-19": ("L4", "clause-embedding depth", "ratio", "parse", 300, "none", None),
     "L5-1": ("L5", "connective rate", "per1000w", "w", 500, "rate1000w", None),
     "L5-2": ("L5", "additive connectives", "per1000w", "w", 500, "rate1000w", None),
     "L5-3": ("L5", "adversative connectives", "per1000w", "w", 500, "rate1000w", None),
@@ -334,6 +340,11 @@ SPEC = {
     "L5-6": ("L5", "overlap of adjacent sentences", "share01", "pairs", 10, "share_s", None),
     "L5-9": ("L5", "pronoun rate", "per100w", "w", 300, "rate100w", None),
     "L5-10": ("L5", "multiword connectives", "per1000w", "w", 1000, "rate1000w", None),
+    "L5-11": ("L5", "entity-grid coherence index", "share01", "parse", 300, "share_t", None),
+    "L5-12": ("L5", "adjacent-sentence shared-entity adjacency", "share01", "parse", 300, "share_s", None),
+    "L5-13": ("L5", "referential density", "ratio", "parse", 300, "none", None),
+    "L5-14": ("L5", "ambiguous-pronoun rate", "per1000w", "parse", 300, "rate1000w", None),
+    "L5-15": ("L5", "causal-relation density", "per1000w", "w", 300, "rate1000w", None),
     "L6-11": ("L6", "sentence-type profile", "share01", "s", 20, "share_s", None),
     "L7-1": ("L7", "involved-against-informational score", "score100w", "w", 500, "rate100w", None),
     "L7-2": ("L7", "narrative-against-expository score", "score1000w", "w", 500, "rate1000w", None),
@@ -681,6 +692,110 @@ def emfd_table():
         _EMFD_CACHE["key"] = key
         _EMFD_CACHE["table"] = tbl
     return _EMFD_CACHE["table"]
+
+
+# ---- opt-in parse rows (W3, 1.24.0; issues #271 #272) ----
+# The deep-syntax and cohesion rows need a dependency parse, which never runs
+# on the gate path or in this stdlib battery. The tools learn/voice_deepsyntax.py
+# and learn/voice_cohesion.py run the parse offline (spaCy opt-in) and write
+# their row values here, keyed by token_key(tokens) of the text. This loader is
+# the only reader: absent file or absent key reads None (unavailable), never an
+# error, and the gate never imports any of it.
+PARSE_TABLE_FILE = "parse-derived.json"
+_PARSE_CACHE = {"key": None, "table": None}
+
+
+def token_key(tokens):
+    """Content key of one document for the opt-in parse row table: sha256 of
+    the space-joined battery tokens. The parse tools write the same key, so a
+    row lands only on the exact text it was measured on."""
+    return hashlib.sha256(" ".join(tokens).encode("utf-8")).hexdigest()
+
+
+def parse_table():
+    """The user-local parse row table written by learn/voice_deepsyntax.py and
+    learn/voice_cohesion.py, or None: {token key: {row id: value}}. Keyed by
+    (path, mtime, size) so a fresh parse is picked up in the same process."""
+    path = os.path.join(learned_dir(), PARSE_TABLE_FILE)
+    try:
+        st = os.stat(path)
+    except OSError:
+        _PARSE_CACHE["key"] = None
+        _PARSE_CACHE["table"] = None
+        return None
+    key = (path, st.st_mtime, st.st_size)
+    if _PARSE_CACHE["key"] != key:
+        tbl = None
+        try:
+            with pathlib.Path(path).open(encoding="utf-8") as fh:
+                obj = json.load(fh)
+            rows = obj.get("rows") if isinstance(obj, dict) else None
+            if isinstance(rows, dict):
+                tbl = rows
+        except (OSError, ValueError, TypeError):
+            tbl = None
+        _PARSE_CACHE["key"] = key
+        _PARSE_CACHE["table"] = tbl
+    return _PARSE_CACHE["table"]
+
+
+def parse_rows(tokens):
+    """The opt-in parse rows stored for one document ({} when absent)."""
+    tbl = parse_table()
+    if not tbl:
+        return {}
+    row = tbl.get(token_key(tokens))
+    return row if isinstance(row, dict) else {}
+
+
+PARSE_TABLE_CAP = 200   # most recent documents kept in the user-local table
+
+
+def write_parse_rows(tokens, rows):
+    """Merge one document's parse rows into the user-local parse table
+    (the write side of learn/voice_deepsyntax.py and learn/voice_cohesion.py).
+    Bounded to the most recent PARSE_TABLE_CAP documents; atomic replace;
+    returns the table path. Callers pass already-measured rows only."""
+    path = os.path.join(learned_dir(), PARSE_TABLE_FILE)
+    tbl = dict(parse_table() or {})
+    key = token_key(tokens)
+    entry = dict(tbl.pop(key, {}) or {})
+    entry.update(rows)
+    tbl[key] = entry
+    while len(tbl) > PARSE_TABLE_CAP:
+        tbl.pop(next(iter(tbl)))
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with pathlib.Path(tmp).open("w", encoding="utf-8") as fh:
+        json.dump({"rows": tbl}, fh, ensure_ascii=False, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+    return path
+
+
+# ---- causal-relation lexicon (W3, 1.24.0; issue #272) ----
+# One shipped derived table (our selection instantiating the published causal
+# categories; _provenance and a LICENSE sidecar). The row counts single tokens
+# only, so the lookup stays a stdlib set membership on the hot path.
+CAUSAL_TABLE_FILE = "causal-lexicon-derived.json"
+_CAUSAL_CACHE = {}
+
+
+def causal_lexicon():
+    """The causal-relation word set (connectives + causative verbs), or None
+    when the table is absent or unreadable (fail-open)."""
+    if "table" not in _CAUSAL_CACHE:
+        tbl = None
+        try:
+            with pathlib.Path(_data(CAUSAL_TABLE_FILE)).open(encoding="utf-8") as fh:
+                obj = json.load(fh)
+            words = dict(zip(obj.get("words") or (), obj.get("labels") or ()))
+            if words:
+                tbl = frozenset(words)
+        except (OSError, ValueError, TypeError):
+            tbl = None
+        _CAUSAL_CACHE["table"] = tbl
+    return _CAUSAL_CACHE["table"]
 
 
 # Language style matching (LSM) reuses the existing L11 function-word counts:
@@ -1308,7 +1423,7 @@ def scan(text, phrases=True, tri=False):
 
 
 def values(a, ref=None, window=None):
-    """All 103 measure values from one shared pass. Below its minimum a
+    """All 111 measure values from one shared pass. Below its minimum a
     measure reads None. ref carries the pooled reference rows for the L11
     distances, the register stats for L10-14, the per-document rate rows and
     the PCA and Cholesky blocks for the reference-derived axes."""
@@ -1351,6 +1466,8 @@ def values(a, ref=None, window=None):
             return n < mv or lm_table() is None
         if mk == "emfd":
             return n < mv or emfd_table() is None
+        if mk == "parse":
+            return n < mv or mid not in parse_rows(a["tokens"])
         return False
 
     out = {}
@@ -1457,6 +1574,11 @@ def values(a, ref=None, window=None):
         out["L4-11"] = _per(cnt[C_COPULA], n, 1000.0)
     if want("L4-16"):
         out["L4-16"] = _per(cnt[C_MODPOS] + cnt[C_MODNEC] + cnt[C_MODPRED], n, 1000.0)
+    # the opt-in parse rows (written offline by learn/voice_deepsyntax.py)
+    parse_vals = parse_rows(a["tokens"])
+    for mid in ("L4-17", "L4-18", "L4-19"):
+        if want(mid):
+            out[mid] = parse_vals[mid]
     # L5 cohesion
     if want("L5-1"):
         out["L5-1"] = _per(cnt[C_ADD] + cnt[C_ADV] + cnt[C_CAUS] + cnt[C_TEMP], n, 1000.0)
@@ -1469,6 +1591,14 @@ def values(a, ref=None, window=None):
         out["L5-9"] = _per(cnt[C_PRON], n, 100.0)
     if want("L5-10"):
         out["L5-10"] = _per(a["phrases"].get("L5-10", 0), n, 1000.0)
+    # the opt-in cohesion rows (written offline by learn/voice_cohesion.py) and
+    # the causal-relation density (shipped lexicon, stdlib token lookup)
+    for mid in ("L5-11", "L5-12", "L5-13", "L5-14"):
+        if want(mid):
+            out[mid] = parse_vals[mid]
+    causal = causal_lexicon()
+    if causal and want("L5-15"):
+        out["L5-15"] = _per(sum(1 for w in a["tokens"] if w in causal), n, 1000.0)
     # L6, L8
     if want("L6-11"):
         out["L6-11"] = n_marked / float(ns) if ns else 0.0

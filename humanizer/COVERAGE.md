@@ -130,7 +130,7 @@ the pattern-16 and pattern-17 formatting families
 
 ## Battery families (4)
 
-The battery report carries 109 rows in full (103 per-text spec rows, 3 corpus
+The battery report carries 117 rows in full (111 per-text spec rows, 3 corpus
 rows, 3 method rows; the suite pins the total). Four battery families touch
 the coverage surface this contract tracks: the gate marker family, the
 family-35 budget row, and the two band-gated advisory method rows of wave
@@ -359,3 +359,104 @@ The contract suite tests/humanizer/test_norm_tables.py covers the six
 shipped tables (counts, parallel arrays, label vocabularies or value
 ranges, provenance shape, byte pins, sidecars) and the two never-shipped
 word lists.
+
+## FP bench for the W1/W2 rows (W3, issue #277) - no promotions
+
+The W3 bench measures 14 candidate measures across 16 printed row blocks on
+the repository's own shipped proxy fixtures only (no new corpus, no network;
+run 2026-12-23, script and verbatim output in
+`references/humanizer/fp_bench_w3.py` and `references/humanizer/fp-bench-w3.md`).
+Human side (non-AI-register proxy fixtures; the label provenance is
+proxy-only, no fixture is verified human authorship):
+`tests/humanizer/fixtures/sitefactory_p18.json` (a parity/template fixture:
+the candidate text plus three 10-13-word toy sample texts, not recorded
+human-written documents) and the shipped clean fixture
+`tests/fixtures/voice/clean/clean-notes.md` (5 docs, 200 words). AI side: the
+labeled synthetic AI-register exemplars in `humanizer/learn/voice_brief.py`
+(COUNTEREXAMPLES), `humanizer/hooks/voice_tells.py` (EXEMPLARS), and
+`tests/fixtures/voice/tells/tell-sample.md` (25 docs, 451 words). The 11
+`data/register/` tables are aggregate-only by their own law and contribute
+zero documents; the battery goldens are a seeded random-word corpus with no
+human or AI-register label and sit on neither side.
+
+Promotion rule, exactly as implemented in the bench script's `_reason`: a row
+promotes only when (1) the human side clears the 10-doc margin floor (`hn <
+10` blocks the row), (2) the human Wilson-95 upper bound is at most 0.15, and
+(3) the AI-side Wilson-95 lower bound clears the human upper bound. The
+delta-direction check (separation read in one consistent direction) is part
+of the rule as the build brief describes it; the script does not evaluate it
+mechanically (the direction is reported from the raw medians), and with the
+human flag rate pinned at 0 the separation ratio is undefined on every row.
+Threshold = the pooled human nearest-rank b99 (#249's band law). Structural
+fact: for n human docs below 100 the nearest-rank b99 band is the human
+maximum, so the human-side flag rate is exactly 0 by construction (at n = 100
+the band is the 99th of 100 values, so at most one doc can flag); separation
+must be carried by the AI-side Wilson bound, never by a human-side signal.
+Raw row statistics are computed with the shipped table loaders; every
+document is far under the battery's 300-word row floor, so the floors are
+recorded, never applied, and no reading here is band-grade.
+
+| Row | n human / AI | human median | AI median | delta | b99 threshold | human rate | AI rate | promote |
+|---|---|---|---|---|---|---|---|---|
+| L2-13 | 5 / 25 | 4.921 | 6.091 | 1.111 | 6.008 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-14 | 5 / 25 | 0.000 | 0.000 | 0.003 | 0.030 | 0/5 (0.000) | 3/25 (0.120) | no |
+| L2-15 | 5 / 25 | 5.643 | 6.000 | 0.264 | 5.910 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-16 | 5 / 25 | 0.707 | 1.002 | 0.261 | 0.955 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-17 | 5 / 25 | 3.405 | 4.364 | 0.739 | 4.119 | 0/5 (0.000) | 16/25 (0.640) | no |
+| L2-18 | 5 / 25 | 5.820 | 5.715 | -0.040 | 6.395 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-19 | 5 / 25 | 0.000 | 0.000 | 6.276 | 0.000 | 0/5 (0.000) | 3/25 (0.120) | no |
+| L2-20 | 5 / 25 | 0.000 | 0.000 | -5.725 | 100.000 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-21 | 5 / 25 | 0.000 | 0.000 | -15.129 | 71.429 | 0/5 (0.000) | 0/25 (0.000) | no |
+| L2-22 | 5 / 25 | 0.000 | 0.000 | 3.067 | 8.197 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-23 | 5 / 25 | 0.231 | 0.214 | -0.037 | 0.311 | 0/5 (0.000) | 6/25 (0.240) | no |
+| L2-24 | 5 / 24 | 0.000 | 0.000 | -0.005 | 0.333 | 0/5 (0.000) | 1/24 (0.042) | no |
+| L9-21 | 0 / 2 | n/a | 1.000 | n/a | n/a | 0/0 (0.000) | 0/2 (0.000) | no |
+| L9-21-prev | 5 / 25 | 0.000 | 0.000 | 0.000 | 0.000 | 0/5 (0.000) | 0/25 (0.000) | no |
+| L9-21-promo | 5 / 25 | 0.000 | 0.000 | 3.818 | 0.000 | 0/5 (0.000) | 2/25 (0.080) | no |
+| L9-22 | 5 / 25 | 32.787 | 0.000 | -35.236 | 100.000 | 0/5 (0.000) | 1/25 (0.040) | no |
+
+Every row stays report-only. Reason, with the numbers: n human = 5 (one
+document over 40 words, all under the 300-word row floor), so the nearest-rank
+b99 threshold is the human maximum by construction, the human flag rate is
+0/5 with a Wilson-95 upper bound of 0.434 - far above 0.15 - and the
+separation ratio is undefined (human rate 0). L9-21 has no evaluable human
+document at all (no Gamache word appears in the human fixtures). Direction
+notes only: AI-side medians run higher on AoA (L2-13), valence and valence SD
+(L2-15, L2-16), arousal (L2-17), and lower on attribution-verb rate (L9-22);
+with n = 5 these directions are not margin-defensible and carry no promotion.
+
+## W3 opt-in parse tools and rows (1.24.0, W3; issues #271 #272)
+
+Two opt-in tools read the dependency parse offline (spaCy plus a model are
+user-side installs; the hot path stays stdlib-only and the gate imports
+nothing new). Both write their row values into the user-local parse table
+(`learned/parse-derived.json`, keyed by the sha256 of the battery tokens),
+which `learn/voice_battery.py` reads as report rows; absent file or absent
+key reads unavailable, never an error.
+
+- learn/voice_deepsyntax.py - rows L4-17 mean dependency distance, L4-18
+  dependency-tree depth, L4-19 clause-embedding depth (issue #271). spaCy
+  (MIT) and TextDescriptives (Apache-2.0) are dependencies, never vendored;
+  no TAASSC code or data is used (CC BY-NC-SA, excluded). The parse-tree
+  entropy stretch row is skipped on purpose (a second tree pass for a
+  report-only number).
+- learn/voice_cohesion.py - rows L5-11 entity-grid coherence index, L5-12
+  adjacent-sentence shared-entity adjacency, L5-13 referential density,
+  L5-14 ambiguous-pronoun rate (issue #272). Entity grid after Barzilay &
+  Lapata 2008 (Computational Linguistics 34(1):1-34), Centering Theory
+  after Grosz, Joshi & Weinstein 1995 and Poesio et al. 2004; the graph
+  math is stdlib dicts and sets (networkx not used). No TAACO code or data
+  (CC BY-NC-SA, excluded); no embedding cosine (LM tier, #270).
+- data/causal-lexicon-derived.json - our selection instantiating the causal
+  categories of Halliday & Hasan 1976, Sanders, Spooren & Noordman 1992,
+  Kintsch 1998, Trabasso & Sperry 1985, and Wolff 2003: 71 words (10 causal
+  connectives, 61 causative verb forms), sidecar
+  causal-lexicon-derived-LICENSE.txt. Battery row L5-15 causal-relation
+  density (stdlib token lookup, report-only). Contract pins in
+  tests/humanizer/test_norm_tables.py.
+
+All eight new rows are report-only (zero gate coupling, fail-open) and carry
+the same reading as W2: report-only rows do not bump the battery measure-set
+version (BATTERY_VERSION stays 1.3.0; #274 carries no rule for a bump and W1
+and W2 added rows without one). The parse-tool contracts live in
+tests/humanizer/test_parse_tools.py.
