@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Norm-tables contract suite (W1 1.22.0 + W2 1.23.0 + W3 1.24.0; issues #268 #269 #275 #276 #277).
+"""Norm-tables contract suite (W1 1.22.0 + W2 1.23.0 + W3 1.24.0; issues #268 #269 #272 #275 #276 #277).
 
 The derived-table law as a contract test over the shipped derived tables in
 ``humanizer/data/``:
