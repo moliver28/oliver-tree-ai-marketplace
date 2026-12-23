@@ -200,6 +200,12 @@ EDIT_READINGS = {
     "L10-13": ("less variety of vocabulary than the author's: vary the words", "more variety of vocabulary than the author's", "word choice"),
     "L10-14": ("the register position differs from the reference in one direction", "the register position differs from the reference in the other direction", "word choice"),
     "L10-15": ("no excess style word", "excess style words present: delete them or use the plain word", "machine patterns"),
+    "L10-21": ("less surprising words than the author's", "more surprising words than the author's: simplify the dense stretches", "word choice"),
+    "L10-22": ("a steadier information flow than the author's", "a more uneven information flow than the author's: even out the dense stretches", "structure"),
+    "L10-23": ("a more even information spread than the author's", "a less even information spread than the author's: move detail out of the dense stretches", "structure"),
+    "L10-24": ("the information flow falls toward the end", "the information flow rises toward the end: front-load the context", "structure"),
+    "L10-25": ("the surprisal peak sits earlier than the author's", "the surprisal peak sits later than the author's: check the closing for new information", "structure"),
+    "L10-26": ("a steadier surprisal curve than the author's", "a burstier surprisal curve than the author's: break the dense run", "structure"),
     "L11-1": ("no edit (closer than a typical own document)", "the function-word profile differs: look at the word rates that stand out", "word choice"),
     "L11-2": ("no edit (closer than a typical own document)", "the z-scored function-word profile differs in direction: look at the word rates that stand out", "word choice"),
     "L11-4": ("no edit (closer than a typical own document)", "the function-word distribution differs: look at the word rates that stand out", "word choice"),
@@ -217,7 +223,7 @@ SUPPRESS_TEXT = {
     "user": "needs %s words",
     "user_unavailable": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
     "emfd_unavailable": "needs the user-local eMFD table (run learn/emfd_derive.py on a fetched emfd_scoring.csv)",
-    "parse": "needs %s words and the opt-in parse extra (run learn/voice_deepsyntax.py or learn/voice_cohesion.py on this text)",
+    "parse": "needs %s words and an opt-in offline extra (run learn/voice_deepsyntax.py, learn/voice_cohesion.py or learn/voice_surprisal.py on this text)",
 }
 
 SIDE_FILE_REASON = {
@@ -944,7 +950,7 @@ def main(argv=None):
     argv = [a for a in argv if a != "--json"]
     parser = argparse.ArgumentParser(
         prog="voice_battery_report.py",
-        description="The on-demand gestalt report of the 109-row battery: one band per level "
+        description="The on-demand gestalt report of the 123-row battery: one band per level "
                     "plus the overall band, each row mapped to an edit class (advisory, never gates).")
     parser.add_argument("candidate", help="candidate file path, or '-' for stdin")
     parser.add_argument("--profile", default=None, help="learned/profile.json path (default: the plugin learned dir)")
