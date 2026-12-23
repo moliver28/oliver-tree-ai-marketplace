@@ -283,11 +283,10 @@ def _expand_paths(config: dict) -> dict:
 #: The interview-data ignore set when ``privacy.init_ignore`` is empty
 #: (issue 57): the default covers ALL interview data, the whole
 #: ``Resources/sessions/`` tree in the current workspace layout. This
-#: flips the shipped default of earlier
-#: releases, which ignored only the participant key and the raw
-#: transcripts. The participant-identity floor stays enforced by the
-#: ``init`` command's hardcoded gate arguments and is never replaceable
-#: by this section.
+#: flips the shipped default of earlier releases, which ignored only the
+#: participant key and the raw transcripts. The participant-identity
+#: floor stays enforced by the ``init`` command's hardcoded gate
+#: arguments and is never replaceable by this section.
 INIT_IGNORE_DEFAULT = ("Resources/sessions/",)
 
 

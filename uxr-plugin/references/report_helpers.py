@@ -721,9 +721,7 @@ def parse_arr_reply(text: str) -> dict[str, str]:
 
 
 def sessions_dir(workspace: Path) -> Path:
-    """The workspace's session folder: ``Resources/sessions/`` in the
-    current layout, with the pre-topology ``interviews/`` kept as a
-    legacy fallback so older workspaces keep working."""
+    """Session folder: ``Resources/sessions/``, legacy ``interviews/`` fallback."""
     sessions = workspace / "Resources" / "sessions"
     if sessions.is_dir():
         return sessions

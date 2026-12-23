@@ -2,6 +2,12 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.10.1] - 2026-12-23
+
+### Fixed
+- Legacy `interviews/` workspaces keep working end to end: `deck` and `report` phase 0 now accept the legacy summary location, and `debrief` step 4 gates and writes the legacy `interviews/` paths when the workspace has no `Resources/sessions/` folder (the config's legacy `gitignored_paths` entries keep them gated), matching the fallback the helpers already implement.
+- Trimmed: the duplicated `sessions_dir` docstring in `report_helpers.py`, and a comment rewrap in `config.py`.
+
 ## [0.10.0] - 2026-12-22
 
 ### Changed
