@@ -167,15 +167,60 @@ def load_fixture_pool(path):
         p = p / "manifest.json"
     if not p.is_file():
         raise SystemExit("fixture pool manifest not found: %s" % p)
-    obj = json.loads(p.read_text(encoding="utf-8"))
+    try:
+        obj = json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise SystemExit("fixture pool manifest is not valid JSON: %s: %s" % (p, exc))
+    if not isinstance(obj, dict):
+        raise SystemExit("fixture pool manifest must be a JSON object: %s" % p)
+    sv = obj.get("schema_version")
+    if type(sv) is not int or sv != 1:
+        raise SystemExit("fixture pool manifest %s: unsupported schema_version %r "
+                         "(expected 1)" % (p, sv))
+    raw_docs = obj.get("docs")
+    if not isinstance(raw_docs, list) or not raw_docs:
+        raise SystemExit("fixture pool manifest %s: docs must be a non-empty array" % p)
+    base = p.parent.resolve()
+    seen = set()
     docs = []
-    for rec in obj.get("docs") or []:
-        raw = (p.parent / rec["path"]).read_bytes()
+    for rec in raw_docs:
+        if not isinstance(rec, dict):
+            raise SystemExit("fixture pool manifest %s: doc record must be an object: %r"
+                             % (p, rec))
+        doc_id = rec.get("id")
+        if not isinstance(doc_id, str) or not doc_id:
+            raise SystemExit("fixture pool manifest %s: doc record missing non-empty "
+                             "string id: %r" % (p, doc_id))
+        if doc_id in seen:
+            raise SystemExit("fixture pool manifest %s: duplicate doc id %r" % (p, doc_id))
+        seen.add(doc_id)
+        side = rec.get("side")
+        if side not in ("human", "ai"):
+            raise SystemExit("fixture pool manifest %s: doc %r has invalid side %r "
+                             "(expected 'human' or 'ai')" % (p, doc_id, side))
+        rel = rec.get("path")
+        if not isinstance(rel, str) or not rel:
+            raise SystemExit("fixture pool manifest %s: doc %r missing path"
+                             % (p, doc_id))
+        target = (p.parent / rel).resolve()
+        try:
+            target.relative_to(base)
+        except ValueError:
+            raise SystemExit("fixture pool manifest %s: doc %r path %r resolves "
+                             "outside the manifest directory" % (p, doc_id, rel))
+        if not target.is_file():
+            raise SystemExit("fixture pool manifest %s: doc %r file not found: %s"
+                             % (p, doc_id, target))
+        raw = target.read_bytes()
         digest = hashlib.sha256(raw).hexdigest()
-        if digest != rec["sha256"]:
+        if digest != rec.get("sha256"):
             raise SystemExit("fixture sha256 mismatch for %s: manifest %s, file %s"
-                             % (rec["id"], rec["sha256"], digest))
-        docs.append(dict(rec, text=raw.decode("utf-8")))
+                             % (doc_id, rec.get("sha256"), digest))
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise SystemExit("fixture pool doc %s is not UTF-8: %s" % (doc_id, exc))
+        docs.append(dict(rec, text=text))
     return p, docs
 
 
@@ -266,7 +311,7 @@ def main(argv=None):
             "%.2f" % sep if sep is not None else "undefined (human rate 0)"))
         direction = None
         if pool is not None:
-            direction = None if delta is None else delta > 0
+            direction = None if delta is None else delta >= 0
             print("  direction check (AI mean above human mean, fire-above band) = %s"
                   % ("n/a" if direction is None else ("pass" if direction else "fail")))
         print("  promote = no: %s" % _reason(hk, len(hv), ak, len(av), hu, au,

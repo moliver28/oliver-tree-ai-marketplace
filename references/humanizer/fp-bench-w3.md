@@ -31,9 +31,11 @@ promotes only when (1) the human side clears the 10-doc margin floor (`hn <
 10` blocks the row), (2) the human Wilson-95 upper bound is at most 0.15, and
 (3) the AI-side Wilson-95 lower bound clears the human upper bound. The
 delta-direction check (separation read in one consistent direction) is part
-of the rule as the build brief describes it; the script does not evaluate it
-mechanically (the direction is reported from the raw medians), and with the
-human flag rate pinned at 0 the separation ratio is undefined on every row.
+of the rule as the build brief describes it; the default run reports the
+direction from the raw medians and does not evaluate it mechanically, while
+the pool run (`--fixture-pool`) evaluates it mechanically and a `fail`
+blocks promotion; with the human flag rate pinned at 0 the separation ratio
+is undefined on every row.
 
 Structural fact: the nearest-rank b99 threshold is the human maximum for n
 human docs below 100 (at n = 100 it is the 99th of 100 values, so at most one
@@ -261,8 +263,13 @@ against its recorded sha256. The three 10-13-word toy samples are dropped
 from this run's distributions; the shipped fixture file stays unchanged.
 Per-file provenance (source, license, fetch date, sha256) is printed by the
 run; the manifest format is documented in
-`references/humanizer/fixture-pool.md` and its real contents stay
-user-side.
+`references/humanizer/fixture-pool.md`. The manifest document contents and
+shas stay user-side; the real source URLs are committed in
+`fetch_fixture_pool.py` by design for reproducibility. Reruns are
+conservative: a target whose sha256 matches the manifest is skipped without
+network, a mismatched existing target aborts instead of overwriting, and a
+byte-identical synthetic rerun keeps its prior build dates (live refetch,
+upstream drift and cross-day rerun remain UNVERIFIED; offline tests only).
 
 Bench set in this run: 40 human docs (33,390 battery words) and 50 AI docs
 (5,100 battery words) - the shipped non-toy sets plus the pool. The

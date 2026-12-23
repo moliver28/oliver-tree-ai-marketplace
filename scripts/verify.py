@@ -153,6 +153,13 @@ Checks:
     full lane beside the parse-tools and surprisal spawns, each in its own
     learned-state dir, so a stale pin or a regression fails verify instead
     of hiding in a suite nobody runs.
+22. Fixture pool (issue #298): the contract suite
+    tests/humanizer/test_fixture_pool.py exits 0 offline: manifest and dir
+    forms load, sha mismatch aborts, schema_version / side / duplicate-id /
+    empty-docs / path-containment rejections are loud, unknown --only ids
+    are rejected loudly while known ids keep their semantics, conservative
+    reruns skip on matching sha without network and abort on mismatch, and
+    byte-identical synthetic reruns keep their prior build dates.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -1106,6 +1113,13 @@ if not FAST:
                    f"import, one token-key writer, model-free surprisal / UID / contour pins, digest-keyed "
                    f"cache with no text stored; present-extra path SKIPs without minicons or a local model): "
                    f"{_suite_tail(r_sur)}")
+                r_fp = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_fixture_pool.py")],
+                                      capture_output=True, text=True, env=_suite_env("fixture-pool"))
+                ck(r_fp.returncode == 0,
+                   f"fixture pool suite (issue #298: manifest + dir forms, sha-mismatch abort, schema/side/"
+                   f"dup-id/empty-docs/containment rejections, unknown --only rejection, conservative sha-skip "
+                   f"and mismatch-abort reruns, synthetic date preservation, offline): "
+                   f"{_suite_tail(r_fp)}")
                 # W4 fix pass (F1): the seven voice contract suites below used
                 # to run only by hand (and their gate.py sha pin had gone
                 # stale), so a regression could pass CI blind. Each spawns
