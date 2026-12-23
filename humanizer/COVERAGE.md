@@ -130,7 +130,7 @@ the pattern-16 and pattern-17 formatting families
 
 ## Battery families (4)
 
-The battery report carries 96 rows in full (90 per-text spec rows, 3 corpus
+The battery report carries 109 rows in full (103 per-text spec rows, 3 corpus
 rows, 3 method rows; the suite pins the total). Four battery families touch
 the coverage surface this contract tracks: the gate marker family, the
 family-35 budget row, and the two band-gated advisory method rows of wave
@@ -145,7 +145,7 @@ H-C.
 
 L10-18 and L10-20 stay contextual-only because both are band-gated advisory
 fields: absent learned bands mean no output and no fail line, so no
-mechanical rule can fire for them today. The battery's other 92 rows are
+mechanical rule can fire for them today. The battery's other 105 rows are
 report-only measures with their own spec pins in
 `tests/humanizer/test_voice_battery.py`; they measure, they never gate.
 
