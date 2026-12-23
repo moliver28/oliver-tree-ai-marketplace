@@ -130,7 +130,7 @@ the pattern-16 and pattern-17 formatting families
 
 ## Battery families (4)
 
-The battery report carries 109 rows in full (103 per-text spec rows, 3 corpus
+The battery report carries 117 rows in full (111 per-text spec rows, 3 corpus
 rows, 3 method rows; the suite pins the total). Four battery families touch
 the coverage surface this contract tracks: the gate marker family, the
 family-35 budget row, and the two band-gated advisory method rows of wave
@@ -413,3 +413,39 @@ document at all (no Gamache word appears in the human fixtures). Direction
 notes only: AI-side medians run higher on AoA (L2-13), valence and valence SD
 (L2-15, L2-16), arousal (L2-17), and lower on attribution-verb rate (L9-22);
 with n = 5 these directions are not margin-defensible and carry no promotion.
+
+## W3 opt-in parse tools and rows (1.24.0, W3; issues #271 #272)
+
+Two opt-in tools read the dependency parse offline (spaCy plus a model are
+user-side installs; the hot path stays stdlib-only and the gate imports
+nothing new). Both write their row values into the user-local parse table
+(`learned/parse-derived.json`, keyed by the sha256 of the battery tokens),
+which `learn/voice_battery.py` reads as report rows; absent file or absent
+key reads unavailable, never an error.
+
+- learn/voice_deepsyntax.py - rows L4-17 mean dependency distance, L4-18
+  dependency-tree depth, L4-19 clause-embedding depth (issue #271). spaCy
+  (MIT) and TextDescriptives (Apache-2.0) are dependencies, never vendored;
+  no TAASSC code or data is used (CC BY-NC-SA, excluded). The parse-tree
+  entropy stretch row is skipped on purpose (a second tree pass for a
+  report-only number).
+- learn/voice_cohesion.py - rows L5-11 entity-grid coherence index, L5-12
+  adjacent-sentence shared-entity adjacency, L5-13 referential density,
+  L5-14 ambiguous-pronoun rate (issue #272). Entity grid after Barzilay &
+  Lapata 2008 (Computational Linguistics 34(1):1-34), Centering Theory
+  after Grosz, Joshi & Weinstein 1995 and Poesio et al. 2004; the graph
+  math is stdlib dicts and sets (networkx not used). No TAACO code or data
+  (CC BY-NC-SA, excluded); no embedding cosine (LM tier, #270).
+- data/causal-lexicon-derived.json - our selection instantiating the causal
+  categories of Halliday & Hasan 1976, Sanders, Spooren & Noordman 1992,
+  Kintsch 1998, Trabasso & Sperry 1985, and Wolff 2003: 71 words (10 causal
+  connectives, 61 causative verb forms), sidecar
+  causal-lexicon-derived-LICENSE.txt. Battery row L5-15 causal-relation
+  density (stdlib token lookup, report-only). Contract pins in
+  tests/humanizer/test_norm_tables.py.
+
+All eight new rows are report-only (zero gate coupling, fail-open) and carry
+the same reading as W2: report-only rows do not bump the battery measure-set
+version (BATTERY_VERSION stays 1.3.0; #274 carries no rule for a bump and W1
+and W2 added rows without one). The parse-tool contracts live in
+tests/humanizer/test_parse_tools.py.
