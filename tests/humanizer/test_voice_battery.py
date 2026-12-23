@@ -8,11 +8,12 @@ Exit 0 = every contract gate green.
 
 The contract this file pins:
 
-1. Spec: the 103 per-text Tier A rows (the 79 rows of the 1.21 line plus the
+1. Spec: the 111 per-text Tier A rows (the 79 rows of the 1.21 line plus the
    W1 norm rows: 6 AoA/VAD, 4 Loughran-McDonald, 1 language style matching,
    plus the W2 rows: 4 RM, propositional density, LCM abstraction, Gamache
-   predominance, attribution verbs, 5 eMFD foundations);
-   the battery totals 109 rows with the 3 corpus-level report rows (L11-12
+   predominance, attribution verbs, 5 eMFD foundations, plus the W3 rows:
+   3 deep-syntax, 4 cohesion, causal-relation density);
+   the battery totals 117 rows with the 3 corpus-level report rows (L11-12
    MMD two-sample, L10-16 and L10-17 variability) and the 3 wave H-C method
    rows (L10-18 chunk-pair divergence, L10-19 aphorism shapes, L10-20
    compression profile), with the per-level counts, and every row carries a
@@ -57,7 +58,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent      # tests/humanizer/
 REPO_ROOT = HERE.parent.parent                     # the repository root
 PLUGIN_DIR = REPO_ROOT / "humanizer"               # humanizer/
-ALLOWED_IMPORTS = {"importlib", "json", "math", "os", "pathlib", "random", "re"}
+ALLOWED_IMPORTS = {"importlib", "json", "math", "os", "pathlib", "random", "re", "hashlib"}
 ALLOWED_IMPORTS_REPORT = {"argparse", "importlib", "json", "math", "os", "sys", "pathlib"}
 
 fails = []
@@ -83,14 +84,14 @@ core = load_module("voice_battery_core_contract", PLUGIN_DIR / "learn" / "voice_
 bvp = load_module("voice_profile_contract", PLUGIN_DIR / "learn" / "build_voice_profile.py")
 
 # 1. Spec pins -----------------------------------------------------------------
-PER_LEVEL = {"L1": 13, "L2": 21, "L3": 6, "L4": 12, "L5": 8, "L6": 1,
+PER_LEVEL = {"L1": 13, "L2": 21, "L3": 6, "L4": 15, "L5": 13, "L6": 1,
              "L7": 4, "L8": 2, "L9": 22, "L10": 7, "L11": 7}
 got_levels = {}
 for mid in vb.ALL_IDS:
     lv = vb.SPEC[mid][0]
     got_levels[lv] = got_levels.get(lv, 0) + 1
-ck(len(vb.ALL_IDS) == 103 and got_levels == PER_LEVEL,
-   "spec: the 103 Tier A rows (79 at the 1.21 line plus the W1 and W2 rows) with the per-level counts",
+ck(len(vb.ALL_IDS) == 111 and got_levels == PER_LEVEL,
+   "spec: the 111 Tier A rows (79 at the 1.21 line plus the W1, W2 and W3 rows) with the per-level counts",
    str(got_levels))
 ck(all(vb.SPEC[mid][2] in vb.UNIT_TEXT for mid in vb.ALL_IDS),
    "spec: every row carries a known unit")
@@ -541,10 +542,10 @@ full_rows = [vb.values(a, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled,
 cand_vals = vb.run(CAND_TEXT, ref=vb.ref_block(mean, sd, fw_pooled, reg, tri_pooled, 5), window=window)
 golden_payload = json.dumps({mid: (round(v, 6) if isinstance(v, float) else v)
                              for mid, v in sorted(cand_vals.items())}, sort_keys=True)
-GOLDEN_SHA = "185a1a8a75bf27cd3ab2971e48006ce29f1554e68f1fcaf0dabd6dcaca8362df"
+GOLDEN_SHA = "56ae040f42197a4ae061ef32f85faa46dc0f262423c0de8c40bf3ec52e12d3ec"
 got_sha = hashlib.sha256(golden_payload.encode("utf-8")).hexdigest()
 ck(got_sha == GOLDEN_SHA,
-   "goldens: the candidate battery row pins its SHA-256 (103 rounded values, Python 3.11.15 run)",
+   "goldens: the candidate battery row pins its SHA-256 (111 rounded values, Python 3.11.15 run)",
    got_sha)
 ck(abs(cand_vals["L4-1"] - 11.010870) < 1.0e-6 and abs(cand_vals["L11-4"] - 0.511455) < 1.0e-6,
    "goldens: named floats (mean sentence length 11.010870, Jensen-Shannon 0.511455)",
@@ -737,6 +738,60 @@ for name, path, allowed in (
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".")[0])
     ck(imported <= allowed, f"stdlib-only: {name} imports stay in the pinned set", str(sorted(imported)))
+
+# 10. Opt-in parse rows and the causal-relation row (W3, issues #271 #272) -------
+LONG_TEXT = " ".join(["The team reads the plan and ships the change."] * 40)
+CAUSAL_TEXT = LONG_TEXT + " The delay happened because the build failed."
+long_toks = vb.scan(LONG_TEXT)["tokens"]
+causal_toks = vb.scan(CAUSAL_TEXT)["tokens"]
+base_vals = vb.values(vb.scan(LONG_TEXT))
+ck(all(base_vals[mid] is None for mid in
+       ("L4-17", "L4-18", "L4-19", "L5-11", "L5-12", "L5-13", "L5-14")),
+   "parse rows: absent parse table -> every parse row reads None (unavailable, never 0.0)")
+ck(base_vals["L5-15"] == 0.0,
+   "causal row: a text with no causal token reads 0.0 (the table ships, the count is 0)")
+causal_vals = vb.values(vb.scan(CAUSAL_TEXT))
+n_causal = sum(1 for w in causal_toks if w in vb.causal_lexicon())
+ck(vb.causal_lexicon() is not None and "because" in vb.causal_lexicon()
+   and n_causal == 1
+   and abs(causal_vals["L5-15"] - 1000.0 * n_causal / len(causal_toks)) < 1.0e-9,
+   "causal row: causal-relation density = causal tokens per 1,000 words from the shipped lexicon",
+   str(causal_vals["L5-15"]))
+key = vb.token_key(long_toks)
+ck(key == vb.token_key(list(long_toks)) and key != vb.token_key(causal_toks),
+   "parse rows: the token key is stable and text-specific")
+with tempfile.TemporaryDirectory() as td:
+    saved_env = os.environ.get("VOICE_LEARNED_DIR")
+    os.environ["VOICE_LEARNED_DIR"] = td
+    try:
+        fake = {"rows": {key: {"L4-17": 2.5, "L4-18": 6.0, "L4-19": 2.0,
+                               "L5-11": 0.75, "L5-12": 0.5, "L5-13": 1.25,
+                               "L5-14": 3.5}}}
+        (pathlib.Path(td) / "parse-derived.json").write_text(
+            json.dumps(fake), encoding="utf-8")
+        lit = vb.values(vb.scan(LONG_TEXT))
+        ck(lit["L4-17"] == 2.5 and lit["L4-18"] == 6.0 and lit["L4-19"] == 2.0
+           and lit["L5-11"] == 0.75 and lit["L5-12"] == 0.5 and lit["L5-13"] == 1.25
+           and lit["L5-14"] == 3.5,
+           "parse rows: a stored entry lights exactly its seven rows",
+           str({m: lit[m] for m in ("L4-17", "L5-11")}))
+        ck(vb.values(vb.scan(CAUSAL_TEXT))["L4-17"] is None,
+           "parse rows: another text does not inherit the entry (key match only)")
+        vb.write_parse_rows(causal_toks, {"L4-17": 1.0})
+        obj = json.loads((pathlib.Path(td) / "parse-derived.json").read_text(encoding="utf-8"))
+        ck(set(obj["rows"]) == {key, vb.token_key(causal_toks)}
+           and obj["rows"][key]["L4-18"] == 6.0,
+           "parse rows: write merges by key and keeps other entries")
+        for i in range(vb.PARSE_TABLE_CAP + 5):
+            vb.write_parse_rows(["filler%d" % i], {"L4-17": float(i)})
+        obj = json.loads((pathlib.Path(td) / "parse-derived.json").read_text(encoding="utf-8"))
+        ck(len(obj["rows"]) == vb.PARSE_TABLE_CAP,
+           "parse rows: the table stays bounded to the cap", str(len(obj["rows"])))
+    finally:
+        if saved_env is None:
+            os.environ.pop("VOICE_LEARNED_DIR", None)
+        else:
+            os.environ["VOICE_LEARNED_DIR"] = saved_env
 
 print(f"\nvoice_battery contract: {len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

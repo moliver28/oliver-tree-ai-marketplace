@@ -20,7 +20,7 @@ hooks:
   serve: hooks/serve.py (issue #250: the persistent-process gate, loopback NDJSON, one request = one scan row + verdict; adapter tries it first, one-shot fallback; owner-started, never self-spawned)
 learn:
   onboard: learn/VOICE_ONBOARDING.template.md
-  tools: [learn/build_voice_profile.py, learn/calibrate.py, learn/distill_phrases.py, learn/voice_vector_build.py, learn/train_voice_classifier.py, learn/edit_learning.py, learn/acceptance_check.py, learn/voice_fit.py, learn/voice_battery_report.py, learn/voice_setup.py, learn/regenerate.py, learn/contextual_notes.py, learn/voice_brief.py, learn/repair_rank.py, learn/voice_retrieval.py, learn/voice_rerank.py, learn/voice_store.py, learn/voice_steer.py, learn/voice_adapter.py, learn/voice_decode.py, learn/voice_authorship.py, learn/voice_rule.py, learn/lm_derive.py, learn/emfd_derive.py]
+  tools: [learn/build_voice_profile.py, learn/calibrate.py, learn/distill_phrases.py, learn/voice_vector_build.py, learn/train_voice_classifier.py, learn/edit_learning.py, learn/acceptance_check.py, learn/voice_fit.py, learn/voice_battery_report.py, learn/voice_setup.py, learn/regenerate.py, learn/contextual_notes.py, learn/voice_brief.py, learn/repair_rank.py, learn/voice_retrieval.py, learn/voice_rerank.py, learn/voice_store.py, learn/voice_steer.py, learn/voice_adapter.py, learn/voice_decode.py, learn/voice_authorship.py, learn/voice_rule.py, learn/lm_derive.py, learn/emfd_derive.py, learn/voice_deepsyntax.py, learn/voice_cohesion.py]
   libraries: [learn/voice_battery.py, learn/voice_battery_core.py, learn/pdf_text.py, hooks/gate_measures.py, hooks/style_embed.py, "data/ (shipped derived tables + lexicon, see data/PROVENANCE.md)"]
   procedure: learn/LEARN-VOICE.md
 surfaces:

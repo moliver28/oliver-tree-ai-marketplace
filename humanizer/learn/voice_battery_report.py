@@ -148,6 +148,9 @@ EDIT_READINGS = {
     "L4-10": ("fewer passive markers than the author", "more passive markers than the author: name the actor as the subject", "sentence length"),
     "L4-11": ("fewer copula forms than the author", "more of them than the author: use a full verb", "word choice"),
     "L4-16": ("fewer words of stance than the author", "more words of certainty than the author: state the fact", "tone"),
+    "L4-17": ("shorter dependency links than the author", "longer dependency links than the author: restructure the nested clause", "structure"),
+    "L4-18": ("a shallower tree than the author", "a deeper tree than the author: split the nested clause", "structure"),
+    "L4-19": ("fewer embedded clauses than the author", "more embedded clauses than the author: split the chain", "structure"),
     "L5-1": ("fewer connectives than the author", "more connectives than the author: remove some or start a new sentence", "links"),
     "L5-2": ("fewer additive connectives than the author", "more connectives than the author: remove some or start a new sentence", "links"),
     "L5-3": ("fewer adversative connectives than the author", "more connectives than the author: remove some or start a new sentence", "links"),
@@ -156,6 +159,11 @@ EDIT_READINGS = {
     "L5-6": ("sentences share fewer words than the author's: repeat a key word or name the topic", "sentences share more words than the author's: replace a repeated word", "links"),
     "L5-9": ("fewer pronouns than the author", "more pronouns than the author: remove some or start a new sentence", "links"),
     "L5-10": ("fewer multiword connectives than the author", "more connectives than the author: remove some or start a new sentence", "links"),
+    "L5-11": ("a weaker entity chain than the author", "a stronger entity chain than the author", "structure"),
+    "L5-12": ("fewer shared entities between sentences than the author", "more repeated entities between sentences than the author: vary the referent", "links"),
+    "L5-13": ("sparser reference than the author", "denser reference than the author: name the referent", "structure"),
+    "L5-14": ("fewer ambiguous pronouns than the author", "more ambiguous pronouns than the author: name the antecedent", "structure"),
+    "L5-15": ("fewer causal links than the author", "more causal links than the author: let the order carry the link", "links"),
     "L6-11": ("fewer marked sentences (question, exclamation, ellipsis, negation) than the author", "more of this tone: remove some", "tone"),
     "L7-1": ("the register sits more informational than the author's", "the register sits more involved than the author's: add the words of that side (pronouns and verbs, or nouns)", "word choice"),
     "L7-2": ("the register sits more expository than the author's", "the register sits more narrative than the author's", "word choice"),
@@ -209,6 +217,7 @@ SUPPRESS_TEXT = {
     "user": "needs %s words",
     "user_unavailable": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
     "emfd_unavailable": "needs the user-local eMFD table (run learn/emfd_derive.py on a fetched emfd_scoring.csv)",
+    "parse": "needs %s words and the opt-in parse extra (run learn/voice_deepsyntax.py or learn/voice_cohesion.py on this text)",
 }
 
 SIDE_FILE_REASON = {
@@ -232,6 +241,8 @@ def _suppress_reason(mk, mv, mid=None):
         if vb.emfd_table() is None:
             return SUPPRESS_TEXT["emfd_unavailable"]
         return SUPPRESS_TEXT["w"] % format(mv, ",")
+    if mk == "parse":
+        return SUPPRESS_TEXT["parse"] % format(mv, ",")
     return SUPPRESS_TEXT.get(mk, "needs more text")
 
 
