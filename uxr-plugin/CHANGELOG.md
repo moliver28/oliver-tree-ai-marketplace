@@ -2,6 +2,11 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.10.2] - 2026-12-22
+
+### Fixed
+- selftest writes sandboxed to temp dirs; smoke no longer mutates the tree (issue #289)
+
 ## [0.10.1] - 2026-12-23
 
 ### Fixed
