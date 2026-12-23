@@ -36,7 +36,7 @@ TABLES = {
         "value_arrays": ("ratings",),
         "range": (1.0, 25.0),
         "doi": "10.3758/s13428-012-0210-4",
-        "pin": "7d073aba39b8a5bb1a749be94fd784a9db8f6d024d5f52368d1900524470a764",
+        "pin": "fc9b8a93749a4eb4b9d64952ab60af50e9cc426bc61fa4acc69f70324f802179",
     },
     "vad-derived.json": {
         "count": 13802,
@@ -85,8 +85,10 @@ def main():
         ck(want["doi"] in prov_text, f"{name}: provenance names the source doi")
         ck(re.search(r"(?i)license", prov_text) is not None,
            f"{name}: provenance carries a license line")
-        ck(want["pin"] and ("sha256" in prov_text.lower()),
-           f"{name}: provenance records the source file sha256")
+        ck(re.search(r"(?i)sha256.{0,8}[0-9a-f]{64}", prov_text) is not None,
+           f"{name}: provenance records a full 64-hex source file sha256")
+        ck(re.search(r"(?i)\brows:.*" + str(want["count"]), prov_text) is not None,
+           f"{name}: provenance carries a Rows chain that reconciles to the shipped count")
         ck(re.search(r"\d{4}-\d{2}-\d{2}", prov_text) is not None,
            f"{name}: provenance records the derivation date")
         words = obj.get("words")
@@ -118,8 +120,11 @@ def main():
         if (LEARN / "lm-LICENSE.txt").is_file() else ""
     ck("Loughran" in lic_text and "2011" in lic_text,
        "lm: the notice cites Loughran-McDonald (2011) and the academic-research terms")
-    stray = sorted(p.name for p in DATA.glob("lm*")) + sorted(p.name for p in LEARN.glob("lm-derived*"))
-    ck(not stray, "lm: no LM word list or derived table anywhere in the payload", str(stray))
+    human = DATA.parent
+    stray = sorted(p.name for p in DATA.glob("lm*")) \
+        + sorted(str(p.relative_to(human)) for p in human.rglob("*.csv")) \
+        + sorted(str(p.relative_to(human)) for p in human.rglob("lm-derived*"))
+    ck(not stray, "lm: no LM word list, derived table, or raw CSV anywhere in the payload", str(stray))
 
     print(f"\nnorm tables contract: {len(fails)} failure(s)")
     return 1 if fails else 0

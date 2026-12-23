@@ -153,7 +153,7 @@ def check(path):
         print("lm csv check: FAIL  " + "; ".join(problems), file=sys.stderr)
         return 2
     print("lm csv check: OK  %d data rows, %d word rows, sha256 %s"
-          % (len(rows), seen, sha256_file(path)[:16]))
+          % (len(rows), seen, sha256_file(path)))
     print("  category columns: " + ", ".join(
         "%s (%d words)" % (cat, len(words.get(cat, []))) for cat, _n in CATEGORY_COLUMNS))
     if missing:
@@ -196,11 +196,12 @@ def main(argv=None):
               "Litigious, Constraining, Strong_Modal/Weak_Modal); run with --check",
               file=sys.stderr)
         return 2
+    digest = sha256_file(args.csv)
     words, seen, unparsed = derive(hmap, rows)
     prov = [
         "Loughran-McDonald category table - user-local derived file (never committed)",
         "Source: %s sha256 %s (%d data rows, %d word rows)"
-        % (os.path.basename(args.csv), sha256_file(args.csv), len(rows), seen),
+        % (os.path.basename(args.csv), digest, len(rows), seen),
         "Derived by learn/lm_derive.py: a word joins a category when its column value is above 0;",
         "negative values are removal flags and never count.",
         "Citation: Loughran, T., & McDonald, B. (2011). When is a liability not a liability?",
@@ -216,8 +217,9 @@ def main(argv=None):
     for cat, _names in CATEGORY_COLUMNS:
         obj[cat] = words.get(cat, [])
     write_json(args.out, obj)
-    print("lm_derive: wrote %s  %s" % (
-        args.out, ", ".join("%s %d" % (cat, len(obj[cat])) for cat, _n in CATEGORY_COLUMNS)))
+    print("lm_derive: wrote %s  source sha256 %s  %s" % (
+        args.out, digest,
+        ", ".join("%s %d" % (cat, len(obj[cat])) for cat, _n in CATEGORY_COLUMNS)))
     return 0
 
 

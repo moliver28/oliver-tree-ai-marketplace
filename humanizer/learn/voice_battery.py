@@ -1198,7 +1198,7 @@ def scan(text, phrases=True, tri=False):
 
 
 def values(a, ref=None, window=None):
-    """All 79 measure values from one shared pass. Below its minimum a
+    """All 90 measure values from one shared pass. Below its minimum a
     measure reads None. ref carries the pooled reference rows for the L11
     distances, the register stats for L10-14, the per-document rate rows and
     the PCA and Cholesky blocks for the reference-derived axes."""
@@ -1517,7 +1517,11 @@ def values(a, ref=None, window=None):
                 out[mid] = _per(sum(1 for w in toks if w in words), n, 1000.0)
     # L11 LSM row: the existing function-word counts against the reference.
     if want("L11-13"):
-        out["L11-13"] = lsm_synchrony(a["fwc"], n, ref.get("fw_mean"))
+        fwm = ref.get("fw_mean")
+        if fwm is not None and not isinstance(fwm, dict):
+            # L11-2 still accepts the positional list shape; normalize it here.
+            fwm = dict(zip(FUNCTION_WORDS, fwm))
+        out["L11-13"] = lsm_synchrony(a["fwc"], n, fwm)
     return out
 
 

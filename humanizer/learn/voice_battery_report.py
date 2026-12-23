@@ -193,7 +193,8 @@ SUPPRESS_TEXT = {
     "wc10": "needs 2,000 words or 10 counts", "pairs": "needs 10 sentence pairs",
     "win": "needs windows of the reference length", "docs": "needs 5 reference documents",
     "ref": "needs a reference and %s words",
-    "user": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
+    "user": "needs %s words",
+    "user_unavailable": "needs the user-local LM table (run learn/lm_derive.py on a fetched SRAF CSV)",
 }
 
 SIDE_FILE_REASON = {
@@ -209,6 +210,10 @@ def _suppress_reason(mk, mv, mid=None):
         return SUPPRESS_TEXT[mk] % format(mv, ",")
     if mk == "ref":
         return SUPPRESS_TEXT["ref"] % format(mv, ",")
+    if mk == "user":
+        if vb.lm_table() is None:
+            return SUPPRESS_TEXT["user_unavailable"]
+        return SUPPRESS_TEXT["user"] % format(mv, ",")
     return SUPPRESS_TEXT.get(mk, "needs more text")
 
 
