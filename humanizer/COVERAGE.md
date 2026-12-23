@@ -130,7 +130,7 @@ the pattern-16 and pattern-17 formatting families
 
 ## Battery families (4)
 
-The battery report carries 85 rows in full (79 per-text spec rows, 3 corpus
+The battery report carries 96 rows in full (90 per-text spec rows, 3 corpus
 rows, 3 method rows; the suite pins the total). Four battery families touch
 the coverage surface this contract tracks: the gate marker family, the
 family-35 budget row, and the two band-gated advisory method rows of wave
@@ -145,7 +145,7 @@ H-C.
 
 L10-18 and L10-20 stay contextual-only because both are band-gated advisory
 fields: absent learned bands mean no output and no fail line, so no
-mechanical rule can fire for them today. The battery's other 81 rows are
+mechanical rule can fire for them today. The battery's other 92 rows are
 report-only measures with their own spec pins in
 `tests/humanizer/test_voice_battery.py`; they measure, they never gate.
 
@@ -284,3 +284,34 @@ path never reads them (zero gate-path cost).
   (17,877 words) vs 233,578 corpus unique words; coverage 0.0575 (the
   full-corpus pass supersedes the wave-2 20% sample; both recorded);
   capped top-50 word->count rows (Brysbaert-derived-table shape).
+
+## Psycholinguistic norm tables and rows (1.22.0, W1; issues #268 #276)
+
+Two derived norm tables land under `data/` (owner ruling D1, 2026-12-20,
+issue #268), each with a LICENSE sidecar:
+
+- aoa-derived.json - 31,105 words, mean age of acquisition in years.
+  Kuperman, Stadthagen-Gonzalez & Brysbaert 2012, Behavior Research
+  Methods 44:978-990 (doi 10.3758/s13428-012-0210-4). Sidecar
+  aoa-derived-LICENSE.txt.
+- vad-derived.json - 13,802 words, mean valence, arousal, and dominance on
+  the 1-9 scale (parallel arrays). Warriner, Kuperman & Brysbaert 2013,
+  Behavior Research Methods 45:1191-1207 (doi 10.3758/s13428-012-0314-x).
+  Sidecar vad-derived-LICENSE.txt.
+
+The battery rows are report-only (zero gate coupling): L2-13 mean AoA,
+L2-14 late-acquired word share (the cut is the table's upper quartile,
+13.2 years, computed against the table, never a guessed threshold), L2-15
+mean valence, L2-16 valence SD, L2-17 mean arousal, L2-18 mean dominance,
+and L11-13 language style matching (nine style groups over the existing
+60 function words; no new data). A row with no in-table token reads None,
+never a seeded 0.0. The contract suite is
+tests/humanizer/test_norm_tables.py (byte pins, counts, ranges, provenance).
+
+The Loughran-McDonald list never ships (owner ruling D4, 2026-12-20,
+issue #276): learn/lm_derive.py derives a user-local category table
+(uncertainty, litigious, constraining, modal) from a user-fetched SRAF CSV,
+and --check validates that CSV without writing. learn/lm-LICENSE.txt carries
+the academic-research terms and the Loughran & McDonald 2011 citation.
+Battery rows L9-17 to L9-20 read the derived table when it exists; absent,
+they read unavailable with the defined note, never an error.

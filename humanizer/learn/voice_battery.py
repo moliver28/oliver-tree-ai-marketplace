@@ -5,7 +5,7 @@ One shared pass over a text produces every measure of the battery map
 (.zcode/agent-tasks/humanizer-measures-map.out.md, section 3a, plus the five
 rows the methodologist's re-tier pass added: L2-5, L7-6, L10-15, L11-2,
 L11-11). The rows are
-the spec: 79 measures in the levels L1 to L11, each with a source paper of
+the spec: 90 measures in the levels L1 to L11, each with a source paper of
 status "read in full" and a resource class R0 or R1 (closed lists, 5.6 KB in
 all). No packages, corpora, models, or VADER-derived data ship. Standard
 library only.
@@ -59,8 +59,10 @@ Shape measures (medians, ratios, spreads, distances) carry no floor and say
 so in the length note.
 """
 import importlib.util
+import json
 import math
 import os
+import pathlib
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))          # humanizer/learn/
@@ -294,6 +296,12 @@ SPEC = {
     "L2-10": ("L2", "lexical density", "share01", "w", 300, "share_t", None),
     "L2-11": ("L2", "vague intensifier rate", "per100w", "w", 500, "rate100w", None),
     "L2-12": ("L2", "digit share", "per100w", "w", 300, "rate100w", None),
+    "L2-13": ("L2", "mean age of acquisition", "aoa", "w", 300, "none", None),
+    "L2-14": ("L2", "late-acquired word share (above the table's upper quartile)", "share01", "w", 300, "share_t", None),
+    "L2-15": ("L2", "mean valence", "rating", "w", 300, "none", None),
+    "L2-16": ("L2", "valence SD", "rating", "w", 300, "none", None),
+    "L2-17": ("L2", "mean arousal", "rating", "w", 300, "none", None),
+    "L2-18": ("L2", "mean dominance", "rating", "w", 300, "none", None),
     "L3-1": ("L3", "nominalization rate", "per1000w", "w", 500, "rate1000w", None),
     "L3-2": ("L3", "adjective-suffix rate", "per1000w", "w", 500, "rate1000w", None),
     "L3-3": ("L3", "adverb in -ly rate", "per1000w", "w", 500, "rate1000w", None),
@@ -338,6 +346,10 @@ SPEC = {
     "L9-11": ("L9", "politeness markers", "per1000w", "w", 2000, "rate1000w", None),
     "L9-12": ("L9", "indirect requests", "per1000w", "w", 2000, "rate1000w", None),
     "L9-16": ("L9", "direct starts per 100 sentences", "per100s", "s", 20, "rate100s", None),
+    "L9-17": ("L9", "LM uncertainty rate", "per1000w", "user", 500, "rate1000w", None),
+    "L9-18": ("L9", "LM litigious rate", "per1000w", "user", 500, "rate1000w", None),
+    "L9-19": ("L9", "LM constraining rate", "per1000w", "user", 500, "rate1000w", None),
+    "L9-20": ("L9", "LM modal rate", "per1000w", "user", 500, "rate1000w", None),
     "L10-1": ("L10", "marker-word rate", "per1000w", "w", 1000, "rate1000w", None),
     "L10-2": ("L10", "banned words and phrases", "per1000s", "w", 2000, "rate1000s", None),
     "L10-9": ("L10", "noun-heavy marker", "ratio", "w", 500, "none", None),
@@ -351,6 +363,7 @@ SPEC = {
     "L11-5": ("L11", "Kullback-Leibler divergence", "kl", "ref", 500, "none", None),
     "L11-8": ("L11", "character 3-gram distance", "cosdist", "ref", 500, "none", None),
     "L11-11": ("L11", "full-covariance Delta", "mahal", "ref", 500, "none", None),
+    "L11-13": ("L11", "language style matching", "share01", "ref", 500, "share_t", None),
 }
 ALL_IDS = tuple(SPEC)                       # definition order = map order
 LEVELS = ("L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11")
@@ -366,7 +379,7 @@ UNIT_TEXT = {
     "ratio": "ratio", "score100w": "score per 100 words", "score1000w": "score per 1,000 words",
     "slen": "words", "words": "words", "spread": "spread", "zmean": "mean z", "score": "score",
     "delta": "delta", "jsd": "distance", "kl": "divergence", "cosdist": "distance",
-    "mahal": "distance",
+    "mahal": "distance", "aoa": "years", "rating": "rating (1 to 9)",
 }
 
 # MATTR window (Kendro et al. 2025, Method section: window 50). The map
@@ -474,6 +487,123 @@ def floor_variance(unit, mean, n_words, n_sents, quotes=0):
 
 def _per(x, n, scale):
     return x * scale / n if n else 0.0
+
+
+# ---- shipped norm tables and the user-local LM table (W1, 1.22.0) ----
+# The AoA and VAD tables ship as derived JSON under data/ (owner ruling D1,
+# issue #268, 2026-12-20; _provenance and LICENSE sidecar per table). The
+# Loughran-McDonald word list never ships: the user fetches the SRAF CSV and
+# runs learn/lm_derive.py, which writes a category table under the learned
+# directory. Every loader here is lazy and fail-open: an absent table makes
+# its rows read None (unavailable), never an error.
+NORM_TABLE_FILES = {"aoa": "aoa-derived.json", "vad": "vad-derived.json"}
+_NORM_CACHE = {}
+LM_CATEGORIES = ("uncertainty", "litigious", "constraining", "modal")
+LM_TABLE_FILE = "lm-derived.json"
+_LM_CACHE = {"key": None, "table": None}
+
+
+def _data(name):
+    return os.path.join(HERE, "..", "data", name)
+
+
+def norm_table(name):
+    """One shipped norm table as a lookup dict, lazy and cached. aoa maps
+    word -> AoA years; vad maps word -> (valence, arousal, dominance).
+    Returns None when the file is absent or unreadable (fail-open)."""
+    if name in _NORM_CACHE:
+        return _NORM_CACHE[name]
+    tbl = None
+    try:
+        with pathlib.Path(_data(NORM_TABLE_FILES[name])).open(encoding="utf-8") as fh:
+            obj = json.load(fh)
+        if name == "aoa":
+            tbl = dict(zip(obj["words"], obj["ratings"]))
+        else:
+            tbl = dict(zip(obj["words"], zip(obj["valence"], obj["arousal"],
+                                            obj["dominance"])))
+    except (OSError, ValueError, KeyError, TypeError):
+        tbl = None
+    _NORM_CACHE[name] = tbl
+    return tbl
+
+
+def aoa_late_cut():
+    """The late-acquired cut of L2-14, computed against the shipped table
+    (upper quartile, nearest-rank like L4-3), never a guessed constant.
+    None without the table."""
+    tbl = norm_table("aoa")
+    if not tbl:
+        return None
+    if "aoa_cut" not in _NORM_CACHE:
+        vals = sorted(tbl.values())
+        _NORM_CACHE["aoa_cut"] = vals[max(0, math.ceil(0.75 * len(vals)) - 1)]
+    return _NORM_CACHE["aoa_cut"]
+
+
+def learned_dir():
+    """The learned-state directory (env override first, the plugin default
+    second), resolved at call time so tests and users can point it."""
+    return os.environ.get("VOICE_LEARNED_DIR") or os.path.join(HERE, "..", "learned")
+
+
+def lm_table():
+    """The user-local LM category table written by learn/lm_derive.py, or
+    None. Keyed by (path, mtime, size) so a fresh derivation is picked up in
+    the same process. Absent reads None: the LM rows read unavailable, never
+    an error."""
+    path = os.path.join(learned_dir(), LM_TABLE_FILE)
+    try:
+        st = os.stat(path)
+    except OSError:
+        _LM_CACHE["key"] = None
+        _LM_CACHE["table"] = None
+        return None
+    key = (path, st.st_mtime, st.st_size)
+    if _LM_CACHE["key"] != key:
+        tbl = None
+        try:
+            with pathlib.Path(path).open(encoding="utf-8") as fh:
+                obj = json.load(fh)
+            tbl = {c: frozenset(obj.get(c) or ()) for c in LM_CATEGORIES}
+        except (OSError, ValueError, TypeError):
+            tbl = None
+        _LM_CACHE["key"] = key
+        _LM_CACHE["table"] = tbl
+    return _LM_CACHE["table"]
+
+
+# Language style matching (LSM) reuses the existing L11 function-word counts:
+# the 60 shipped function words grouped into nine style categories (our
+# grouping, no new data). Per group the two rates give 1 - |a - b| / (a + b)
+# (Ireland & Pennebaker 2010); the row is the mean over the groups, 0 to 1.
+LSM_GROUPS = (
+    ("articles", "the a an"),
+    ("prepositions", "of to in for on with at by from up about out"),
+    ("first person", "i we"),
+    ("second person", "you your"),
+    ("third person", "it he his they this that their she them these which what there"),
+    ("conjunctions", "and or as but if when then so"),
+    ("auxiliaries", "is was are were be have had can will do"),
+    ("quantifiers", "one all many other each"),
+    ("remainder", "word said use how not"),
+)
+
+
+def lsm_synchrony(fwc, n, fw_mean):
+    """LSM over the existing function-word counts: candidate rates per 1,000
+    words against the reference pool's mean rates, per group, mean of the
+    per-group matches. None without counts or a reference."""
+    if not n or not fw_mean:
+        return None
+    vals = []
+    for _name, words in LSM_GROUPS:
+        ws = words.split()
+        a = sum(fwc.get(w, 0) for w in ws) * 1000.0 / n
+        b = sum(fw_mean.get(w, 0.0) for w in ws)
+        if a + b > 0:
+            vals.append(1.0 - abs(a - b) / (a + b))
+    return sample_mean(vals) if vals else None
 
 
 def _mtld(toks, ttr=0.72):
@@ -1107,6 +1237,8 @@ def values(a, ref=None, window=None):
             return int(ref.get("docs", 0)) < mv
         if mk == "ref":
             return n < mv or not ref
+        if mk == "user":
+            return n < mv or lm_table() is None
         return False
 
     out = {}
@@ -1343,6 +1475,49 @@ def values(a, ref=None, window=None):
     tri_pooled = ref.get("tri_pooled")
     if want("L11-8"):
         out["L11-8"] = _cos_dist(a["tri"], tri_pooled) if (tri_pooled and a["tri"]) else None
+    # L2 psycholinguistic norm rows (shipped AoA and VAD derived tables). A
+    # row with no in-table token reads None, never a seeded 0.0.
+    toks = a["tokens"]
+    aoa = norm_table("aoa")
+    if aoa and (want("L2-13") or want("L2-14")):
+        av = [aoa[w] for w in toks if w in aoa]
+        if av:
+            if want("L2-13"):
+                out["L2-13"] = sample_mean(av)
+            cut = aoa_late_cut()
+            if want("L2-14") and cut is not None:
+                out["L2-14"] = sum(1 for v in av if v > cut) / float(len(av))
+        else:
+            if want("L2-13"):
+                out["L2-13"] = None
+            if want("L2-14"):
+                out["L2-14"] = None
+    vad = norm_table("vad")
+    if vad and any(want(mid) for mid in ("L2-15", "L2-16", "L2-17", "L2-18")):
+        vv = [vad[w] for w in toks if w in vad]
+        if vv:
+            if want("L2-15"):
+                out["L2-15"] = sample_mean([t[0] for t in vv])
+            if want("L2-16"):
+                out["L2-16"] = sample_sd([t[0] for t in vv])
+            if want("L2-17"):
+                out["L2-17"] = sample_mean([t[1] for t in vv])
+            if want("L2-18"):
+                out["L2-18"] = sample_mean([t[2] for t in vv])
+        else:
+            for mid in ("L2-15", "L2-16", "L2-17", "L2-18"):
+                if want(mid):
+                    out[mid] = None
+    # L9 LM category rows: only when the user-local derived table exists
+    lm = lm_table()
+    if lm is not None:
+        for mid, cat in zip(("L9-17", "L9-18", "L9-19", "L9-20"), LM_CATEGORIES):
+            if want(mid):
+                words = lm.get(cat) or frozenset()
+                out[mid] = _per(sum(1 for w in toks if w in words), n, 1000.0)
+    # L11 LSM row: the existing function-word counts against the reference.
+    if want("L11-13"):
+        out["L11-13"] = lsm_synchrony(a["fwc"], n, ref.get("fw_mean"))
     return out
 
 

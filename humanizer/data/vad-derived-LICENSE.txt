@@ -1,0 +1,24 @@
+Valence, arousal, dominance (VAD) norms: license and attribution
+================================================================
+
+The shipped file vad-derived.json is a derived table of the affective norms
+published by:
+
+  Warriner, A. B., Kuperman, V., & Brysbaert, M. (2013).
+  Norms of valence, arousal, and dominance for 13,915 English lemmas.
+  Behavior Research Methods, 45, 1191-1207.
+  doi: 10.3758/s13428-012-0314-x
+
+The source is the journal's own supplementary file BRM-emot-submit.csv
+(static-content.springer.com, MediaObjects 13428_2012_314_MOESM1_ESM.zip).
+
+Terms: no explicit reuse license was located on the supplement. Reuse as
+this derived table was approved by owner ruling D1 (issue #268, 2026-12-20).
+The table ships for research-grade measurement only. Cite the source paper
+in any work that uses the norms. Do not resell the table.
+
+What ships: mean valence, arousal, and dominance ratings on the 1-9 scale,
+two decimals, for 13,802 single words (multi-word entries dropped; ten
+duplicate word strings averaged).
+What does not ship: the raw source file. It stays in the development scratch
+store and is identified by its sha256 in the _provenance block of the table.

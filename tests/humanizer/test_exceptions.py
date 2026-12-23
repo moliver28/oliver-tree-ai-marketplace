@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory() as td:
     r = run_gate(tdp, None, path=f)
     ck(r.returncode == 0 and r.stdout.strip()
        == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.21.0", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.22.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}, '
            '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
@@ -339,7 +339,7 @@ with tempfile.TemporaryDirectory() as td:
         r_c = run_gate(tdp, cfg, path=f2)
         ck(r_c.returncode == 0 and r_c.stdout.strip()
            == '{"status": "pass", "surface": "public", "tokens_to_model": 0, '
-           '"instrument": {"ruleset_version": "1.21.0", "battery_version": "1.3.0", '
+           '"instrument": {"ruleset_version": "1.22.0", "battery_version": "1.3.0", '
            '"learned_digests": "none", "surface": "public", "situation": "public", '
            '"profile": "public"}, '
            '"measures": {"repeats": 0, "polite": 0.0, "conc_mean": 3.35, '
