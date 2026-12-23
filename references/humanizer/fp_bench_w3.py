@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """W3 FP bench (issue #277 wave 3; brief w3-build.md Phase A).
 
-Measures the W1/W2 candidate battery rows on the repo's own shipped labeled
-fixtures only - no new corpus, no network:
+By default measures the W1/W2 candidate battery rows on the repo's own
+shipped labeled fixtures only - no new corpus, no network (the opt-in
+runtime pool is described at the end of this docstring):
 
   human side  the non-AI-register proxy fixtures (tests/humanizer/fixtures/
               sitefactory_p18.json candidate + samples; tests/fixtures/voice/
@@ -24,8 +25,18 @@ shipped statistic helpers; the battery's own word floors are recorded, not
 applied, so that the short fixtures still produce an honest number.
 
 Run: /Users/moliver/.local/bin/python3.11 references/humanizer/fp_bench_w3.py
+
+--fixture-pool MANIFEST_OR_DIR (issue #298) extends BOTH labeled sides for that
+run only with the runtime-only labeled fixture pool (the user-side manifest the
+fetch script writes; corpus text is never committed). The shipped 10-13-word
+toy samples are dropped from the pool run's distributions (their fixture file
+stays untouched) and the script prints the per-file provenance report. The
+pool run also evaluates the promotion rule's delta-direction check: a row
+whose AI mean sits below its human mean cannot promote on a fire-above band.
+The default run (no flag) prints exactly what it printed before the flag.
 """
 import ast
+import hashlib
 import json
 import math
 import pathlib
@@ -109,18 +120,21 @@ def row_values(text):
     return out
 
 
-def human_texts():
+def human_texts(pool=None):
     p = ROOT / "tests" / "humanizer" / "fixtures" / "sitefactory_p18.json"
     obj = json.loads(p.read_text(encoding="utf-8"))
     docs = [("sitefactory_p18.candidate", obj["candidate_text"])]
-    for i, t in enumerate(obj.get("sample_texts") or []):
-        docs.append(("sitefactory_p18.sample%d" % (i + 1), t))
+    if pool is None:
+        for i, t in enumerate(obj.get("sample_texts") or []):
+            docs.append(("sitefactory_p18.sample%d" % (i + 1), t))
     clean = ROOT / "tests" / "fixtures" / "voice" / "clean" / "clean-notes.md"
     docs.append(("voice-clean-notes", clean.read_text(encoding="utf-8")))
+    if pool is not None:
+        docs += [("pool/" + d["id"], d["text"]) for d in pool if d["side"] == "human"]
     return docs
 
 
-def ai_texts():
+def ai_texts(pool=None):
     sys.path.insert(0, str(ROOT / "humanizer" / "learn"))
     import voice_brief as vbr
     docs = [("voice_brief.counterexample%d" % (i + 1), t)
@@ -136,7 +150,58 @@ def ai_texts():
              for i, t in enumerate(exemplars)]
     tell_fix = ROOT / "tests" / "fixtures" / "voice" / "tells" / "tell-sample.md"
     docs.append(("voice-tell-sample", tell_fix.read_text(encoding="utf-8")))
+    if pool is not None:
+        docs += [("pool/" + d["id"], d["text"]) for d in pool if d["side"] == "ai"]
     return docs
+
+
+def load_fixture_pool(path):
+    """Read the runtime-only labeled pool: a manifest.json or its directory.
+
+    Every file is verified against its recorded sha256. Returns
+    (manifest path, docs) where each doc carries id, side, source, license,
+    fetched, sha256, words and the document text.
+    """
+    p = pathlib.Path(path).expanduser()
+    if p.is_dir():
+        p = p / "manifest.json"
+    if not p.is_file():
+        raise SystemExit("fixture pool manifest not found: %s" % p)
+    obj = json.loads(p.read_text(encoding="utf-8"))
+    docs = []
+    for rec in obj.get("docs") or []:
+        raw = (p.parent / rec["path"]).read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != rec["sha256"]:
+            raise SystemExit("fixture sha256 mismatch for %s: manifest %s, file %s"
+                             % (rec["id"], rec["sha256"], digest))
+        docs.append(dict(rec, text=raw.decode("utf-8")))
+    return p, docs
+
+
+def toy_sample_count():
+    p = ROOT / "tests" / "humanizer" / "fixtures" / "sitefactory_p18.json"
+    return len(json.loads(p.read_text(encoding="utf-8")).get("sample_texts") or [])
+
+
+def print_pool_report(manifest, pool):
+    """Per-file provenance report for the runtime pool (pool runs only)."""
+    print("\nFIXTURE POOL (runtime-only; corpus text is never committed)")
+    print("  manifest: %s" % manifest)
+    print("  pool docs: %d (human %d, synthetic-AI %d)" % (
+        len(pool), sum(1 for d in pool if d["side"] == "human"),
+        sum(1 for d in pool if d["side"] == "ai")))
+    print("  shipped 10-13-word toy samples excluded from this run: %d "
+          "(fixture files unchanged)" % toy_sample_count())
+    for side, label in (("human", "human side"), ("ai", "synthetic-AI side")):
+        print("  %s:" % label)
+        for d in pool:
+            if d["side"] != side:
+                continue
+            print("    %-46s %5d words" % (d["id"], d["words"]))
+            print("      source: %s" % d["source"])
+            print("      license: %s | fetched: %s | sha256: %s" % (
+                d["license"], d["fetched"], d["sha256"]))
 
 
 # The battery's own word floor per row (SPEC min_val, min_kind w) - recorded,
@@ -144,9 +209,19 @@ def ai_texts():
 FLOORS = {mid: vb.SPEC[mid][4] for mid in vb.SPEC if vb.SPEC[mid][3] == "w"}
 
 
-def main():
-    human = [(name, row_values(t)) for name, t in human_texts()]
-    ai = [(name, row_values(t)) for name, t in ai_texts()]
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    pool = None
+    manifest = None
+    if argv:
+        if len(argv) == 2 and argv[0] == "--fixture-pool":
+            manifest, pool = load_fixture_pool(argv[1])
+        else:
+            print("usage: fp_bench_w3.py [--fixture-pool MANIFEST_OR_DIR]",
+                  file=sys.stderr)
+            return 2
+    human = [(name, row_values(t)) for name, t in human_texts(pool)]
+    ai = [(name, row_values(t)) for name, t in ai_texts(pool)]
     print("BENCH SET")
     print("  human docs: %d (%d words)" % (len(human), sum(r.get("_n", 0) for _n, r in human)))
     for name, r in human:
@@ -156,6 +231,8 @@ def main():
         print("    %-28s %4d words" % (name, r.get("_n", 0)))
     print("  not usable as text: data/register/ (11 aggregate-only tables, 0 docs);")
     print("                      battery goldens (seeded random-word corpus, no label)")
+    if pool is not None:
+        print_pool_report(manifest, pool)
     ids = sorted({k for _n, r in human + ai for k in r if not k.startswith("_")})
     print("\nPER ROW (raw statistics; battery word floors not applied)")
     for mid in ids:
@@ -187,7 +264,13 @@ def main():
                   ak, len(av), ak / float(len(av)) if av else 0.0, au[0], au[1]))
         print("  separation (AI rate / human rate) = %s" % (
             "%.2f" % sep if sep is not None else "undefined (human rate 0)"))
-        print("  promote = no: %s" % _reason(hk, len(hv), ak, len(av), hu, au))
+        direction = None
+        if pool is not None:
+            direction = None if delta is None else delta > 0
+            print("  direction check (AI mean above human mean, fire-above band) = %s"
+                  % ("n/a" if direction is None else ("pass" if direction else "fail")))
+        print("  promote = no: %s" % _reason(hk, len(hv), ak, len(av), hu, au,
+                                            direction))
     return 0
 
 
@@ -195,7 +278,7 @@ def _f(x):
     return "n/a" if x is None else "%.3f" % x
 
 
-def _reason(hk, hn, ak, an, hu, au):
+def _reason(hk, hn, ak, an, hu, au, direction=None):
     if not hn or not an:
         return "one side has no evaluable doc"
     if hn < 10:
@@ -206,6 +289,9 @@ def _reason(hk, hn, ak, an, hu, au):
         return "human Wilson upper bound %.3f exceeds 0.15" % hu[1]
     if au[0] <= hu[1]:
         return "AI Wilson lower bound %.3f does not clear the human upper %.3f" % (au[0], hu[1])
+    if direction is False:
+        return ("delta direction is inverted (AI mean below human mean on a "
+                "fire-above band)")
     return "rule passes on paper; still needs the owner's separate ruling"
 
 
