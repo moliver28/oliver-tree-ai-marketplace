@@ -126,6 +126,14 @@ Checks:
     sha256 pins anchor the bytes. The Loughran-McDonald list never ships:
     learn/lm_derive.py derives a user-local category table from a
     user-fetched SRAF CSV, and learn/lm-LICENSE.txt carries the terms.
+19. Parse tools (W3, issues #271 #272): learn/voice_deepsyntax.py and
+    learn/voice_cohesion.py are opt-in parse tools (spaCy plus a model are
+    user-side installs; the hot path stays stdlib-only). The contract suite
+    tests/humanizer/test_parse_tools.py exits 0: absent extra prints one
+    install hint and writes no table, the spaCy import stays lazy, rows are
+    stored through the one token-key writer, and model-free Doc pins hold
+    (MDD / tree depth / clause depth, entity-grid X role, the sentence-local
+    pronoun window); the present-extra paths SKIP without the model.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -1065,6 +1073,13 @@ if not FAST:
                    f"_provenance is the first key with doi + license + counts, parallel arrays share one length, "
                    f"required row counts and value ranges hold, the LICENSE sidecars ship, EOL-normalized byte "
                    f"pins, and the LM word list never ships): {_suite_tail(r_norm)}")
+                r_parse = subprocess.run([sys.executable, "-I", str(ROOT / "tests" / "humanizer" / "test_parse_tools.py")],
+                                         capture_output=True, text=True, env=_suite_env("parse-tools"))
+                ck(r_parse.returncode == 0,
+                   f"parse tools suite (W3 issues #271/#272: absent-extra hint + no table write, lazy spaCy "
+                   f"import, one token-key writer, model-free parse-tree pins (MDD / tree depth / clause depth), "
+                   f"entity-grid X role, sentence-local pronoun window; present-extra paths SKIP without the "
+                   f"model): {_suite_tail(r_parse)}")
             finally:
                 for k, v in saved_env.items():
                     if v is None:

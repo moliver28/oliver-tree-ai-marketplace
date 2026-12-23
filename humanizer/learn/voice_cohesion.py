@@ -93,7 +93,8 @@ def entity_grid(doc):
             ent = root.lemma_.lower()
             role = "S" if root.dep_ in SUBJ_DEPS else (
                 "O" if root.dep_ in OBJ_DEPS else "X")
-            if ROLE_RANK[role] > ROLE_RANK.get(roles.get(ent, "X"), 0):
+            rank = ROLE_RANK[role]
+            if rank > ROLE_RANK.get(roles.get(ent), 0):
                 roles[ent] = role
         grid.append(roles)
     return grid
@@ -121,7 +122,12 @@ def grid_rows(grid):
 
 
 def ambiguous_pronoun_rate(doc):
-    """Ambiguous personal pronouns per 1,000 words (no local antecedent)."""
+    """Ambiguous personal pronouns per 1,000 words (no local antecedent).
+
+    The antecedent lookup is per pronoun and sentence-local: a noun head
+    before the pronoun in its own sentence (offsets relative to the sentence
+    start, never doc offsets) or a noun head in the three preceding sentences.
+    """
     sents = list(doc.sents)
     nouns = [set(t.lemma_.lower() for t in s if t.pos_ in ("NOUN", "PROPN"))
              for s in sents]
@@ -133,7 +139,8 @@ def ambiguous_pronoun_rate(doc):
         for t in sent:
             if t.pos_ == "PRON" and t.tag_ in PRON_TAGS:
                 n_pron += 1
-                local = any(x.pos_ in ("NOUN", "PROPN") for x in sent[:t.i])
+                local = any(x.pos_ in ("NOUN", "PROPN")
+                            for x in sent[:t.i - sent.start])
                 if not window and not local:
                     n_amb += 1
     n_words = sum(1 for t in doc if not t.is_space and not t.is_punct)
@@ -141,9 +148,13 @@ def ambiguous_pronoun_rate(doc):
 
 
 def causal_density(doc):
-    """Causal-relation tokens per 1,000 words (the shipped derived lexicon)."""
+    """Causal-relation tokens per 1,000 words (the shipped derived lexicon).
+
+    Measured over the battery's own tokens (vb.scan: punctuation-free,
+    normalized), so the printed value matches the battery row L5-15 exactly.
+    """
     lex = vb.causal_lexicon()
-    toks = [t.text.lower() for t in doc if not t.is_space]
+    toks = vb.scan(doc.text)["tokens"]
     if not lex or not toks:
         return None
     return 1000.0 * sum(1 for w in toks if w in lex) / len(toks)

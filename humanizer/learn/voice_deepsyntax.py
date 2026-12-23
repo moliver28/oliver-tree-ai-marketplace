@@ -76,7 +76,7 @@ def measure_doc(doc):
     toks = [t for t in doc if not t.is_space]
     if not toks:
         return {mid: None for mid in ROWS}
-    dists = [abs(t.i - t.head.i) for t in toks if t.head is not t]
+    dists = [abs(t.i - t.head.i) for t in toks if t.head.i != t.i]
     mdd = sum(dists) / float(len(dists)) if dists else None
     # depth and clause-embedding depth walk each token's ancestor chain once
     depth = {}
@@ -85,7 +85,7 @@ def measure_doc(doc):
         chain = []
         cur = t
         guard = 0
-        while cur.head is not cur and guard < 1000:
+        while cur.head.i != cur.i and guard < 1000:
             chain.append(cur)
             cur = cur.head
             guard += 1
