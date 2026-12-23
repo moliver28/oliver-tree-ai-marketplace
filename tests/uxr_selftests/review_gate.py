@@ -87,7 +87,7 @@ def _selftest() -> int:
             run(pre_event(workspace / OVERVIEW_MARKER, session_id="s2")) == "",
             "expected empty output",
         )
-        for relative in ("README.md", "interviews/summary.md", "sources/index.md", "recruitment/plan.md"):
+        for relative in ("README.md", "interviews/summary.md", "sources/index.md", "recruitment/plan.md", "Resources/sessions/summary.md", "Resources/External/web.md"):
             check(
                 f"{relative} is silent",
                 run(pre_event(workspace / relative, session_id="s3")) == "",

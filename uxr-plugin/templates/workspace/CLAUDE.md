@@ -14,19 +14,20 @@ Working rules:
    transcripts, the participant key, or personal contact details in
    tracked files; those paths are gitignored on purpose.
 2. Cite evidence inline as `[S:<slug>]`. Every citation resolves to a
-   file in `sources/` with full provenance front matter (see
-   `sources/README.md`).
-3. New evidence goes to `sources/<topic-slug>-<YYYY-MM-DD>.md`; update
-   `sources/INDEX.md` in the same change.
-4. Keep the table shapes in `analysis/codes.md`,
-   `analysis/themes.md`, and `recruitment/participants.md` intact; the
-   scripts read them.
+   file under `Resources/` with full provenance front matter (see
+   `Resources/README.md`).
+3. New evidence goes to its `Resources/` subfolder as
+   `<topic-slug>-<YYYY-MM-DD>.md`; update `Resources/INDEX.md` in the
+   same change.
+4. Keep the table shapes in `analysis/codes.md`, `analysis/themes.md`,
+   `analysis/needs-matrix.md`, and `recruitment/participants.md`
+   intact; the scripts read them.
 5. Files in `.sessions/` are written by the plugin. Do not edit them by
    hand.
 6. Drafts never send. Recruiting moves, tracker comments, and posts
    wait for an explicit go from the user.
 7. `00-overview.md` mirrors the ticket. The Background, Key decision,
-   Hypotheses, Assumptions, Research questions, Resources, and JTBD &
+   Hypotheses, Assumptions, RQs, Resources, and JTBD &
    Personas sections are owned by the spec: update them through
    `edit`, never by hand here.
 8. This workspace is a uxr-workspace: commit to `main`; never create

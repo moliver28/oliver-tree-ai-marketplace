@@ -20,8 +20,8 @@ before any browser action.
 
 1. **Never upload participant data.** The upload set is
    `references/debrief_helpers.py upload-plan`'s output and nothing
-   else. `interviews/participant-key.md` and anything under
-   `interviews/raw-transcripts/` are never listed, never uploaded, never
+   else. `Resources/sessions/participant-key.md` and anything under
+   `Resources/sessions/raw-transcripts/` are never listed, never uploaded, never
    dragged in, whatever the NotebookLM page offers. Raw transcripts and
    contact details never enter a prompt, either.
 2. **Sign-in is a stop.** On a sign-in or account-picker page, stop and
@@ -53,7 +53,7 @@ before any browser action.
    ```
 
    The output lists `00-overview.md` as `Research-Plan-<slug>` and each
-   `interviews/*-summary.md` as `T-<name-slug>`. Print the JSON verbatim
+   `Resources/sessions/*-summary.md` as `T-<name-slug>`. Print the JSON verbatim
    as the upload list. The `excluded` entries are the reason the set is
    safe; they are never converted into uploads.
 

@@ -243,8 +243,10 @@ workspace:
   # Maximum characters of the ticket body used to derive the workspace slug.
   slug_max_body: 50
   # Paths inside a workspace that must be gitignored (participant data; these
-  # checks fail closed -- see Principle 4).
-  gitignored_paths: ["interviews/participant-key.md", "interviews/raw-transcripts/"]
+  # checks fail closed -- see Principle 4). The first two entries are the
+  # current workspace layout (Resources/**); the last two are the legacy
+  # pre-topology layout, kept so older workspaces keep gating.
+  gitignored_paths: ["Resources/sessions/participant-key.md", "Resources/sessions/raw-transcripts/", "interviews/participant-key.md", "interviews/raw-transcripts/"]
 
 # -----------------------------------------------------------------------------
 # privacy: participant-data rules for the init gate (issue 57)
@@ -252,7 +254,7 @@ workspace:
 privacy:
   # Interview-data paths the uxr-init gitignore gate asserts are ignored,
   # saved by onboarding (/uxr-onboard). DEFAULT (empty list): the set
-  # covers ALL interview data, so the whole interviews/ tree must be
+  # covers ALL interview data, so the whole Resources/sessions/ tree must be
   # gitignored. This FLIPS the shipped default of earlier releases, which
   # ignored only the participant key and the raw transcripts. Those two
   # stay enforced as the participant-identity floor and are never

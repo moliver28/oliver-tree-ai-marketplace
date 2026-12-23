@@ -62,7 +62,7 @@ def _selftest() -> int:
     # 3. init_ignore_set: the default covers all interview data (issue 57
     # flip); a non-empty list passes through in order; blanks drop; a
     # missing section takes the default.
-    check("empty init_ignore -> interviews/", init_ignore_set(EXAMPLE_CONFIG) == ("interviews/",))
+    check("empty init_ignore -> Resources/sessions/", init_ignore_set(EXAMPLE_CONFIG) == ("Resources/sessions/",))
     listed = dict(EXAMPLE_CONFIG)
     listed["privacy"] = {"init_ignore": ["interviews/raw-transcripts/", "interviews/participant-key.md"]}
     check(
@@ -73,7 +73,7 @@ def _selftest() -> int:
     blank = dict(EXAMPLE_CONFIG)
     blank["privacy"] = {"init_ignore": ["", "interviews/notes/"]}
     check("blank entries drop", init_ignore_set(blank) == ("interviews/notes/",))
-    check("missing privacy section -> default", init_ignore_set({}) == ("interviews/",))
+    check("missing privacy section -> default", init_ignore_set({}) == ("Resources/sessions/",))
 
     # 4. The CLI prints the effective set, one path per line, exit 0.
     probe = subprocess.run(
@@ -81,7 +81,7 @@ def _selftest() -> int:
         capture_output=True, text=True, cwd=str(PLUGIN_ROOT), timeout=10,
     )
     check("--init-ignore-set exits 0", probe.returncode == 0, probe.stderr)
-    check("--init-ignore-set prints interviews/", probe.stdout.strip() == "interviews/", probe.stdout[:80])
+    check("--init-ignore-set prints Resources/sessions/", probe.stdout.strip() == "Resources/sessions/", probe.stdout[:80])
 
     if failures:
         print(f"selftest FAILED ({len(failures)} check(s))")

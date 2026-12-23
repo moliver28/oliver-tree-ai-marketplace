@@ -42,7 +42,7 @@ def _write_template(root: Path, *, with_hypotheses_token: bool = True) -> Path:
                 "",
                 "{{ASSUMPTIONS_BLOCK}}",
                 "",
-                "## Research questions",
+                "## RQs",
                 "",
                 "{{RESEARCH_QUESTIONS_BLOCK}}",
                 "",
@@ -77,7 +77,7 @@ def _write_template(root: Path, *, with_hypotheses_token: bool = True) -> Path:
         encoding="utf-8",
     )
     (template / ".gitignore").write_text(
-        "interviews/participant-key.md\ninterviews/raw-transcripts/\n.env\n", encoding="utf-8"
+        "Resources/sessions/participant-key.md\nResources/sessions/raw-transcripts/\ninterviews/participant-key.md\ninterviews/raw-transcripts/\n.env\n", encoding="utf-8"
     )
     return template
 
@@ -298,7 +298,7 @@ def _selftest() -> int:
         gate = subprocess.run(
             [sys.executable, str(PLUGIN_ROOT / "scripts" / "gitignore_gate.py"),
              "assert-ignored", "--repo", str(target),
-             "interviews/raw-transcripts/x.txt", "interviews/participant-key.md"],
+             "Resources/sessions/raw-transcripts/x.txt", "Resources/sessions/participant-key.md"],
             capture_output=True, text=True, timeout=60,
         )
         check("gitignore gate passes in the scaffolded workspace", gate.returncode == 0,

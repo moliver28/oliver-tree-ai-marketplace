@@ -40,8 +40,9 @@ Subcommands:
   Prints ``report-<aud>-<date>-<key>.md``, lowercase.
 
 - ``evidence-weight --workspace <dir> [--threshold]``
-  Parses every ``interviews/*-summary.md`` alignment block (the frozen
-  contract with debrief) and prints ``{rq_coverage, hypothesis_verdicts,
+  Parses every ``Resources/sessions/*-summary.md`` alignment block (the
+  frozen contract with debrief; the legacy ``interviews/*-summary.md``
+  layout still tallies) and prints ``{rq_coverage, hypothesis_verdicts,
   assumption_verdicts, sessions_tallied, sessions_with_alignment_block}``.
   ``rq_coverage`` maps each ``RQ<n>`` seen in any block to the share of
   tallied sessions that surfaced direct evidence for it (the exact
@@ -719,9 +720,20 @@ def parse_arr_reply(text: str) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def sessions_dir(workspace: Path) -> Path:
+    """The workspace's session folder: ``Resources/sessions/`` in the
+    current layout, with the pre-topology ``interviews/`` kept as a
+    legacy fallback so older workspaces keep working."""
+    sessions = workspace / "Resources" / "sessions"
+    if sessions.is_dir():
+        return sessions
+    return workspace / "interviews"
+
+
 def evidence_weight(workspace: Path, threshold: float) -> dict:
-    """Coverage and verdicts over one workspace's interview summaries."""
-    summaries = sorted((workspace / "interviews").glob("*-summary.md"))
+    """Coverage and verdicts over one workspace's session summaries."""
+    sessions = sessions_dir(workspace)
+    summaries = sorted(sessions.glob("*-summary.md"))
     blocks: list[dict] = []
     with_block = 0
     rq_seen: list[str] = []
@@ -1158,9 +1170,13 @@ def cmd_evidence_weight(args: dict[str, str]) -> int:
         print("report_helpers: evidence-weight needs --workspace <dir>", file=sys.stderr)
         return EXIT_USAGE
     workspace = Path(workspace_value).expanduser()
-    interviews = workspace / "interviews"
-    if not interviews.is_dir():
-        print(f"report_helpers: no interviews/ directory under {workspace}", file=sys.stderr)
+    sessions = sessions_dir(workspace)
+    if not sessions.is_dir():
+        print(
+            f"report_helpers: no Resources/sessions/ (or legacy interviews/) "
+            f"directory under {workspace}",
+            file=sys.stderr,
+        )
         return EXIT_FAIL
     threshold = DEFAULT_VERDICT_THRESHOLD
     if args.get("--threshold"):

@@ -76,8 +76,8 @@ def _selftest() -> int:
         # --- check_stale_transcripts + cache --------------------------------
         root = tmp / "research"
         workspace = root / "atlas-onboarding"
-        (workspace / "interviews").mkdir(parents=True)
-        (workspace / "interviews" / "atlas-onboarding-2026-11-02-summary.md").write_text(
+        (workspace / "Resources" / "sessions").mkdir(parents=True)
+        (workspace / "Resources" / "sessions" / "atlas-onboarding-2026-11-02-summary.md").write_text(
             "summary", encoding="utf-8"
         )
         events = [
@@ -167,7 +167,7 @@ def _selftest() -> int:
             "[uxr-debrief 2026-11-05]\n\n"
             "The session ran 42 minutes with Ada, a platform PM at Acme, from the "
             "Otter recap. Transcript link: https://otter.example/recap; filed at "
-            "interviews/atlas-onboarding-2026-11-05-summary.md.\n\n"
+            "Resources/sessions/atlas-onboarding-2026-11-05-summary.md.\n\n"
             "What landed: onboarding feels long, and she gave up on the second step. "
             "She wants the summary screen first. The import flow confused her.\n\n"
             "Not covered: billing permissions.\n\n" + footer
@@ -265,12 +265,12 @@ def _selftest() -> int:
 
         # --- upload_plan ---------------------------------------------------------
         nb = tmp / "notebook-study"
-        (nb / "interviews" / "raw-transcripts").mkdir(parents=True)
+        (nb / "Resources" / "sessions" / "raw-transcripts").mkdir(parents=True)
         (nb / OVERVIEW_MARKER).write_text("# plan", encoding="utf-8")
-        (nb / "interviews" / "notebook-study-2026-11-02-summary.md").write_text("s", encoding="utf-8")
-        (nb / "interviews" / "notebook-study-2026-11-05-summary.md").write_text("s", encoding="utf-8")
-        (nb / "interviews" / "participant-key.md").write_text("key", encoding="utf-8")
-        (nb / "interviews" / "raw-transcripts" / "raw.txt").write_text("raw", encoding="utf-8")
+        (nb / "Resources" / "sessions" / "notebook-study-2026-11-02-summary.md").write_text("s", encoding="utf-8")
+        (nb / "Resources" / "sessions" / "notebook-study-2026-11-05-summary.md").write_text("s", encoding="utf-8")
+        (nb / "Resources" / "sessions" / "participant-key.md").write_text("key", encoding="utf-8")
+        (nb / "Resources" / "sessions" / "raw-transcripts" / "raw.txt").write_text("raw", encoding="utf-8")
         plan = upload_plan(nb)
         names = [item["source_name"] for item in plan["uploads"]]
         check(

@@ -165,15 +165,15 @@ def _selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         workspace = tmp / "atlas-onboarding"
-        (workspace / "interviews").mkdir(parents=True)
-        (workspace / "interviews" / "atlas-onboarding-2026-11-02-summary.md").write_text(
+        (workspace / "Resources" / "sessions").mkdir(parents=True)
+        (workspace / "Resources" / "sessions" / "atlas-onboarding-2026-11-02-summary.md").write_text(
             summary, encoding="utf-8"
         )
-        (workspace / "interviews" / "atlas-onboarding-2026-11-05-summary.md").write_text(
+        (workspace / "Resources" / "sessions" / "atlas-onboarding-2026-11-05-summary.md").write_text(
             summary.replace("Challenges - she retried", "Supports - she retried"),
             encoding="utf-8",
         )
-        (workspace / "interviews" / "atlas-onboarding-2026-11-07-summary.md").write_text(
+        (workspace / "Resources" / "sessions" / "atlas-onboarding-2026-11-07-summary.md").write_text(
             "# A summary with no alignment block\n", encoding="utf-8"
         )
         result = evidence_weight(workspace, 0.60)
@@ -264,7 +264,7 @@ def _selftest() -> int:
     # --- check-citations -------------------------------------------------------------
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        sources = tmp / "sources" / "interviews"
+        sources = tmp / "Resources" / "sessions"
         sources.mkdir(parents=True)
         (sources / "onboarding-confusion-2026-11-02.md").write_text(
             "---\nslug: onboarding-confusion\ntype: interview\n---\n\nnote\n",
@@ -275,7 +275,7 @@ def _selftest() -> int:
             "Body cites [S:missing] and [S:onboarding-confusion] and [S:missing] again.\n",
             encoding="utf-8",
         )
-        results = check_citations((tmp / "draft.md").read_text(encoding="utf-8"), tmp / "sources")
+        results = check_citations((tmp / "draft.md").read_text(encoding="utf-8"), tmp / "Resources")
         check(
             "missing slugs list first with found false",
             results[0] == {"slug": "missing", "found": False}
