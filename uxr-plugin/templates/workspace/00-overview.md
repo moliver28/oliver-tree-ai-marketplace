@@ -39,7 +39,7 @@
 
 {{ASSUMPTIONS_BLOCK}}
 
-## Research questions
+## RQs
 
 {{RESEARCH_QUESTIONS_BLOCK}}
 
@@ -56,12 +56,16 @@
 - Persona: {{PERSONA}}
 - Session length: {{SESSION_LENGTH}}
 
+Method notes (dated; newest first, one line per change):
+
+- (none yet; append as `method-note YYYY-MM-DD: <change>`)
+
 ## Evidence streams
 
 | Stream | Count | Status |
 |---|---|---|
-| Sources indexed | 0 | pending |
-| Interview summaries | 0 | pending |
+| Resources indexed | 0 | pending |
+| Session summaries | 0 | pending |
 | Codes defined | 0 | pending |
 | Themes graduated | 0 | pending |
 | Deliverables shipped | 0 | pending |
@@ -73,9 +77,13 @@
 
 ## Contents
 
-- `sources/` - cited evidence, one file per source, indexed in `sources/INDEX.md`
-- `interviews/` - session summaries; raw transcripts stay gitignored
-- `analysis/` - codebook (`codes.md`) and themes (`themes.md`)
+- `Resources/` - indexed evidence: `INDEX.md` lists every item;
+  `sessions/` (session summaries; raw transcripts stay gitignored),
+  `documents/` (provided docs and first-party non-session inputs),
+  `References/` (merged reference notes), `External/` (third-party:
+  `desk-research/`, `market-research/`, `analytics/`, `media/`)
+- `analysis/` - codebook (`codes.md`), themes (`themes.md`), and the
+  needs matrix (`needs-matrix.md`)
 - `scripts/` - discussion guides and survey instruments
 - `recruitment/` - participants and outreach log
 - `deliverables/` - reports, decks, and other outputs
@@ -84,4 +92,4 @@
 ## Provenance
 
 - Provenance log: `.sessions/provenance.jsonl` (written automatically during research sessions)
-- Source index: `sources/INDEX.md`; cite evidence inline as `[S:<slug>]`
+- Resources index: `Resources/INDEX.md`; cite evidence inline as `[S:<slug>]`

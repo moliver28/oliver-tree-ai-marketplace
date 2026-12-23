@@ -185,13 +185,13 @@ cannot parse is treated as empty, and the next record write repairs it.
 gate's checked set, saved by onboarding.
 
 - Empty (the shipped default): the set covers ALL interview data; the
-  whole `interviews/` tree must be gitignored. This flips the shipped
+  whole `Resources/sessions/` tree must be gitignored. This flips the shipped
   default of earlier releases, which ignored only the participant key
   and the raw transcripts.
 - Non-empty: exactly the listed paths form the interview-data set.
 
-The participant-identity floor (`interviews/participant-key.md`,
-`interviews/raw-transcripts/`) always applies on top and is never
+The participant-identity floor (`Resources/sessions/participant-key.md`,
+`Resources/sessions/raw-transcripts/`) always applies on top and is never
 replaceable. `init` passes the effective set to the gitignore gate and
 appends its entries to the workspace `.gitignore` before the gate runs,
 so the config and the file can never disagree.

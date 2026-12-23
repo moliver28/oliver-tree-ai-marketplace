@@ -68,8 +68,9 @@ Steps:
    the template creates (`00-overview.md`, `method-selection.md`,
    `CLAUDE.md`, `.gitignore`,
    `.claude/settings.json`, `.sessions/`, `analysis/`, `deliverables/`,
-   `interviews/`, `recruitment/`, `scripts/`, `sources/` with one folder
-   per source type plus `interviews/`). End with exactly
+   `recruitment/`, `scripts/`, and `Resources/` with `INDEX.md`,
+   `sessions/`, `documents/`, `References/`, and `External/` with one
+   folder per External type). End with exactly
    `Proceed? (yes / edit path / cancel)`. `edit path` asks for a new
    folder name and re-runs this check; `cancel` ends.
 7. Scaffold. Run:
@@ -106,7 +107,7 @@ Steps:
    ```
    python "${CLAUDE_PLUGIN_ROOT}/scripts/gitignore_gate.py" assert-ignored \
      --repo "<research_root>/<slug>" \
-     interviews/raw-transcripts/x.txt interviews/participant-key.md \
+     Resources/sessions/raw-transcripts/x.txt Resources/sessions/participant-key.md \
      <one path argument per workspace.gitignored_paths entry>
    ```
 
@@ -123,7 +124,7 @@ Steps:
    the file can never disagree. Read the effective set with
    `python "${CLAUDE_PLUGIN_ROOT}/lib/config.py" --init-ignore-set` (one
    path per line): when `privacy.init_ignore` is empty (the default) it
-   prints `interviews/`, which covers all interview data; when non-empty
+   prints `Resources/sessions/`, which covers all interview data; when non-empty
    it prints exactly the listed paths. The hardcoded floor entries stay
    and are never replaceable.
 9. If `workspace.remote` is set: run

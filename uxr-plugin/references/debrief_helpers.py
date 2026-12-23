@@ -17,7 +17,8 @@ Subcommands:
   [--cache-path <file>] [--window-days 7] [--today <YYYY-MM-DD>]
   [--internal-domain <dns>]``
   Flags interview-shaped calendar events that have no filed
-  ``interviews/*-<date>-summary.md`` under any research dir, and writes
+  ``Resources/sessions/*-<date>-summary.md`` under any research dir
+  (legacy ``interviews/*-<date>-summary.md`` still counts), and writes
   the SessionStart cache ``{"checked_at", "stale": [{title, date}]}``.
   ``--today`` pins the clock so tests do not age out. Pass one
   ``--internal-domain`` per trusted domain (from ``org.internal_domains``).
@@ -46,9 +47,9 @@ Subcommands:
 
 - ``upload-plan --workspace <dir> [--slug <slug>]``
   Builds the NotebookLM upload set as JSON: ``00-overview.md`` as
-  ``Research-Plan-<slug>`` and each ``interviews/*-summary.md`` as
-  ``T-<name-slug>``. ``interviews/participant-key.md`` and anything under
-  ``interviews/raw-transcripts/`` are listed as excluded reasons and can
+  ``Research-Plan-<slug>`` and each ``Resources/sessions/*-summary.md``
+  as ``T-<name-slug>``. ``participant-key.md`` and anything under
+  ``raw-transcripts/`` are listed as excluded reasons and can
   never appear in ``uploads``.
 
 
@@ -161,24 +162,27 @@ def _parse_day(text: str) -> date | None:
 
 
 def _summary_dates(research_dirs: list[Path]) -> set[str]:
-    """Dates of filed summaries under ``<root>/<workspace>/interviews/``.
+    """Dates of filed summaries under ``<root>/<workspace>/Resources/sessions/``.
 
     A research dir may be the root that holds workspaces or a workspace
-    itself; both ``*/interviews/*-summary.md`` and ``interviews/*-summary.md``
+    itself; both the current-layout and legacy interview folder names
     are scanned.
     """
     found: set[str] = set()
+    patterns = (
+        "*/Resources/sessions/*-summary.md",
+        "Resources/sessions/*-summary.md",
+        "*/interviews/*-summary.md",
+        "interviews/*-summary.md",
+    )
     for root in research_dirs:
         if not root.is_dir():
             continue
-        for path in root.glob("*/interviews/*-summary.md"):
-            match = SUMMARY_DATE_RE.search(path.name)
-            if match:
-                found.add(match.group(1))
-        for path in root.glob("interviews/*-summary.md"):
-            match = SUMMARY_DATE_RE.search(path.name)
-            if match:
-                found.add(match.group(1))
+        for pattern in patterns:
+            for path in root.glob(pattern):
+                match = SUMMARY_DATE_RE.search(path.name)
+                if match:
+                    found.add(match.group(1))
     return found
 
 
@@ -703,11 +707,21 @@ OVERVIEW_MARKER = "00-overview.md"
 FORBIDDEN_PARTS = ("participant-key.md", "raw-transcripts")
 
 
+def sessions_dir(workspace: Path) -> Path:
+    """The workspace's session folder: ``Resources/sessions/`` in the
+    current layout, with the pre-topology ``interviews/`` kept as a
+    legacy fallback so older workspaces keep working."""
+    sessions = workspace / "Resources" / "sessions"
+    if sessions.is_dir():
+        return sessions
+    return workspace / "interviews"
+
+
 def upload_plan(workspace: Path, slug: str = "") -> dict:
     """The NotebookLM upload set for one workspace, forbidden paths filtered.
 
     ``uploads`` holds ``00-overview.md`` as ``Research-Plan-<slug>`` and
-    every ``interviews/*-summary.md`` as ``T-<name-slug>``.
+    every ``Resources/sessions/*-summary.md`` as ``T-<name-slug>``.
     ``participant-key.md`` and anything under ``raw-transcripts/`` are
     reported under ``excluded`` and can never appear in ``uploads``.
     """
@@ -723,9 +737,9 @@ def upload_plan(workspace: Path, slug: str = "") -> dict:
         excluded.append(
             {"path": str(overview), "reason": "00-overview.md is missing; resolve the workspace first"}
         )
-    interviews = workspace / "interviews"
-    if interviews.is_dir():
-        for path in sorted(interviews.rglob("*")):
+    sessions = sessions_dir(workspace)
+    if sessions.is_dir():
+        for path in sorted(sessions.rglob("*")):
             if not path.is_file():
                 continue
             rel = path.relative_to(workspace).as_posix()

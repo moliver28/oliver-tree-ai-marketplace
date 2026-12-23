@@ -13,7 +13,8 @@ Wired for two events (see ``hooks/hooks.json``):
 - **PreToolUse** for Write or Edit on a reviewable path (under
   ``deliverables/``, ``scripts/``, ``analysis/``, or a numbered root file
   like ``09-findings.md``; never ``README.md``, ``00-overview.md``,
-  ``interviews/``, ``sources/``, ``recruitment/``): when no marker exists
+  ``Resources/``, ``recruitment/``, or the legacy ``interviews/`` and
+  ``sources/``): when no marker exists
   for the study and this session has not been reminded for it yet, print
   ONE reminder as a ``systemMessage`` plus ``additionalContext``. The hook
   never sets a permission decision and never blocks a write. One reminder
@@ -72,7 +73,10 @@ TICKET_LINE_RE = re.compile(r"^\s*(?:[-*]\s*)?(?:\*\*)?Ticket(?:s)?(?:\*\*)?\s*[
 #: Prefixes (relative to the workspace root) that are reviewable.
 REVIEWABLE_DIRS = ("deliverables", "scripts", "analysis")
 #: Prefixes and names that are never reviewable, whatever else matches.
-NEVER_REVIEWABLE_DIRS = ("interviews", "sources", "recruitment", ".sessions", ".git", ".claude", "node_modules")
+#: ``Resources`` covers the current workspace layout (sessions, documents,
+#: External, References); the legacy ``interviews`` and ``sources`` names
+#: stay listed so migrated and pre-topology workspaces keep gating.
+NEVER_REVIEWABLE_DIRS = ("interviews", "sources", "recruitment", "Resources", ".sessions", ".git", ".claude", "node_modules")
 NEVER_REVIEWABLE_FILES = ("README.md", OVERVIEW_MARKER, "CLAUDE.md")
 #: Root-level reviewable artifacts: numbered research files like 09-findings.md.
 ROOT_ARTIFACT_RE = re.compile(r"^\d{2}[-_.].+\.md$")

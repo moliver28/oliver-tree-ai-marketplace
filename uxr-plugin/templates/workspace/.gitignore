@@ -1,5 +1,8 @@
 # Participant data never enters version control (fail closed: the
 # gitignore gate blocks any write when these are not ignored).
+Resources/sessions/participant-key.md
+Resources/sessions/raw-transcripts/
+# Legacy pre-topology layout; kept so configured paths still gate.
 interviews/participant-key.md
 interviews/raw-transcripts/
 

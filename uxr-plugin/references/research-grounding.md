@@ -53,8 +53,8 @@ The dispatching command owns the follow-through:
   and `session_id`. That marker is per study, not per artifact.
 - On PreToolUse for Write or Edit on a reviewable path (anything under
   `deliverables/`, `scripts/`, `analysis/`, or a numbered root file; never
-  `README.md`, `00-overview.md`, `interviews/`, `sources/`,
-  `recruitment/`), if no marker exists for the study and this session has
+  `README.md`, `00-overview.md`, `Resources/`, `recruitment/`, or the
+  legacy `interviews/` and `sources/` names), if no marker exists for the study and this session has
   not been reminded for it yet, the hook prints one reminder via
   `systemMessage` and `additionalContext`. It never blocks a write. One
   reminder per session per study.
