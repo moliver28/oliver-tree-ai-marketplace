@@ -340,12 +340,19 @@ def cache_key(text_sha256, model, snapshot_sha256):
                                         snapshot_sha256)).encode("utf-8")).hexdigest()
 
 
+def find_cached_matches(rows, model, text_sha256):
+    """Every cache row matching (model, raw text), in cache order: the
+    caller can tell no hit (empty) from an ambiguous multi-snapshot hit
+    (>1)."""
+    return [r for r in rows.values() if isinstance(r, dict)
+            and r.get("model") == model and r.get("text_sha256") == text_sha256]
+
+
 def find_cached(rows, model, text_sha256):
     """The one cache row for (model, raw text), or None when none or more
     than one snapshot matches (an ambiguous hit always misses, never
     guesses)."""
-    hits = [r for r in rows.values() if isinstance(r, dict)
-            and r.get("model") == model and r.get("text_sha256") == text_sha256]
+    hits = find_cached_matches(rows, model, text_sha256)
     return hits[0] if len(hits) == 1 else None
 
 

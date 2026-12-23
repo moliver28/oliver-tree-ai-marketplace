@@ -143,6 +143,18 @@ never runs in the delivery gate and never blocks delivery.
   `merges.txt`); with onnxruntime or the files absent the tool prints
   `onnx backend unavailable: pip install onnxruntime + place <model> (see docs)`
   and exits 2 (defined behavior).
+- Signal-B family diagnostic (1.25.3, issue #301, offline diagnostic only):
+  every acceptance row also reads `learned/surprisal-cache.json` (written by
+  `learn/voice_surprisal.py`) and adds ONE value: mean surprisal L10-21 in
+  base-two bits. It is report-only, never gate, never advisory. A cache
+  row is accepted only with schema-verified local-run identity fields
+  (model and snapshot id present, `snapshot_sha256 == sha256(snapshot_id)`,
+  consistency-checked, not origin-proven; finite positive L10-21, #267
+  posture); absent, unreadable-or-corrupt, mismatched-model, ambiguous, or
+  foreign artifacts are omitted with a distinct reason beside the row
+  (`mean_surprisal=omitted (...)` or the JSON `surprisal_diagnostic` record),
+  never an error; unusable rows omit without raising and values below the
+  three-decimal precision floor omit instead of reading 0.0.
 - Companion table (`learn/voice_fit.py`, same math, advisory presentation):
   `python3 humanizer/learn/voice_fit.py CANDIDATE --samples SAMPLES_DIR`
   renders one row per surface metric (sample column vs candidate column),
