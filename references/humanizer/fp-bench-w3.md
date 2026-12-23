@@ -5,11 +5,13 @@ network). Script: `references/humanizer/fp_bench_w3.py`; raw run output:
 `references/humanizer/fp-bench-w3.out.txt`. Interpreter
 `/Users/moliver/.local/bin/python3.11`, env without the learned-state overrides.
 
-Labels and sources:
+Labels and sources (proxy-only: no fixture is verified human authorship):
 
-- Human side: `tests/humanizer/fixtures/sitefactory_p18.json` (candidate text
-  plus its three sample texts; the fixture is human-labeled) and
-  `tests/fixtures/voice/clean/clean-notes.md` (the shipped clean fixture).
+- Human side (non-AI-register proxy fixtures):
+  `tests/humanizer/fixtures/sitefactory_p18.json` (candidate text plus its
+  three 10-13-word toy sample texts; a parity/template fixture, not recorded
+  human-written documents) and `tests/fixtures/voice/clean/clean-notes.md`
+  (the shipped clean fixture).
 - AI side: the fixed labeled synthetic AI-register counterexamples in
   `humanizer/learn/voice_brief.py` (COUNTEREXAMPLES), the AI-tell register
   exemplars in `humanizer/hooks/voice_tells.py` (EXEMPLARS), and
@@ -22,13 +24,23 @@ Labels and sources:
 Method: per candidate row, the raw statistic is computed with the shipped
 table loaders and statistic helpers, ignoring the battery's word floors (every
 doc here is far under them; the floor is recorded per row). The candidate
-threshold is the pooled human nearest-rank b99 (the #249 band law). The
-promotion convention (owner standing approval 2026-12-23, recorded in
-COVERAGE): promote only when the human-side flag rate at the threshold is at
-most 0.15, the separation points in one direction, and the margin is
-defensible given n - operationalized as a human Wilson-95 upper bound at or
-below 0.15 plus a non-overlapping AI Wilson lower bound. No row clears that,
-because n human = 5.
+threshold is the pooled human nearest-rank b99 (the #249 band law).
+
+Promotion rule, exactly as implemented in the script's `_reason`: a row
+promotes only when (1) the human side clears the 10-doc margin floor (`hn <
+10` blocks the row), (2) the human Wilson-95 upper bound is at most 0.15, and
+(3) the AI-side Wilson-95 lower bound clears the human upper bound. The
+delta-direction check (separation read in one consistent direction) is part
+of the rule as the build brief describes it; the script does not evaluate it
+mechanically (the direction is reported from the raw medians), and with the
+human flag rate pinned at 0 the separation ratio is undefined on every row.
+
+Structural fact: the nearest-rank b99 threshold is the human maximum for n
+human docs below 100 (at n = 100 it is the 99th of 100 values, so at most one
+doc can flag), so the human-side flag rate is exactly 0 by construction at
+this bench's n = 5. Separation can only be carried by the AI-side Wilson
+lower bound; the human-side rate carries no signal here. No row clears the
+rule.
 
 ## Bench set
 

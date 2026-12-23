@@ -4,9 +4,10 @@
 Measures the W1/W2 candidate battery rows on the repo's own shipped labeled
 fixtures only - no new corpus, no network:
 
-  human side  the human-labeled shipped fixtures (tests/humanizer/fixtures/
+  human side  the non-AI-register proxy fixtures (tests/humanizer/fixtures/
               sitefactory_p18.json candidate + samples; tests/fixtures/voice/
-              clean/clean-notes.md)
+              clean/clean-notes.md); the label provenance is proxy-only, no
+              fixture is verified human authorship
   AI side     the labeled synthetic AI-register exemplars (learn/voice_brief.py
               COUNTEREXAMPLES; hooks/voice_tells.py EXEMPLARS; the tell fixture)
 

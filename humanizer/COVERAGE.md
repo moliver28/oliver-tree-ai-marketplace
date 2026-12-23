@@ -362,28 +362,39 @@ word lists.
 
 ## FP bench for the W1/W2 rows (W3, issue #277) - no promotions
 
-The W3 bench measures the 15 W1/W2 candidate values on the repository's own
-shipped labeled fixtures only (no new corpus, no network; run 2026-12-23,
-script and verbatim output in `references/humanizer/fp-bench-w3.py` and
-`references/humanizer/fp-bench-w3.md`). Human side: the human-labeled
-`tests/humanizer/fixtures/sitefactory_p18.json` texts and the shipped clean
-fixture `tests/fixtures/voice/clean/clean-notes.md` (5 docs, 200 words). AI
-side: the labeled synthetic AI-register exemplars in
-`humanizer/learn/voice_brief.py` (COUNTEREXAMPLES), `humanizer/hooks/voice_tells.py`
-(EXEMPLARS), and `tests/fixtures/voice/tells/tell-sample.md` (25 docs, 451
-words). The 11 `data/register/` tables are aggregate-only by their own law and
-contribute zero documents; the battery goldens are a seeded random-word
-corpus with no human or AI-register label and sit on neither side.
+The W3 bench measures 14 candidate measures across 16 printed row blocks on
+the repository's own shipped proxy fixtures only (no new corpus, no network;
+run 2026-12-23, script and verbatim output in
+`references/humanizer/fp_bench_w3.py` and `references/humanizer/fp-bench-w3.md`).
+Human side (non-AI-register proxy fixtures; the label provenance is
+proxy-only, no fixture is verified human authorship):
+`tests/humanizer/fixtures/sitefactory_p18.json` (a parity/template fixture:
+the candidate text plus three 10-13-word toy sample texts, not recorded
+human-written documents) and the shipped clean fixture
+`tests/fixtures/voice/clean/clean-notes.md` (5 docs, 200 words). AI side: the
+labeled synthetic AI-register exemplars in `humanizer/learn/voice_brief.py`
+(COUNTEREXAMPLES), `humanizer/hooks/voice_tells.py` (EXEMPLARS), and
+`tests/fixtures/voice/tells/tell-sample.md` (25 docs, 451 words). The 11
+`data/register/` tables are aggregate-only by their own law and contribute
+zero documents; the battery goldens are a seeded random-word corpus with no
+human or AI-register label and sit on neither side.
 
-Promotion convention (owned, confirmed by the owner's standing approval
-2026-12-23): a row promotes only when its human-side flag rate at the chosen
-threshold is at most 0.15, the separation points in one consistent direction,
-and the margin is defensible given n (operationalized as a human Wilson-95
-upper bound at or below 0.15 and a non-overlapping AI Wilson lower bound).
-Threshold = the pooled human nearest-rank b99 (#249's band law). Raw row
-statistics are computed with the shipped table loaders; every document is far
-under the battery's 300-word row floor, so the floors are recorded, never
-applied, and no reading here is band-grade.
+Promotion rule, exactly as implemented in the bench script's `_reason`: a row
+promotes only when (1) the human side clears the 10-doc margin floor (`hn <
+10` blocks the row), (2) the human Wilson-95 upper bound is at most 0.15, and
+(3) the AI-side Wilson-95 lower bound clears the human upper bound. The
+delta-direction check (separation read in one consistent direction) is part
+of the rule as the build brief describes it; the script does not evaluate it
+mechanically (the direction is reported from the raw medians), and with the
+human flag rate pinned at 0 the separation ratio is undefined on every row.
+Threshold = the pooled human nearest-rank b99 (#249's band law). Structural
+fact: for n human docs below 100 the nearest-rank b99 band is the human
+maximum, so the human-side flag rate is exactly 0 by construction (at n = 100
+the band is the 99th of 100 values, so at most one doc can flag); separation
+must be carried by the AI-side Wilson bound, never by a human-side signal.
+Raw row statistics are computed with the shipped table loaders; every
+document is far under the battery's 300-word row floor, so the floors are
+recorded, never applied, and no reading here is band-grade.
 
 | Row | n human / AI | human median | AI median | delta | b99 threshold | human rate | AI rate | promote |
 |---|---|---|---|---|---|---|---|---|
