@@ -130,7 +130,7 @@ the pattern-16 and pattern-17 formatting families
 
 ## Battery families (4)
 
-The battery report carries 117 rows in full (111 per-text spec rows, 3 corpus
+The battery report carries 123 rows in full (117 per-text spec rows, 3 corpus
 rows, 3 method rows; the suite pins the total). Four battery families touch
 the coverage surface this contract tracks: the gate marker family, the
 family-35 budget row, and the two band-gated advisory method rows of wave
@@ -145,7 +145,7 @@ H-C.
 
 L10-18 and L10-20 stay contextual-only because both are band-gated advisory
 fields: absent learned bands mean no output and no fail line, so no
-mechanical rule can fire for them today. The battery's other 105 rows are
+mechanical rule can fire for them today. The battery's other 119 rows are
 report-only measures with their own spec pins in
 `tests/humanizer/test_voice_battery.py`; they measure, they never gate.
 
@@ -460,3 +460,48 @@ the same reading as W2: report-only rows do not bump the battery measure-set
 version (BATTERY_VERSION stays 1.3.0; #274 carries no rule for a bump and W1
 and W2 added rows without one). The parse-tool contracts live in
 tests/humanizer/test_parse_tools.py.
+
+## W4 opt-in surprisal tool and rows (1.25.0, W4; issue #270)
+
+`learn/voice_surprisal.py` scores per-token surprisal offline with a local
+causal LM and writes six report-only battery rows into the user-local parse
+table (`learned/parse-derived.json`, the W3 channel: absent file or absent
+key reads unavailable, never an error). Rows: L10-21 mean surprisal in bits,
+L10-22 surprisal variance, L10-23 UID deviation rate, L10-24 contour trend,
+L10-25 contour peak position, L10-26 contour burstiness. The formulas sit in
+the tool docstring and `PROVENANCE.md`; UID after Jaeger 2010 (Cognitive
+Science 34(4):680-722) and Levy & Jaeger 2007 (NIPS 19), burstiness after
+Goh & Barabasi 2008 (EPL 81:48002). All six rows sit on the battery word
+unit: tokenizer-token surprisals aggregate into the containing battery word
+through the tokenizer's offset mapping, and the 300-word floors stay
+word-based. L10-23 is an OWNED OPERATIONALIZATION: Jaeger 2010 and Levy &
+Jaeger 2007 motivate the equal-information principle, not our formula.
+
+Tier: opt-in offline batch, report-only. Never gate, never advisory: no row
+of this family is on the gate path, and promotion would need its own
+measured FP bench plus a separate ruling.
+
+Backend constraint (binding): local causal LM only, through the MIT
+minicons wrapper over transformers + torch (user-side installs, never
+vendored; `VOICE_SURPRISAL_MODEL` names the model, default `gpt2`). Zero
+cloud-LM scoring (the Claude API has no logprobs; see #267), zero network at
+run time: `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` are hard-set to 1
+before the model load, so a model that is
+not already on the machine fails open with one install hint and exit 0.
+Absent extra behaves identically (one hint, exit 0, no table and no cache
+write).
+
+Latency note (offline tool, never on the hot path): measured on this
+machine (CPython 3.11.15), 500-word text, min of 5 runs: 40.4 ms for the
+absent-extra path (process start plus the battery import plus the one hint
+line); the pure contour math reads 0.34 ms per 500 scored values. The LM
+inference cost is not measured here (minicons and a GPT-2-class local model
+are absent on this machine), so it is recorded as UNMET, not estimated.
+The gate imports nothing new: `grep -n voice_surprisal humanizer/hooks/*.py
+humanizer/learn/voice_battery_core.py` is empty.
+
+Cache: `learned/surprisal-cache.json`, digest-keyed (sha256 of the model
+name, the raw-text sha256, and the snapshot digest), rows carry the model
+name, the raw-text sha256, the snapshot id beside its sha256, and the six
+measures only, never text; bounded to the most recent 200 documents. The
+contract suite is `tests/humanizer/test_surprisal_tool.py`.
