@@ -5,7 +5,7 @@ One shared pass over a text produces every measure of the battery map
 (.zcode/agent-tasks/humanizer-measures-map.out.md, section 3a, plus the five
 rows the methodologist's re-tier pass added: L2-5, L7-6, L10-15, L11-2,
 L11-11). The rows are
-the spec: 90 measures in the levels L1 to L11, each with a source paper of
+the spec: 103 measures in the levels L1 to L11, each with a source paper of
 status "read in full" and a resource class R0 or R1 (closed lists, 5.6 KB in
 all). No packages, corpora, models, or VADER-derived data ship. Standard
 library only.
@@ -302,6 +302,12 @@ SPEC = {
     "L2-16": ("L2", "valence SD", "rating", "w", 300, "none", None),
     "L2-17": ("L2", "mean arousal", "rating", "w", 300, "none", None),
     "L2-18": ("L2", "mean dominance", "rating", "w", 300, "none", None),
+    "L2-19": ("L2", "RM sensory-perceptual marker rate", "per1000w", "w", 300, "rate1000w", None),
+    "L2-20": ("L2", "RM spatial marker rate", "per1000w", "w", 300, "rate1000w", None),
+    "L2-21": ("L2", "RM temporal marker rate", "per1000w", "w", 300, "rate1000w", None),
+    "L2-22": ("L2", "RM cognitive-operations marker rate", "per1000w", "w", 300, "rate1000w", None),
+    "L2-23": ("L2", "propositional density (verb share)", "share01", "w", 300, "share_t", None),
+    "L2-24": ("L2", "LCM abstraction index (state-verb share)", "share01", "w", 300, "share_t", None),
     "L3-1": ("L3", "nominalization rate", "per1000w", "w", 500, "rate1000w", None),
     "L3-2": ("L3", "adjective-suffix rate", "per1000w", "w", 500, "rate1000w", None),
     "L3-3": ("L3", "adverb in -ly rate", "per1000w", "w", 500, "rate1000w", None),
@@ -350,6 +356,13 @@ SPEC = {
     "L9-18": ("L9", "LM litigious rate", "per1000w", "user", 500, "rate1000w", None),
     "L9-19": ("L9", "LM constraining rate", "per1000w", "user", 500, "rate1000w", None),
     "L9-20": ("L9", "LM modal rate", "per1000w", "user", 500, "rate1000w", None),
+    "L9-21": ("L9", "regulatory focus predominance", "ratio", "w", 300, "none", None),
+    "L9-22": ("L9", "attribution-verb rate", "per1000w", "w", 300, "rate1000w", None),
+    "L9-23": ("L9", "eMFD care proportion", "share01", "emfd", 300, "share_t", None),
+    "L9-24": ("L9", "eMFD fairness proportion", "share01", "emfd", 300, "share_t", None),
+    "L9-25": ("L9", "eMFD loyalty proportion", "share01", "emfd", 300, "share_t", None),
+    "L9-26": ("L9", "eMFD authority proportion", "share01", "emfd", 300, "share_t", None),
+    "L9-27": ("L9", "eMFD sanctity proportion", "share01", "emfd", 300, "share_t", None),
     "L10-1": ("L10", "marker-word rate", "per1000w", "w", 1000, "rate1000w", None),
     "L10-2": ("L10", "banned words and phrases", "per1000s", "w", 2000, "rate1000s", None),
     "L10-9": ("L10", "noun-heavy marker", "ratio", "w", 500, "none", None),
@@ -571,6 +584,103 @@ def lm_table():
         _LM_CACHE["key"] = key
         _LM_CACHE["table"] = tbl
     return _LM_CACHE["table"]
+
+
+# ---- shipped lexicon tables and the user-local eMFD table (W2, 1.23.0) ----
+# The RM, Gamache, attribution-verb and LCM tables ship as derived JSON under
+# data/ (owner ruling D4, issue #276, and D3, issue #275; _provenance and a
+# LICENSE sidecar per table). The eMFD word scores never ship: the user
+# fetches the CSV and runs learn/emfd_derive.py, which writes a
+# foundation-probability table under the learned directory. Every loader is
+# lazy and fail-open: an absent table makes its rows read None (unavailable),
+# never an error.
+SHIPPED_TABLES = {
+    "rm": "rm-marker-derived.json",
+    "gamache": "gamache-derived.json",
+    "attribution": "attribution-verb-derived.json",
+    "lcm": "lcm-derived.json",
+}
+RM_CATEGORIES = ("sensory-perceptual", "spatial", "temporal", "cognitive-operations")
+EMFD_CATEGORIES = ("care", "fairness", "loyalty", "authority", "sanctity")
+EMFD_TABLE_FILE = "emfd-derived.json"
+_TABLE_CACHE = {}
+_EMFD_CACHE = {"key": None, "table": None}
+
+
+def shipped_table(name):
+    """One shipped lexicon table as the parsed JSON object, lazy and cached.
+    Returns None when the file is absent or unreadable (fail-open)."""
+    if name in _TABLE_CACHE:
+        return _TABLE_CACHE[name]
+    obj = None
+    try:
+        with pathlib.Path(_data(SHIPPED_TABLES[name])).open(encoding="utf-8") as fh:
+            obj = json.load(fh)
+    except (OSError, ValueError):
+        obj = None
+    _TABLE_CACHE[name] = obj
+    return obj
+
+
+_TABLE_LOOKUPS = {}
+
+
+def category_table(name):
+    """word -> category label for the one-label tables (rm, gamache, lcm),
+    or None. A malformed table reads None, never an error."""
+    if name not in _TABLE_LOOKUPS:
+        tbl = None
+        obj = shipped_table(name)
+        if obj:
+            try:
+                tbl = dict(zip(obj["words"], obj["categories"]))
+            except (KeyError, TypeError):
+                tbl = None
+        _TABLE_LOOKUPS[name] = tbl
+    return _TABLE_LOOKUPS[name]
+
+
+def attribution_table():
+    """word -> tuple of attribution groups, or None (fail-open)."""
+    if "attribution" not in _TABLE_LOOKUPS:
+        tbl = None
+        obj = shipped_table("attribution")
+        if obj:
+            try:
+                tbl = dict(zip(obj["words"], (tuple(g) for g in obj["groups"])))
+            except (KeyError, TypeError):
+                tbl = None
+        _TABLE_LOOKUPS["attribution"] = tbl
+    return _TABLE_LOOKUPS["attribution"]
+
+
+def emfd_table():
+    """The user-local eMFD foundation table written by learn/emfd_derive.py,
+    or None: word -> (care, fairness, loyalty, authority, sanctity) probabilities.
+    Keyed by (path, mtime, size) so a fresh derivation is picked up in the same
+    process. Absent reads None: the eMFD rows read unavailable, never an error."""
+    path = os.path.join(learned_dir(), EMFD_TABLE_FILE)
+    try:
+        st = os.stat(path)
+    except OSError:
+        _EMFD_CACHE["key"] = None
+        _EMFD_CACHE["table"] = None
+        return None
+    key = (path, st.st_mtime, st.st_size)
+    if _EMFD_CACHE["key"] != key:
+        tbl = None
+        try:
+            with pathlib.Path(path).open(encoding="utf-8") as fh:
+                obj = json.load(fh)
+            words = obj.get("words") or []
+            cols = [obj.get(f) or () for f in EMFD_CATEGORIES]
+            if words and all(len(c) == len(words) for c in cols):
+                tbl = dict(zip(words, zip(*cols)))
+        except (OSError, ValueError, TypeError):
+            tbl = None
+        _EMFD_CACHE["key"] = key
+        _EMFD_CACHE["table"] = tbl
+    return _EMFD_CACHE["table"]
 
 
 # Language style matching (LSM) reuses the existing L11 function-word counts:
@@ -1198,7 +1308,7 @@ def scan(text, phrases=True, tri=False):
 
 
 def values(a, ref=None, window=None):
-    """All 90 measure values from one shared pass. Below its minimum a
+    """All 103 measure values from one shared pass. Below its minimum a
     measure reads None. ref carries the pooled reference rows for the L11
     distances, the register stats for L10-14, the per-document rate rows and
     the PCA and Cholesky blocks for the reference-derived axes."""
@@ -1239,6 +1349,8 @@ def values(a, ref=None, window=None):
             return n < mv or not ref
         if mk == "user":
             return n < mv or lm_table() is None
+        if mk == "emfd":
+            return n < mv or emfd_table() is None
         return False
 
     out = {}
@@ -1515,6 +1627,38 @@ def values(a, ref=None, window=None):
             if want(mid):
                 words = lm.get(cat) or frozenset()
                 out[mid] = _per(sum(1 for w in toks if w in words), n, 1000.0)
+    # W2 lexicon rows (shipped tables, report-only, fail-open). A row whose
+    # table is absent stays None from the below_min pass.
+    rm = category_table("rm")
+    if rm:
+        for mid, cat in zip(("L2-19", "L2-20", "L2-21", "L2-22"), RM_CATEGORIES):
+            if want(mid):
+                out[mid] = _per(sum(1 for w in toks if rm.get(w) == cat), n, 1000.0)
+    lcm = category_table("lcm")
+    if lcm and (want("L2-23") or want("L2-24")):
+        verb_classes = [lcm[w] for w in toks if w in lcm]
+        if want("L2-23"):
+            out["L2-23"] = len(verb_classes) / float(n) if n else None
+        if want("L2-24"):
+            out["L2-24"] = (sum(1 for c in verb_classes if c == "sv")
+                            / float(len(verb_classes)) if verb_classes else None)
+    gam = category_table("gamache")
+    if gam and want("L9-21"):
+        promo = sum(1 for w in toks if gam.get(w) == "promotion")
+        prev = sum(1 for w in toks if gam.get(w) == "prevention")
+        out["L9-21"] = (promo - prev) / float(promo + prev) if promo + prev else None
+    attrib = attribution_table()
+    if attrib and want("L9-22"):
+        out["L9-22"] = _per(sum(1 for w in toks if w in attrib), n, 1000.0)
+    emfd = emfd_table()
+    if emfd is not None and any(want(mid) for mid in ("L9-23", "L9-24", "L9-25",
+                                                     "L9-26", "L9-27")):
+        vecs = [emfd[w] for w in toks if w in emfd]
+        mass = [sum(v[i] for v in vecs) for i in range(len(EMFD_CATEGORIES))] if vecs else []
+        total = sum(mass)
+        for mid, m in zip(("L9-23", "L9-24", "L9-25", "L9-26", "L9-27"), mass):
+            if want(mid):
+                out[mid] = m / total if total else None
     # L11 LSM row: the existing function-word counts against the reference.
     if want("L11-13"):
         fwm = ref.get("fw_mean")

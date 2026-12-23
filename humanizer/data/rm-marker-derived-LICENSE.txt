@@ -1,0 +1,37 @@
+Reality-monitoring marker list: attribution and terms
+=====================================================
+
+The shipped file rm-marker-derived.json is our own word selection that
+instantiates the reality-monitoring (RM) criteria published by:
+
+  Johnson, M. K., & Raye, C. L. (1981). Reality monitoring.
+  Psychological Review, 88(1), 67-85.
+
+  Sporer, S. L. (1997). The less travelled road to truth: Verbal cues in
+  deception detection in accounts of fabricated and self-experienced
+  events. Applied Cognitive Psychology, 11(5), 373-397.
+
+  Vrij, A., Edward, K., Roberts, K. P., & Bull, R. (2000). Detecting
+  deceit via analysis of verbal and nonverbal behavior. Journal of
+  Nonverbal Behavior, 24(4), 239-263.
+
+  Gancedo, Y., Farina, F., Abad, A. S., & Diez, E. (2021). Reality
+  monitoring: A meta-analytical review for forensic practice. The
+  European Journal of Psychology Applied to Legal Context, 13(2),
+  99-110. doi: 10.5093/ejpalc2021a10
+
+The checklist papers define the criteria (perceptual information, spatial
+information, temporal information, cognitive operations) but publish no
+word list. Word membership is our selection of common English words that
+instantiate each criterion. It is an owned selection, not a verbatim
+published list.
+
+Terms: report-only measurement aid. Before any advisory use it needs a
+measured false-positive bench and a separate owner ruling; it never
+gates. Do not resell it. Reuse as this derived table was approved by
+owner ruling D4 (issue #276, 2026-12-20).
+
+What ships: one category label per word for 96 single words.
+What does not ship: the raw source texts. They stay in the development
+scratch store and are identified by their sha256 in the _provenance
+block.

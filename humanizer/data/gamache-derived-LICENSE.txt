@@ -1,0 +1,30 @@
+Regulatory focus word list: license and attribution
+===================================================
+
+The shipped file gamache-derived.json is the 52-word English regulatory
+focus list (27 promotion, 25 prevention) published and validated by:
+
+  Gamache, D. L., McNamara, G., Mannor, M. J., & Johnson, R. E. (2015).
+  Motivated to acquire? The impact of CEO regulatory focus on firm
+  acquisitions. Academy of Management Journal, 58(4), 1261-1282.
+  doi: 10.5465/amj.2013.0377
+
+The English words were read from the reprint in S1 Table of:
+
+  Marszalek, M., Miazek, A., & Roczniewska, M. (2023). Promotion and
+  prevention regulatory focus LIWC dictionary. Polish adaptation and
+  validation. PLOS ONE, 18(7), e0288726.
+  doi: 10.1371/journal.pone.0288726
+
+That article is open access under the Creative Commons Attribution
+License (CC BY 4.0); its S1 Table prints the Gamache columns. The list
+itself is a validated scientific instrument; cite Gamache et al. 2015
+(and the PLOS reprint) in any work that uses it.
+
+Terms: the list ships for research-grade measurement only. Do not
+resell it. Reuse as this derived table was approved by owner ruling D4
+(issue #276, 2026-12-20).
+
+What ships: one category label per word (promotion or prevention).
+What does not ship: the raw S1 Table file. It stays in the development
+scratch store and is identified by its sha256 in the _provenance block.

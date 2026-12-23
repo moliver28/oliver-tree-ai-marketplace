@@ -1,0 +1,36 @@
+eMFD word scores: license and citation
+======================================
+
+The eMFD (extended Moral Foundations Dictionary) word scores are
+distributed inside the eMFDscore repository:
+
+  https://github.com/medianeuroscience/emfdscore
+  (file: emfdscore/dictionaries/emfd_scoring.csv)
+
+Citation:
+
+  Hopp, F. R., Fisher, J. T., Cornell, D., Huskey, R., & Weber, R. (2020).
+  The extended Moral Foundations Dictionary (eMFD): Development and
+  applications of a crowd-sourced approach to extracting moral intuitions
+  from text. Behavior Research Methods.
+  doi: 10.3758/s13428-020-01433-0
+
+Terms, verified 2026-12-20 and again 2026-12-22: the repository is
+licensed GNU GPL-3.0, which permits NON-COMMERCIAL use, distribution, and
+modification; commercial use requires an application to the authors. The
+word-score data carries no separate data license or redistribution
+grant. That is why the word-score list is never committed to this
+repository and never ships in the plugin: the plugin ships only the
+deterministic deriver (learn/emfd_derive.py), the user fetches the CSV
+under the eMFDscore terms, and the derived foundation table stays on the
+user's machine under the learned-state directory. The version verified
+at build time has sha256
+d75e0ddfb3e93c7b492b2be0cbeb4b5c65c8c185575c9152069ee5246870d2e6; the
+deriver prints the sha256 of the user's copy in full in both modes.
+
+What ships: code only (the deriver and this notice).
+What does not ship: the eMFD word-score list, in any form, and any table
+built from it. Do not commit the fetched CSV or the derived JSON.
+
+The eMFDscore CODE is GPL-3.0 and is excluded unconditionally: no code
+from that repository is vendored, imported, or translated here.

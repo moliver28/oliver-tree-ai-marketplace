@@ -9,7 +9,7 @@ Guidance for any agent (zcode, claude-code, codex, hermes-style, or other) worki
 
 ## Marketplace layout (2026-12-19)
 
-- 20 packaged plugins / 22 skills total: humanizer-voice 1.22.0, decision-advisor 0.1.0, file-query 0.2.4, uxr-plugin 0.8.4 (+4 skills), and 16 newly packaged bare skills (business/engineering/hobby/research) at 0.1.0. Every skill installs from the Discover tab; `file-query/install.sh` remains the update path for that skill.
+- 20 packaged plugins / 22 skills total: humanizer-voice 1.23.0, decision-advisor 0.1.0, file-query 0.2.4, uxr-plugin 0.8.4 (+4 skills), and 16 newly packaged bare skills (business/engineering/hobby/research) at 0.1.0. Every skill installs from the Discover tab; `file-query/install.sh` remains the update path for that skill.
 - Repo-side-only material lives in `references/` (root) — evidence docs and measurements deliberately excluded from all payloads; marketplace installs ship plugin dirs wholesale, so nothing end users must not receive may sit inside a plugin dir. file-query's evidence doc: `references/file-query/tool-verification.md` (cited in PR bodies per the gate below).
 
 ## Reference corpora (all plugins; details + rules in [REFERENCE-CORPUS.md](REFERENCE-CORPUS.md))

@@ -676,12 +676,12 @@ def section_d():
         ck(needle in voice, f"D2 voice.md carries {needle!r}")
     skill = eol(SKILL_MD.read_text(encoding="utf-8")) \
         if SKILL_MD.is_file() else ""
-    ck("/voice rule" in skill and "version: 1.22.0" in skill,
-       "D3 SKILL.md carries the /voice rule bullet at 1.22.0")
+    ck("/voice rule" in skill and "version: 1.23.0" in skill,
+       "D3 SKILL.md carries the /voice rule bullet at 1.23.0")
     py = eol(PLUGIN_YAML.read_text(encoding="utf-8")) \
         if PLUGIN_YAML.is_file() else ""
-    ck("learn/voice_rule.py" in py and "version: 1.22.0" in py,
-       "D4 plugin.yaml lists the authoring CLI at 1.22.0")
+    ck("learn/voice_rule.py" in py and "version: 1.23.0" in py,
+       "D4 plugin.yaml lists the authoring CLI at 1.23.0")
     readme = eol(README.read_text(encoding="utf-8")) if README.is_file() else ""
     ck("/voice rule" in readme, "D5 README plugin row names /voice rule")
     chlog = eol(CHANGELOG.read_text(encoding="utf-8")) \
