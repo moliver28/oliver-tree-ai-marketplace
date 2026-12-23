@@ -359,3 +359,57 @@ The contract suite tests/humanizer/test_norm_tables.py covers the six
 shipped tables (counts, parallel arrays, label vocabularies or value
 ranges, provenance shape, byte pins, sidecars) and the two never-shipped
 word lists.
+
+## FP bench for the W1/W2 rows (W3, issue #277) - no promotions
+
+The W3 bench measures the 15 W1/W2 candidate values on the repository's own
+shipped labeled fixtures only (no new corpus, no network; run 2026-12-23,
+script and verbatim output in `references/humanizer/fp-bench-w3.py` and
+`references/humanizer/fp-bench-w3.md`). Human side: the human-labeled
+`tests/humanizer/fixtures/sitefactory_p18.json` texts and the shipped clean
+fixture `tests/fixtures/voice/clean/clean-notes.md` (5 docs, 200 words). AI
+side: the labeled synthetic AI-register exemplars in
+`humanizer/learn/voice_brief.py` (COUNTEREXAMPLES), `humanizer/hooks/voice_tells.py`
+(EXEMPLARS), and `tests/fixtures/voice/tells/tell-sample.md` (25 docs, 451
+words). The 11 `data/register/` tables are aggregate-only by their own law and
+contribute zero documents; the battery goldens are a seeded random-word
+corpus with no human or AI-register label and sit on neither side.
+
+Promotion convention (owned, confirmed by the owner's standing approval
+2026-12-23): a row promotes only when its human-side flag rate at the chosen
+threshold is at most 0.15, the separation points in one consistent direction,
+and the margin is defensible given n (operationalized as a human Wilson-95
+upper bound at or below 0.15 and a non-overlapping AI Wilson lower bound).
+Threshold = the pooled human nearest-rank b99 (#249's band law). Raw row
+statistics are computed with the shipped table loaders; every document is far
+under the battery's 300-word row floor, so the floors are recorded, never
+applied, and no reading here is band-grade.
+
+| Row | n human / AI | human median | AI median | delta | b99 threshold | human rate | AI rate | promote |
+|---|---|---|---|---|---|---|---|---|
+| L2-13 | 5 / 25 | 4.921 | 6.091 | 1.111 | 6.008 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-14 | 5 / 25 | 0.000 | 0.000 | 0.003 | 0.030 | 0/5 (0.000) | 3/25 (0.120) | no |
+| L2-15 | 5 / 25 | 5.643 | 6.000 | 0.264 | 5.910 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-16 | 5 / 25 | 0.707 | 1.002 | 0.261 | 0.955 | 0/5 (0.000) | 14/25 (0.560) | no |
+| L2-17 | 5 / 25 | 3.405 | 4.364 | 0.739 | 4.119 | 0/5 (0.000) | 16/25 (0.640) | no |
+| L2-18 | 5 / 25 | 5.820 | 5.715 | -0.040 | 6.395 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-19 | 5 / 25 | 0.000 | 0.000 | 6.276 | 0.000 | 0/5 (0.000) | 3/25 (0.120) | no |
+| L2-20 | 5 / 25 | 0.000 | 0.000 | -5.725 | 100.000 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-21 | 5 / 25 | 0.000 | 0.000 | -15.129 | 71.429 | 0/5 (0.000) | 0/25 (0.000) | no |
+| L2-22 | 5 / 25 | 0.000 | 0.000 | 3.067 | 8.197 | 0/5 (0.000) | 1/25 (0.040) | no |
+| L2-23 | 5 / 25 | 0.231 | 0.214 | -0.037 | 0.311 | 0/5 (0.000) | 6/25 (0.240) | no |
+| L2-24 | 5 / 24 | 0.000 | 0.000 | -0.005 | 0.333 | 0/5 (0.000) | 1/24 (0.042) | no |
+| L9-21 | 0 / 2 | n/a | 1.000 | n/a | n/a | 0/0 (0.000) | 0/2 (0.000) | no |
+| L9-21-prev | 5 / 25 | 0.000 | 0.000 | 0.000 | 0.000 | 0/5 (0.000) | 0/25 (0.000) | no |
+| L9-21-promo | 5 / 25 | 0.000 | 0.000 | 3.818 | 0.000 | 0/5 (0.000) | 2/25 (0.080) | no |
+| L9-22 | 5 / 25 | 32.787 | 0.000 | -35.236 | 100.000 | 0/5 (0.000) | 1/25 (0.040) | no |
+
+Every row stays report-only. Reason, with the numbers: n human = 5 (one
+document over 40 words, all under the 300-word row floor), so the nearest-rank
+b99 threshold is the human maximum by construction, the human flag rate is
+0/5 with a Wilson-95 upper bound of 0.434 - far above 0.15 - and the
+separation ratio is undefined (human rate 0). L9-21 has no evaluable human
+document at all (no Gamache word appears in the human fixtures). Direction
+notes only: AI-side medians run higher on AoA (L2-13), valence and valence SD
+(L2-15, L2-16), arousal (L2-17), and lower on attribution-verb rate (L9-22);
+with n = 5 these directions are not margin-defensible and carry no promotion.
