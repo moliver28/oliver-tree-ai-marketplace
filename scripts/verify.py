@@ -479,13 +479,13 @@ for p in data["plugins"]:
             env = {**os.environ, "VOICE_GATE_VECTOR": "off",
                    "VOICE_LEARNED_DIR": str(pathlib.Path(td) / "learned-state")}
             pathlib.Path(env["VOICE_LEARNED_DIR"]).mkdir()
-            r = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
+            r = subprocess.run([sys.executable, str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r.returncode == 1, "voice_check regex layer fails tell-laden text (exit 1)")
             ck(not list(pathlib.Path(td).glob("*.voice-pass"))
                and not list(pathlib.Path(env["VOICE_LEARNED_DIR"]).glob("*.voice-pass")),
                "voice_check writes no marker on failure (beside the source or in the state dir)")
             vf.write_text("The scanner loads the rules from the shared module, so the hook and the checker cannot drift.")
-            r2 = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
+            r2 = subprocess.run([sys.executable, str(hooks_dir / "voice_check.py"), str(vf)], capture_output=True, text=True, env=env)
             ck(r2.returncode == 0 and "PASS" in r2.stdout, "voice_check passes clean text and writes marker")
             # the subprocess learned dir, resolved through the shared function
             # (the in-process vt keeps its own LEARNED_DIR, so pin it here)
@@ -518,7 +518,7 @@ for p in data["plugins"]:
                f"domain field: a mixed document classifies code, syntax, quote, and prose ({sorted(_mixed_doms)})")
             # gate fail JSON: findings array with the domain key last + [domain: X] tag
             vf.write_text("Use `leverage` in the build script before the audit reads the seamless stack.")
-            r_dom = subprocess.run(["python3", str(hooks_dir / "voice_check.py"), "--json", str(vf)],
+            r_dom = subprocess.run([sys.executable, str(hooks_dir / "voice_check.py"), "--json", str(vf)],
                                    capture_output=True, text=True, env=env)
             try:
                 _rows = [json.loads(line) for line in r_dom.stdout.strip().splitlines()]
@@ -580,18 +580,18 @@ ck(len(skills) >= 6, f"skill count {len(skills)} >= 6")
 hooks = ROOT / "humanizer" / "hooks" / "gate.py"
 sloppy = "The tool serves as a foundation for innovation, and that is okay. It is not just about speed, it is about unlocking value at the end of the day."
 clean = "The scanner loads the rules from the shared module, so the hook and the checker cannot drift."
-r_chat = subprocess.run(["python3", str(hooks), "--surface", "chat"], input="The configuration was completed in order to provide a really robust system that everybody in the building uses daily without any problems.", capture_output=True, text=True)
+r_chat = subprocess.run([sys.executable, str(hooks), "--surface", "chat"], input="The configuration was completed in order to provide a really robust system that everybody in the building uses daily without any problems.", capture_output=True, text=True)
 ck(r_chat.returncode == 4, "gate chat surface fails STE-breaking text (exit 4)")
-r_chat2 = subprocess.run(["python3", str(hooks), "--surface", "chat"], input="Set the timeout. The scanner reads the config first. Save the file.", capture_output=True, text=True)
+r_chat2 = subprocess.run([sys.executable, str(hooks), "--surface", "chat"], input="Set the timeout. The scanner reads the config first. Save the file.", capture_output=True, text=True)
 ck(r_chat2.returncode == 0, "gate chat surface passes clean STE text (exit 0)")
 ck("Ste" not in r_chat2.stdout, "chat pass carries no nudge")
-r = subprocess.run(["python3", str(hooks)], input=sloppy, capture_output=True, text=True)
+r = subprocess.run([sys.executable, str(hooks)], input=sloppy, capture_output=True, text=True)
 ck(r.returncode == 4 and json.loads(r.stdout)["status"] == "fail", "gate fails sloppy text (exit 4)")
-r2 = subprocess.run(["python3", str(hooks)], input=clean, capture_output=True, text=True)
+r2 = subprocess.run([sys.executable, str(hooks)], input=clean, capture_output=True, text=True)
 ck(r2.returncode == 0 and json.loads(r2.stdout)["status"] == "pass", "gate passes clean text (exit 0)")
 # gate self-containment on the explicit public surface: fail JSON = one repair
 # contract, max 5 patterns, patch-in-place instruction; pass JSON = zero tokens.
-r_pub = subprocess.run(["python3", str(hooks), "--surface", "public"], input=sloppy, capture_output=True, text=True)
+r_pub = subprocess.run([sys.executable, str(hooks), "--surface", "public"], input=sloppy, capture_output=True, text=True)
 try:
     pj = json.loads(r_pub.stdout)
     ck(r_pub.returncode == 4 and pj["status"] == "fail" and 1 <= pj["reported"] <= 5
@@ -599,7 +599,7 @@ try:
        "gate public surface self-containment: fail JSON carries the patch-in-place repair contract (max 5 patterns)")
 except Exception as e:
     ck(False, f"gate public-surface fail JSON parse: {e!r}")
-r_pub2 = subprocess.run(["python3", str(hooks), "--surface", "public"], input=clean, capture_output=True, text=True)
+r_pub2 = subprocess.run([sys.executable, str(hooks), "--surface", "public"], input=clean, capture_output=True, text=True)
 try:
     pj2 = json.loads(r_pub2.stdout)
     ck(r_pub2.returncode == 0 and pj2["status"] == "pass" and pj2["tokens_to_model"] == 0,
@@ -615,7 +615,7 @@ if not FAST:
             tdp = pathlib.Path(td)
             cal_script = ROOT / "humanizer" / "learn" / "calibrate.py"
             out_clean = tdp / "calibration_clean.json"
-            rc = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "clean"),
+            rc = subprocess.run([sys.executable, str(cal_script), "--corpus", str(voice_fix / "clean"),
                                  "--out", str(out_clean)], capture_output=True, text=True)
             ck(rc.returncode == 0, "calibrate.py runs on the clean fixture corpus (exit 0)")
             try:
@@ -627,7 +627,7 @@ if not FAST:
             except Exception as e:
                 ck(False, f"calibrate.py clean-corpus JSON parse: {e!r}")
             out_tell = tdp / "calibration_tells.json"
-            rc2 = subprocess.run(["python3", str(cal_script), "--corpus", str(voice_fix / "tells"),
+            rc2 = subprocess.run([sys.executable, str(cal_script), "--corpus", str(voice_fix / "tells"),
                                   "--out", str(out_tell)], capture_output=True, text=True)
             try:
                 cal2 = json.loads(out_tell.read_text())
@@ -639,7 +639,7 @@ if not FAST:
                 ck(False, f"calibrate.py tell-fixture JSON parse: {e!r}")
             dist_script = ROOT / "humanizer" / "learn" / "distill_phrases.py"
             out_rules = tdp / "rules.json"
-            rd = subprocess.run(["python3", str(dist_script), "--log", str(tdp / "absent.log"),
+            rd = subprocess.run([sys.executable, str(dist_script), "--log", str(tdp / "absent.log"),
                                  "--out", str(out_rules)], capture_output=True, text=True)
             try:
                 rules = json.loads(out_rules.read_text())
