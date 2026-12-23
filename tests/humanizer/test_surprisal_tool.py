@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract tests for the opt-in surprisal tool (W4, issue #270, 1.25.1).
+"""Contract tests for the opt-in surprisal tool (W4, issue #270, 1.25.2).
 
 Run: python3 tests/humanizer/test_surprisal_tool.py
 Exit 0 = every contract gate green (SKIP lines, never failures, cover the
@@ -131,11 +131,12 @@ class FakeScorer:
         return self.out
 
 
-fake = FakeScorer([("<s>", 0.0), ("The", 2.0), (" plan", 3.5)])
+fake = FakeScorer([("<s>", 0.0), ("The", -2.0), (" plan", -3.5)])
 ck(tool.token_surprisals(fake, "x") == [2.0, 3.5] and fake.calls == [("x", True)],
-   "scorer: base_two=True is requested and the no-context first token is dropped",
+   "scorer: base_two=True is requested, the no-context first token is dropped, "
+   "and log-probabilities negate into surprisals",
    str(fake.calls))
-fake_nested = FakeScorer([[("<s>", 0.0), ("a", 1.0), ("b", 2.0)]])
+fake_nested = FakeScorer([[("<s>", 0.0), ("a", -1.0), ("b", -2.0)]])
 ck(tool.token_surprisals(fake_nested, "x") == [1.0, 2.0],
    "scorer: the list-of-lists return shape normalizes")
 
@@ -170,7 +171,7 @@ class AlignScorer(FakeScorer):
         self.tokenizer = FakeTokenizer(spans)
 
 
-aligned = AlignScorer([("The", 0.5), (" team", 1.5), (" reads", 2.5), (".", 0.25)],
+aligned = AlignScorer([("The", -0.5), (" team", -1.5), (" reads", -2.5), (".", -0.25)],
                       [(0, 3), (3, 8), (8, 14), (14, 15)])
 ck(tool.word_surprisals(aligned, ALIGN_TEXT) == [1.5, 2.5]
    and aligned.tokenizer.calls == [(ALIGN_TEXT, False, True)],
@@ -178,9 +179,58 @@ ck(tool.word_surprisals(aligned, ALIGN_TEXT) == [1.5, 2.5]
    str(aligned.tokenizer.calls))
 ck(tool.word_surprisals(fake, ALIGN_TEXT) is None,
    "align: no tokenizer -> no alignment -> None (fail-open, never a guess)")
-short = AlignScorer([("a", 1.0), ("b", 2.0)], [(0, 1)])
+short = AlignScorer([("a", -1.0), ("b", -2.0)], [(0, 1)])
 ck(tool.word_surprisals(short, "ab") is None,
    "align: a token stream that does not align 1:1 with the offsets reads None")
+
+# 5b. context chunking (model-free): the pure boundary rule and, with a fake
+# scorer whose config exposes a small window, the full chunked splice.
+WORDS8 = [(i * 5, i * 5 + 4) for i in range(8)]
+SPANS8 = [(0, 4)] + [(i * 5 - 1, i * 5 + 4) for i in range(1, 8)]
+ck(tool.chunk_starts(SPANS8, WORDS8, 4) == [3, 6],
+   "chunk: budget 4 cuts an 8-token stream at word boundaries whenever the "
+   "remaining run exceeds the budget",
+   str(tool.chunk_starts(SPANS8, WORDS8, 4)))
+ck(tool.sliced_chunks(SPANS8, [3, 6]) == [(0, 3), (3, 6), (6, 8)],
+   "chunk: sliced_chunks partitions contiguously from 0 to len(spans)")
+WORDS20 = [(i * 5, i * 5 + 4) for i in range(20)]
+FULL = " ".join(["abcd"] * 20)
+CH1 = " ".join(["abcd"] * 15)
+CH2 = FULL[15 * 5 - 1:]
+class ChunkTokenizer:
+    def __init__(self, spans): self.spans, self.calls = spans, []
+    def __call__(self, text, add_special_tokens=True,
+                 return_offsets_mapping=False):
+        self.calls.append(text)
+        return {"offset_mapping": self.spans.get(text, [])}
+def spans_for(n_words):
+    return [(0, 4)] + [(i * 5 - 1, i * 5 + 4) for i in range(1, n_words)]
+class ChunkScorer:
+    """fake: n_positions=21 (budget 16: a chunk carries at most 16 tokens),
+    token_score returns the chunk's real-token pairs INCLUDING the
+    no-context leading one, logp of global token i being -(i + 1)."""
+    def __init__(self):
+        from types import SimpleNamespace as NS
+        self.model = NS(config=NS(n_positions=21))
+        self.tokenizer = ChunkTokenizer({
+            FULL: spans_for(20), CH1: spans_for(15),
+            CH2: [(i * 5, i * 5 + 5) for i in range(5)],
+        })
+    def token_score(self, text, base_two=False):
+        idx = self.tokenizer.spans.get(text)
+        off = {CH1: 0, CH2: 15}.get(text)
+        if idx is None or off is None:
+            return None
+        return [("tok", -(off + k + 1)) for k in range(len(idx))]
+chunk_sc = ChunkScorer()
+vals = tool.word_surprisals(chunk_sc, FULL)
+ck(vals == [float(v) for v in range(2, 16)] + [17.0, 18.0, 19.0, 20.0],
+   "chunk: two context chunks splice into one positive word stream; the "
+   "no-context first token of every chunk drops (words 0 and 15 unseen)",
+   str(vals))
+ck(len(chunk_sc.tokenizer.calls) == 3 and chunk_sc.tokenizer.calls[0] == FULL,
+   "chunk: the tokenizer runs once for the full text and once per chunk",
+   str(chunk_sc.tokenizer.calls))
 
 # 6. digest-keyed cache -------------------------------------------------------
 SNAP = "0" * 64

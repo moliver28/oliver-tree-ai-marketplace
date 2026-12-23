@@ -492,11 +492,15 @@ Absent extra behaves identically (one hint, exit 0, no table and no cache
 write).
 
 Latency note (offline tool, never on the hot path): measured on this
-machine (CPython 3.11.15), 500-word text, min of 5 runs: 40.4 ms for the
-absent-extra path (process start plus the battery import plus the one hint
-line); the pure contour math reads 0.34 ms per 500 scored values. The LM
-inference cost is not measured here (minicons and a GPT-2-class local model
-are absent on this machine), so it is recorded as UNMET, not estimated.
+machine (CPython 3.11.15). Absent-extra paths 40.4 ms (surprisal), 39.9 ms
+(deep-syntax), 51.5 ms (cohesion, after the 1.25.1 lazy-probe fix), each
+end-to-end including the interpreter start. Live-LM path (1.25.2, gpt2-124
+M on CPU, 1,540 words = 1,761 tokens = two context windows): cold score
+2.69 s including the model load warm-up, warm second pass 0.98 s, a
+400-word text 0.24 s, about 0.6 ms per token. With the extras installed
+the live parse costs measure 2.22 s (voice_deepsyntax) and 1.79 s
+(voice_cohesion) end-to-end, model load included. The pure contour math
+reads 0.34 ms per 500 values. None of this touches the gate hot path.
 The gate imports nothing new: `grep -n voice_surprisal humanizer/hooks/*.py
 humanizer/learn/voice_battery_core.py` is empty.
 
