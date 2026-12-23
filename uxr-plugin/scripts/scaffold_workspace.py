@@ -2,9 +2,10 @@
 """Scaffold and maintain a local research workspace (issue 08).
 
 ``init`` gives each study a local folder with a fixed structure: an
-overview that mirrors the ticket, folders for sources, scripts,
-interviews, analysis, recruitment, and deliverables, and git rules that
-keep participant data out of version control. Every later command (``show``,
+overview that mirrors the ticket, folders for Resources (sessions,
+documents, External, References), analysis, scripts, recruitment, and
+deliverables, and git rules that keep participant data out of version
+control. Every later command (``show``,
 ``edit``, ``recruit``, ``debrief``, ``report``, ``deck``, ``trace``) finds its
 files here.
 
@@ -18,7 +19,7 @@ Subcommands:
   root's README index.
 - ``render-overview``  - rewrite only the spec-owned sections of
   ``00-overview.md`` (Background, Key decision, Hypotheses, Assumptions,
-  Research questions, Resources, JTBD & Personas). People keep the other
+  RQs, Resources, JTBD & Personas). People keep the other
   sections by hand.
 - ``append-outreach-entry`` - insert one outreach log entry after the first
   ``---`` line, newest first.
@@ -124,7 +125,7 @@ OWNED_SECTIONS: dict[str, tuple[str, ...]] = {
     "Key decision": ("DECISION",),
     "Hypotheses": ("HYPOTHESES_BLOCK",),
     "Assumptions": ("ASSUMPTIONS_BLOCK",),
-    "Research questions": ("RESEARCH_QUESTIONS_BLOCK",),
+    "RQs": ("RESEARCH_QUESTIONS_BLOCK",),
     "Resources": ("RESOURCES_BLOCK",),
     "JTBD & Personas": ("JTBD_REFS", "PERSONA_REFS"),
 }
@@ -303,11 +304,11 @@ def render_block_tokens(spec: dict, config: dict | None) -> dict[str, tuple[str,
     questions = [str(q).strip() for q in (spec.get("research_questions") or []) if str(q).strip()]
     if questions:
         rq_text, rq_filled = (
-            "\n".join(f"{i}. {q}" for i, q in enumerate(questions, start=1)),
+            "\n".join(f"- RQ{i} - {q}" for i, q in enumerate(questions, start=1)),
             True,
         )
     else:
-        rq_text, rq_filled = _italic("No research questions defined yet."), False
+        rq_text, rq_filled = _italic("No RQs defined yet."), False
     res_text, res_filled = _render_resources(spec, config)
     jtbd_text, jtbd_filled = _render_refs(spec.get("jtbd_refs"), "No JTBD refs linked yet.")
     persona_text, persona_filled = _render_refs(

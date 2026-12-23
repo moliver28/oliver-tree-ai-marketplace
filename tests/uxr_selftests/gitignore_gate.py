@@ -23,38 +23,43 @@ def _selftest() -> int:
         repo = Path(td) / "ws"
         repo.mkdir()
         (repo / ".gitignore").write_text(
-            "interviews/participant-key.md\ninterviews/raw-transcripts/\n", encoding="utf-8"
+            "Resources/sessions/participant-key.md\nResources/sessions/raw-transcripts/\ninterviews/participant-key.md\ninterviews/raw-transcripts/\n", encoding="utf-8"
         )
         subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=30)
-        (repo / "interviews").mkdir()
-        (repo / "interviews" / "raw-transcripts").mkdir()
+        layout = repo / "Resources" / "sessions"
+        legacy = repo / "interviews"
+        (layout / "raw-transcripts").mkdir(parents=True)
+        (legacy / "raw-transcripts").mkdir(parents=True)
 
-        # 1. Ignored paths pass (exit 0).
+        # 1. Ignored paths pass in both layouts (exit 0).
         code, blocked = check_ignored(
-            repo, ["interviews/raw-transcripts/x.txt", "interviews/participant-key.md"]
+            repo,
+            ["Resources/sessions/raw-transcripts/x.txt", "Resources/sessions/participant-key.md",
+             "interviews/raw-transcripts/x.txt", "interviews/participant-key.md"],
         )
         check("ignored paths return exit 0", code == EXIT_OK and not blocked, f"{code} {blocked}")
 
         # 2. A path outside the ignore rules is blocked (exit 3).
-        code, blocked = check_ignored(repo, ["interviews/summary.md"])
+        code, blocked = check_ignored(repo, ["Resources/sessions/summary.md"])
         check(
             "not-ignored path fails closed with exit 3",
-            code == EXIT_ASSERT and blocked == ["interviews/summary.md"],
+            code == EXIT_ASSERT and blocked == ["Resources/sessions/summary.md"],
             f"{code} {blocked}",
         )
         code, blocked = check_ignored(
-            repo, ["interviews/raw-transcripts/a.txt", "interviews/summary.md"]
+            repo,
+            ["Resources/sessions/raw-transcripts/a.txt", "Resources/sessions/summary.md"],
         )
         check(
             "mixed list is blocked when any path is not ignored",
-            code == EXIT_ASSERT and blocked == ["interviews/summary.md"],
+            code == EXIT_ASSERT and blocked == ["Resources/sessions/summary.md"],
             f"{code} {blocked}",
         )
 
         # 3. A directory that is not a git repo fails closed (exit 3).
         plain = Path(td) / "plain"
         plain.mkdir()
-        code, _blocked = check_ignored(plain, ["interviews/participant-key.md"])
+        code, _blocked = check_ignored(plain, ["Resources/sessions/participant-key.md"])
         check("non-repo directory fails closed with exit 3", code == EXIT_ASSERT, str(code))
 
         # 4. A missing repo directory fails closed (exit 3).

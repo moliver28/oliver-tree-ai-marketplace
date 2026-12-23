@@ -44,14 +44,14 @@ Executor: llm
 Summary: session facts, research-alignment notes, and the saturation call are recorded during field work.
 
 - [ ] A3.1 [llm] Duration and count of interviews recorded. Evidence: spec / journal. (Source: COREQ item 12.)
-- [ ] A3.2 [llm] Field notes record how each session informs the research questions and the decisions. Evidence: research-alignment block in `interviews/<slug>-<date>-summary.md`. (Source: MO ruling 2026-11-22; the alignment block is already plugin law in templates/workspace/interviews/README.md; echo COREQ item 14.)
+- [ ] A3.2 [llm] Field notes record how each session informs the research questions and the decisions. Evidence: research-alignment block in `Resources/sessions/<slug>-<date>-summary.md`. (Source: MO ruling 2026-11-22; the alignment block is already plugin law in templates/workspace/Resources/sessions/README.md; echo COREQ item 14.)
 - [ ] A3.3 [draft] Saturation decision recorded (stop rule stated, for example two consecutive interviews with no new themes). Evidence: analysis notes. (Source: COREQ item 20.)
 
 ### A4 Data and analysis
 Executor: llm
 Summary: transcripts land and get verified; theme analysis runs in one declared mode; quotes keep full provenance.
 
-- [ ] A4.0 [llm] Each session transcript is found at its source and downloaded into `interviews/raw-transcripts/` before analysis; the saved path is recorded in the session summary. Evidence: file in `interviews/raw-transcripts/` + path line in `interviews/<slug>-<date>-summary.md`. (Source: MO ruling 2026-11-22; the onboarding step that asks for and saves the transcript path rides a follow-up wave — the checklist documents the step now.)
+- [ ] A4.0 [llm] Each session transcript is found at its source and downloaded into `Resources/sessions/raw-transcripts/` before analysis; the saved path is recorded in the session summary. Evidence: file in `Resources/sessions/raw-transcripts/` + path line in `Resources/sessions/<slug>-<date>-summary.md`. (Source: MO ruling 2026-11-22; the onboarding step that asks for and saves the transcript path rides a follow-up wave — the checklist documents the step now.)
 - [ ] A4.1 [llm] Transcripts verified against recordings. Evidence: transcript-verification note. (Source: COREQ item 13.)
 - [ ] A4.2 [draft] Theme analysis runs in one declared mode — inductive, deductive, or hybrid; with or without research-question input — chosen to fit one researcher with one agentic harness (bounded, structured passes; LLM-inference-efficient). Evidence: mode line in `analysis/codes.md`. (Source: Braun & Clarke 2006, Qualitative Research in Psychology 3(2):77–101 — inductive vs deductive; Fereday & Muir-Cochrane 2006, Int J Qualitative Methods 5(1):80–92 — hybrid; one-researcher efficiency = MO ruling 2026-11-22.)
 - [ ] A4.3 [llm] Quotations are copied from transcripts verbatim, with full provenance (session, transcript location, timestamp or line) so quote context is findable. Evidence: standing mandate (MO ruling 2026-11-21) + provenance refs on quotes; aligns with COREQ item 25. (Source: MO rulings 2026-11-21 and 2026-11-22; COREQ item 25.)

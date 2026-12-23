@@ -6,6 +6,8 @@ Synthesis for this study lives here.
   evidence.
 - `themes.md` - themes built from codes, with an evidence weight that
   only graduates when the evidence is saturated.
+- `needs-matrix.md` - needs mapped to the codes and evidence anchors
+  behind them.
 
 Rules:
 

@@ -2,6 +2,13 @@
 
 All notable changes to uxr-plugin. One `## X.Y.Z` heading per release, newest first.
 
+## [0.10.0] - 2026-12-22
+
+### Changed
+- The study-workspace topology aligns with the locked oliver-kb layout (oliver-kb-governance area-rules v3, ruling 2026-12-21): `templates/workspace/Resources/` replaces the former `sources/` plus `interviews/` pair — `sessions/` (summaries tracked, raw transcripts and the participant key gitignored), `documents/` (provided docs and first-party, non-session inputs), `References/` (merged reference notes), and `External/` (`desk-research/`, `market-research/`, `analytics/` with `origin: first-party|third-party`, `media/`), all indexed in `Resources/INDEX.md` with provenance front matter that seeds `supports-rq` / `refutes-rq` / `verdict` / `method-tag` / `origin`. `analysis/` gains `needs-matrix.md`, and `00-overview.md` renders the research questions as `## RQs` with `- RQ1 - <question>` rows plus a dated method-notes log.
+- Every reader keeps legacy gating: the session-folder helpers (`debrief_helpers.py`, `report_helpers.py`) resolve `Resources/sessions/` first with `interviews/` as the fallback, `check-stale-transcripts` scans both layouts, `upload-plan` follows the same fallback, the review gate adds `Resources` to never-reviewable, the citation check scans all of `Resources/`, and `gitignored_paths` with the template `.gitignore` carry both layouts so migrated and pre-topology workspaces keep passing the fail-closed gate. The default interview-data ignore set (issue 57) now covers `Resources/sessions/`.
+- Command docs (`init`, `debrief`, `deck`, `report`, `notebook`, `onboard`), the review-gate law in `research-grounding.md`, the qual-interviews checklist paths, `onboarding.md`, and the cheat sheet re-synced to the new layout.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

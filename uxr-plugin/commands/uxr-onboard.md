@@ -78,7 +78,7 @@ config exists. No argument uses the saved path when it exists.
      (the input names are the operator's own field names; any weight
      switches the calculator to the weighted-sum mode). `override
      formula`: ask for the formula string. `built-in` writes nothing.
-   - Interview-data ignore set (issue 57): `Which interview-data paths must stay out of git? One per line, or press enter for the default: the whole interviews/ tree.`
+   - Interview-data ignore set (issue 57): `Which interview-data paths must stay out of git? One per line, or press enter for the default: the whole Resources/sessions/ tree.`
      Empty: `privacy.init_ignore` stays `[]`, which covers all interview
      data. A list: save exactly those paths; the participant-identity
      floor always applies on top and is never replaceable.

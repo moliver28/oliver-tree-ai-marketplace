@@ -13,5 +13,6 @@ Rules:
   `participants.md`; the recruit command validates them.
 - Contact details (email, Slack handle) stay in this folder only.
   Never copy them into the ticket, chat, or a commit message.
-- The participant key and raw transcripts live under `interviews/` and
-  are gitignored; nothing in this folder replaces them.
+- The participant key and raw transcripts live under
+  `Resources/sessions/` and are gitignored; nothing in this folder
+  replaces them.

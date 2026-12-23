@@ -1,4 +1,4 @@
-# Interviews
+# Sessions
 
 Session materials for this study.
 
