@@ -346,10 +346,11 @@ def check_emails(
     }
 
 
-#: A usable CSV path: optional drive prefix, then separator-separated
-#: segments with no empty, dot, or dot-dot component (the scanner-mandated
-#: sanitizer form: the pattern is fullmatched before any open).
-_CSV_PATH_RE = re.compile(r"\A(?:[A-Za-z]:[\\/])?[^\\/\0]+(?:[\\/][^\\/\0]+)*\Z")
+#: A usable CSV path: optional drive prefix or leading separator, then
+#: separator-separated segments with no empty, dot, or dot-dot component
+#: (the scanner-mandated sanitizer form: the pattern is fullmatched before
+#: any open).
+_CSV_PATH_RE = re.compile(r"\A(?:[A-Za-z]:[\\/]|[\\/])?[^\\/\0]+(?:[\\/][^\\/\0]+)*\Z")
 
 
 def _csv_arg(value: str, flag: str) -> Path:

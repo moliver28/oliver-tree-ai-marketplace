@@ -306,15 +306,18 @@ def _selftest() -> int:
 
         # Acceptance: the scaffold commit stages only the workspace and the README.
         code, top, _ = _git(["rev-parse", "--show-toplevel"], target)
-        repo = Path(top)
+        # Resolve both sides: macOS /var is a symlink to /private/var, and git
+        # reports the resolved toplevel while tempfile hands back /var.
+        repo = Path(top).resolve()
         show = subprocess.run(
             ["git", "-C", str(repo), "show", "--name-only", "--format=", "HEAD"],
             capture_output=True, text=True, timeout=60,
         )
         committed = sorted(show.stdout.split())
         expected_files = sorted(
-            [Path(os.path.relpath(p, repo)).as_posix() for p in target.rglob("*") if p.is_file()]
-            + [Path(os.path.relpath(readme, repo)).as_posix()]
+            [Path(os.path.relpath(p.resolve(), repo)).as_posix()
+             for p in target.rglob("*") if p.is_file()]
+            + [Path(os.path.relpath(readme.resolve(), repo)).as_posix()]
         )
         check(
             "the commit stages only the workspace and the README",
@@ -323,8 +326,8 @@ def _selftest() -> int:
         )
         status = subprocess.run(
             ["git", "-C", str(repo), "status", "--porcelain", "--",
-             str(Path(os.path.relpath(target, repo)).as_posix()),
-             str(Path(os.path.relpath(readme, repo)).as_posix())],
+             str(Path(os.path.relpath(target.resolve(), repo)).as_posix()),
+             str(Path(os.path.relpath(readme.resolve(), repo)).as_posix())],
             capture_output=True, text=True, timeout=60,
         )
         check("the workspace and README are clean after the scaffold commit",

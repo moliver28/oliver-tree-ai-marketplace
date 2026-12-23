@@ -5,9 +5,14 @@ bind("scripts.plugin_doctor", globals())
 
 def _selftest() -> int:
     """Cover the doctor: front matter parsing, the module table, a clean
-    check on the full tree, and the repo-clone refusal."""
+    check on the full tree, the repo-clone refusal, and a sandboxed apply."""
     import io
+    import json
+    import tempfile
     from contextlib import redirect_stdout
+    from pathlib import Path
+
+    import scripts.plugin_doctor as doctor
 
     failures = []
 
@@ -41,10 +46,41 @@ def _selftest() -> int:
     check("run_check green on full tree", code == 0 and "0 problem(s)" in buf.getvalue(), buf.getvalue()[:160])
     check("no state file in the repo tree", load_state() is None)
 
-    # profile apply refuses inside the marketplace clone, before any write
-    check("apply refuses in repo clone", apply_profile("scripting") == 3)
-    check("state file still absent", not STATE.exists())
-    check("unknown profile exits 2", apply_profile("no-such") == 2)
+    # apply runs only against a sandboxed install: the live tree is never
+    # written. A .git entry above the install root (a dir, or the file a
+    # linked worktree carries) must refuse before any write.
+    with tempfile.TemporaryDirectory() as td:
+        install = Path(td) / "uxr-plugin"
+        (install / ".claude-plugin").mkdir(parents=True)
+        (install / ".claude-plugin" / "plugin.json").write_text('{"version": "0.0.0"}')
+        (install / "commands").mkdir()
+        (install / "commands" / "one.md").write_text("---\n---\n")
+        for rel in all_module_paths(["scripting"]):
+            path = install / rel
+            if path.suffix:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("# script\n", encoding="utf-8")
+            else:
+                path.mkdir(parents=True)
+                (path / "SKILL.md").write_text("---\n---\n", encoding="utf-8")
+        saved = (doctor.PLUGIN_ROOT, doctor.STATE)
+        doctor.PLUGIN_ROOT, doctor.STATE = install, install / ".profile.json"
+        try:
+            (Path(td) / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+            check("apply refuses under a .git entry (worktree form)",
+                  apply_profile("scripting") == 3)
+            check("refusal writes no state file", not doctor.STATE.exists())
+            (Path(td) / ".git").unlink()
+            check("apply prunes the sandboxed install", apply_profile("scripting") == 0)
+            state = json.loads(doctor.STATE.read_text(encoding="utf-8"))
+            check("sandboxed state records the prune",
+                  state.get("pruned") == ["scripting"], str(state))
+            check("sandboxed module paths are gone",
+                  all(not (install / rel).exists()
+                      for rel in all_module_paths(["scripting"])))
+            check("unknown profile exits 2", apply_profile("no-such") == 2)
+        finally:
+            doctor.PLUGIN_ROOT, doctor.STATE = saved
 
     return 0 if not failures else 1
 

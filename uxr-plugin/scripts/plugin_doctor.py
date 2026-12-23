@@ -221,10 +221,11 @@ def apply_profile(name: str) -> int:
         return 2
     probe = PLUGIN_ROOT
     while probe != probe.parent:
-        if (probe / ".git").is_dir():
+        # A .git entry, not just a dir: a linked worktree carries a .git file.
+        if (probe / ".git").exists():
             print(
                 "profile: refusing: this looks like the marketplace repo clone, "
-                "not an installed copy (a .git dir sits above the plugin root). "
+                "not an installed copy (a .git entry sits above the plugin root). "
                 "Profiles apply to installs only; the repo tree never shrinks.",
                 file=sys.stderr,
             )
