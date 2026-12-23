@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract tests for the opt-in surprisal tool (W4, issue #270, 1.25.0).
+"""Contract tests for the opt-in surprisal tool (W4, issue #270, 1.25.1).
 
 Run: python3 tests/humanizer/test_surprisal_tool.py
 Exit 0 = every contract gate green (SKIP lines, never failures, cover the
