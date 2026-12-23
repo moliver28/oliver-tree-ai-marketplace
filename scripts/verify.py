@@ -147,23 +147,26 @@ Checks:
     peak position / burstiness); the present-extra path probes the local
     model first and SKIPs with an honest note when minicons imports but no
     local model loads.
-22. Signal-B diagnostic (W4 issue #270 item 3, issue #301, 1.25.3):
-    learn/acceptance_check.py adds ONE report-only Signal-B family diagnostic
-    over the offline surprisal artifacts (learned/surprisal-cache.json): mean
-    surprisal L10-21 in base-two bits. It is an offline diagnostic only (never
-    gate, never advisory; zero coupling into gate.py or any enforce path) and
-    fail-open. Backend constraint (#267 local-LM posture): a cache row counts
-    only when it is a verified local-LM record (non-empty model and snapshot
-    id, snapshot_sha256 == sha256(snapshot_id), finite positive L10-21);
-    absent, unreadable, mismatched-model, ambiguous, or foreign artifacts are
-    omitted with a reason, never an error. The contract suite
-    tests/humanizer/test_signal_b_diagnostic.py exits 0 and is spawned here.
 21. Voice contract suites (W4 fix pass): the seven hand-run voice suites
     (test_contextual, test_voice_rerank, test_repair_rank, test_voice_store,
     test_voice_retrieval, test_voice_steer, test_voice_brief) spawn in the
     full lane beside the parse-tools and surprisal spawns, each in its own
     learned-state dir, so a stale pin or a regression fails verify instead
     of hiding in a suite nobody runs.
+22. Signal-B diagnostic (W4 issue #270 item 3, issue #301, 1.25.3):
+    learn/acceptance_check.py adds ONE report-only Signal-B family diagnostic
+    over the offline surprisal artifacts (learned/surprisal-cache.json): mean
+    surprisal L10-21 in base-two bits. It is an offline diagnostic only (never
+    gate, never advisory; zero coupling into gate.py or any enforce path) and
+    fail-open. Backend constraint (#267 local-LM posture): a cache row is
+    accepted only with schema-verified local-run identity fields (non-empty
+    model and snapshot id, snapshot_sha256 == sha256(snapshot_id),
+    consistency-checked, not origin-proven; finite positive L10-21); absent,
+    unreadable-or-corrupt, mismatched-model, ambiguous, and foreign artifacts
+    are omitted with distinct reasons, never an error; unusable rows omit
+    without raising and values below the three-decimal precision floor omit
+    instead of reading 0.0. The contract suite
+    tests/humanizer/test_signal_b_diagnostic.py exits 0 and is spawned here.
 
 Exit 0 = marketplace verified working; nonzero = broken, do not publish.
 """
@@ -1121,8 +1124,10 @@ if not FAST:
                                        capture_output=True, text=True, env=_suite_env("signal-b-diagnostic"))
                 ck(r_sbd.returncode == 0,
                    f"Signal-B diagnostic suite (W4 #270 item 3 / #301: mean surprisal L10-21 from the offline "
-                   f"surprisal cache, local-LM record verification, absent/corrupt/foreign/ambiguous omission "
-                   f"with reasons, never gate / never advisory, stdlib-only): {_suite_tail(r_sbd)}")
+                   f"surprisal cache, schema-verified local-run identity fields (consistency-checked, not origin-proven), "
+                   f"distinct omission reasons for absent/unreadable-or-corrupt/ambiguous/no-record/foreign artifacts, "
+                   f"fail-open on unusable rows and precision-floor values, never gate / never advisory, stdlib-only): "
+                   f"{_suite_tail(r_sbd)}")
                 # W4 fix pass (F1): the seven voice contract suites below used
                 # to run only by hand (and their gate.py sha pin had gone
                 # stale), so a regression could pass CI blind. Each spawns

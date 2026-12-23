@@ -14,11 +14,14 @@ The contract this file pins:
 2. Offline diagnostic only: the value is report-only, never gate, never
    advisory, and the gate path (gate.py, voice_tells.py, the battery core)
    never references it or the cache.
-3. Backend constraint (#267 local-LM posture): a row counts as local-LM only
-   when it carries a model name and snapshot id with
-   snapshot_sha256 == sha256(snapshot_id) and a finite positive L10-21.
-4. Fail-open: absent, unreadable, mismatched-model, ambiguous, or foreign
-   artifacts are omitted with a reason, never an error and never a 0.0.
+3. Backend constraint (#267 local-LM posture): a row is accepted only when it
+   carries schema-verified local-run identity fields (non-empty model name
+   and snapshot id, snapshot_sha256 == sha256(snapshot_id),
+   consistency-checked, not origin-proven) and a finite positive L10-21.
+4. Fail-open: absent, unreadable-or-corrupt, mismatched-model, ambiguous, or
+   foreign artifacts are omitted with distinct reasons, never an error and
+   never a 0.0; unusable rows and values below the three-decimal floor omit
+   too.
 5. Output shape: --json rows carry the additive surprisal_diagnostic record;
    plain rows carry the mean_surprisal fragment.
 6. stdlib-only: the module-scope imports stay in the stdlib set.
@@ -108,17 +111,52 @@ try:
                 "unit": "bits", "model": "gpt2"},
        "valid local-LM row -> mean surprisal 2.5 bits", str(good))
 
-    absent = ac.surprisal_diagnostic(TEXT, None)
-    ck(absent["status"] == "omitted" and "no local-LM surprisal artifact" in absent["reason"]
-       and "value" not in absent,
-       "absent cache -> omitted with a reason (fail-open, never 0.0)", str(absent))
+    absent_saved = os.environ.get("VOICE_LEARNED_DIR")
+    with tempfile.TemporaryDirectory() as td_absent:
+        os.environ["VOICE_LEARNED_DIR"] = td_absent
+        try:
+            absent = ac.surprisal_diagnostic(TEXT, None)
+            absent_reason = (
+                "no local-LM surprisal artifact at %s (run learn/voice_surprisal.py)"
+                % (pathlib.Path(td_absent) / "surprisal-cache.json"))
+            ck(absent == {"signal": "mean_surprisal", "status": "omitted",
+                          "reason": absent_reason},
+               "absent cache -> omitted with the exact absent reason (fail-open, never 0.0)",
+               str(absent))
+        finally:
+            if absent_saved is None:
+                os.environ.pop("VOICE_LEARNED_DIR", None)
+            else:
+                os.environ["VOICE_LEARNED_DIR"] = absent_saved
 
+    corrupt_saved = os.environ.get("VOICE_LEARNED_DIR")
+    with tempfile.TemporaryDirectory() as td_corrupt:
+        corrupt_path = pathlib.Path(td_corrupt) / "surprisal-cache.json"
+        corrupt_path.write_text("{corrupt json", encoding="utf-8")
+        os.environ["VOICE_LEARNED_DIR"] = td_corrupt
+        try:
+            corrupt = ac.surprisal_diagnostic(TEXT, None)
+            corrupt_reason = (
+                "unreadable or corrupt local-LM surprisal artifact at %s" % corrupt_path)
+            ck(corrupt == {"signal": "mean_surprisal", "status": "omitted",
+                           "reason": corrupt_reason},
+               "corrupt cache -> omitted with the exact unreadable-or-corrupt reason",
+               str(corrupt))
+        finally:
+            if corrupt_saved is None:
+                os.environ.pop("VOICE_LEARNED_DIR", None)
+            else:
+                os.environ["VOICE_LEARNED_DIR"] = corrupt_saved
+
+    miss_reason = "no local-LM surprisal artifact for this text under model gpt2"
     no_hit = ac.surprisal_diagnostic(TEXT, {})
-    ck(no_hit["status"] == "omitted" and "for this text" in no_hit["reason"],
-       "cache without this text/model -> omitted with a reason", str(no_hit))
+    ck(no_hit == {"signal": "mean_surprisal", "status": "omitted",
+                  "reason": miss_reason},
+       "cache without this text/model -> omitted with the exact no-record reason", str(no_hit))
 
     wrong_model = ac.surprisal_diagnostic(TEXT, cache_with(make_row(model="gpt2-xl")))
-    ck(wrong_model["status"] == "omitted" and "for this text" in wrong_model["reason"],
+    ck(wrong_model == {"signal": "mean_surprisal", "status": "omitted",
+                       "reason": miss_reason},
        "a row for another model does not match the configured local model", str(wrong_model))
 
     bad_sha = ac.surprisal_diagnostic(TEXT, cache_with(make_row(snapshot_sha="0" * 64)))
@@ -136,6 +174,29 @@ try:
         ck(bad["status"] == "omitted" and "L10-21" in bad["reason"],
            f"invalid mean surprisal ({label}) -> omitted with a reason", str(bad))
 
+    surrogate = ac.surprisal_diagnostic(TEXT, cache_with(make_row(snapshot_id="\ud800")))
+    ck(surrogate["status"] == "omitted"
+       and surrogate["reason"].startswith("unusable surprisal artifact row:")
+       and "UnicodeEncodeError" in surrogate["reason"]
+       and "value" not in surrogate,
+       "surrogate snapshot id -> unusable row omitted with a reason, never a crash",
+       str(surrogate))
+
+    huge = ac.surprisal_diagnostic(TEXT, cache_with(make_row(rows={"L10-21": 10**400})))
+    ck(huge["status"] == "omitted"
+       and huge["reason"].startswith("unusable surprisal artifact row:")
+       and "OverflowError" in huge["reason"]
+       and "value" not in huge,
+       "huge-int mean surprisal -> unusable row omitted with a reason, never a crash",
+       str(huge))
+
+    tiny = ac.surprisal_diagnostic(TEXT, cache_with(make_row(rows={"L10-21": 1e-4})))
+    ck(tiny["status"] == "omitted"
+       and "below three-decimal precision floor" in tiny["reason"]
+       and "value" not in tiny,
+       "mean surprisal rounding to 0.0 -> omitted below the precision floor, never 0.0",
+       str(tiny))
+
     row_a = make_row()
     key_a = vs.cache_key(vs.text_digest(TEXT), "gpt2", SNAP_SHA)
     twin = make_row(snapshot_id="gpt2")
@@ -143,8 +204,12 @@ try:
     key_b = vs.cache_key(vs.text_digest(TEXT), "gpt2", "1" * 64)
     twin["snapshot_sha256"] = "1" * 64
     ambiguous = ac.surprisal_diagnostic(TEXT, {key_a: row_a, key_b: twin})
-    ck(ambiguous["status"] == "omitted" and "for this text" in ambiguous["reason"],
-       "two snapshots for one text -> ambiguous miss, omitted with a reason", str(ambiguous))
+    ck(ambiguous == {
+        "signal": "mean_surprisal", "status": "omitted",
+        "reason": "ambiguous local-LM surprisal artifact: multiple snapshots "
+                  "match this text under model gpt2"},
+       "two snapshots for one text -> ambiguous miss with the exact ambiguous reason",
+       str(ambiguous))
 
     ck(ac.format_surprisal_diagnostic(good) == "mean_surprisal=2.5 bits (gpt2)"
        and ac.format_surprisal_diagnostic(absent).startswith("mean_surprisal=omitted ("),
@@ -178,11 +243,14 @@ with tempfile.TemporaryDirectory() as td:
     try:
         j_abs = json.loads(r_abs.stdout)
         diag_abs = j_abs[0].get("surprisal_diagnostic") or {}
-        ck(r_abs.returncode == 0 and diag_abs.get("status") == "omitted"
-           and "no local-LM surprisal artifact" in diag_abs.get("reason", "")
+        ck(r_abs.returncode == 0 and diag_abs == {
+            "signal": "mean_surprisal", "status": "omitted",
+            "reason": "no local-LM surprisal artifact at %s "
+                      "(run learn/voice_surprisal.py)"
+                      % (absent_dir / "surprisal-cache.json")}
            and "burrows_delta" in j_abs[0],
            "CLI with absent cache: exit 0, row keeps Delta and omits the diagnostic "
-           "with a reason", (r_abs.stdout + r_abs.stderr).strip()[:160])
+           "with the exact absent reason", (r_abs.stdout + r_abs.stderr).strip()[:160])
     except Exception as e:
         ck(False, "CLI with absent cache JSON parse", repr(e))
     r_abs_txt = run_cli(absent_dir)
@@ -226,12 +294,55 @@ with tempfile.TemporaryDirectory() as td:
     try:
         jc = json.loads(r_corrupt.stdout)
         dc = jc[0].get("surprisal_diagnostic") or {}
-        ck(r_corrupt.returncode == 0 and dc.get("status") == "omitted"
-           and "no local-LM surprisal artifact" in dc.get("reason", ""),
-           "CLI with corrupt cache: exit 0, diagnostic omitted with a reason",
+        ck(r_corrupt.returncode == 0 and dc == {
+            "signal": "mean_surprisal", "status": "omitted",
+            "reason": "unreadable or corrupt local-LM surprisal artifact at %s"
+                      % (corrupt_dir / "surprisal-cache.json")},
+           "CLI with corrupt cache: exit 0, diagnostic omitted with the exact "
+           "unreadable-or-corrupt reason",
            r_corrupt.stdout.strip()[:120])
     except Exception as e:
         ck(False, "CLI corrupt cache JSON parse", repr(e))
+
+    surrogate_dir = tdp / "learned-surrogate"
+    surrogate_dir.mkdir()
+    surrogate_row = make_row(snapshot_id="\ud800", snapshot_sha=SNAP_SHA)
+    (surrogate_dir / "surprisal-cache.json").write_text(json.dumps({"rows": {
+        vs.cache_key(vs.text_digest(TEXT), "gpt2", SNAP_SHA): surrogate_row}}),
+        encoding="utf-8")
+    r_surrogate = run_cli(surrogate_dir, ("--json",))
+    try:
+        js = json.loads(r_surrogate.stdout)
+        ds = js[0].get("surprisal_diagnostic") or {}
+        ck(r_surrogate.returncode == 0 and ds.get("status") == "omitted"
+           and ds.get("reason", "").startswith("unusable surprisal artifact row:")
+           and "UnicodeEncodeError" in ds.get("reason", "")
+           and "value" not in ds and "burrows_delta" in js[0],
+           "CLI with surrogate snapshot_id: exit 0, diagnostic omitted with an "
+           "unusable-row reason",
+           (r_surrogate.stdout + r_surrogate.stderr).strip()[:160])
+    except Exception as e:
+        ck(False, "CLI surrogate snapshot_id JSON parse", repr(e))
+
+    huge_dir = tdp / "learned-hugeint"
+    huge_dir.mkdir()
+    huge_row = make_row(rows={"L10-21": 10**400})
+    (huge_dir / "surprisal-cache.json").write_text(json.dumps({"rows": {
+        vs.cache_key(vs.text_digest(TEXT), "gpt2", SNAP_SHA): huge_row}}),
+        encoding="utf-8")
+    r_huge = run_cli(huge_dir, ("--json",))
+    try:
+        jh = json.loads(r_huge.stdout)
+        dh = jh[0].get("surprisal_diagnostic") or {}
+        ck(r_huge.returncode == 0 and dh.get("status") == "omitted"
+           and dh.get("reason", "").startswith("unusable surprisal artifact row:")
+           and "OverflowError" in dh.get("reason", "")
+           and "value" not in dh and "burrows_delta" in jh[0],
+           "CLI with huge-int L10-21: exit 0, diagnostic omitted with an "
+           "unusable-row reason",
+           (r_huge.stdout + r_huge.stderr).strip()[:160])
+    except Exception as e:
+        ck(False, "CLI huge-int L10-21 JSON parse", repr(e))
 
     foreign_dir = tdp / "learned-foreign"
     foreign_dir.mkdir()

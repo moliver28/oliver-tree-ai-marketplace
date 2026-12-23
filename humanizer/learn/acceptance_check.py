@@ -44,12 +44,15 @@ diagnostic beside the acceptance rows only.
 Backend constraint (#267 matrix posture, binding): the signal is meaningful
 only when the surprisal artifacts came from a local LM run
 (learn/voice_surprisal.py hard-sets HF_HUB_OFFLINE and TRANSFORMERS_OFFLINE
-before the model load; the Claude API exposes no logprobs). A cache row
-counts as a local-LM record only when it carries a non-empty model name and
-snapshot id, snapshot_sha256 == sha256(snapshot_id) (the tool's recorded
-snapshot identity), and a finite positive base-two mean surprisal. Absent,
-unreadable, mismatched-model, ambiguous, or foreign artifacts are omitted
-with a reason string, never an error and never a fabricated 0.0.
+before the model load; the Claude API exposes no logprobs). A cache row is
+accepted only when it carries schema-verified local-run identity fields: a
+non-empty model name and snapshot id, snapshot_sha256 == sha256(snapshot_id)
+(consistency-checked, not origin-proven: voice_surprisal.py falls back to
+the model name as the snapshot id for a plain local directory), and a
+finite positive base-two mean surprisal. Absent, unreadable-or-corrupt,
+mismatched-model, ambiguous, or foreign artifacts are omitted with a
+distinct reason string, never an error and never a fabricated 0.0; a value
+that rounds to 0.0 at three decimals is omitted below the precision floor.
 
 Setup-time breakdown (estimate, pending owner confirmation on M2 16GB-class):
    Delta backend: none (seconds to run).
@@ -299,19 +302,31 @@ def surprisal_cache_label():
         return "surprisal-cache.json"
 
 
+_CACHE_LOAD_STATUS = "absent"
+
+
 def load_surprisal_cache():
-    """The surprisal cache rows, or None when the cache file is absent or
-    unreadable (fail-open). The file is the one written by
+    """The surprisal cache rows, or None when the cache file is absent,
+    unreadable, or corrupt (fail-open). Records the failure kind in
+    _CACHE_LOAD_STATUS ("absent" or "corrupt") so the caller can give an
+    honest, distinct omission reason. The file is the one written by
     learn/voice_surprisal.py; this reader never creates or rewrites it."""
+    global _CACHE_LOAD_STATUS
     try:
         path = vs.cache_path()
         if not path.is_file():
+            _CACHE_LOAD_STATUS = "absent"
             return None
         obj = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
+        _CACHE_LOAD_STATUS = "corrupt"
         return None
     rows = obj.get("rows") if isinstance(obj, dict) else None
-    return rows if isinstance(rows, dict) else None
+    if not isinstance(rows, dict):
+        _CACHE_LOAD_STATUS = "corrupt"
+        return None
+    _CACHE_LOAD_STATUS = "ok"
+    return rows
 
 
 def _surprisal_omit(reason):
@@ -320,48 +335,73 @@ def _surprisal_omit(reason):
 
 def surprisal_diagnostic(text, cache=None):
     """One report-only Signal-B family diagnostic for one text: mean
-    surprisal (L10-21) in bits from a verified local-LM cache row, or an
-    omitted record carrying the reason. Never raises, never advisory, never
-    a gate input. The local-LM proof is the voice_surprisal record identity:
-    a non-empty model name and snapshot id with snapshot_sha256 equal to
-    sha256(snapshot_id), plus a finite positive base-two mean."""
+    surprisal (L10-21) in bits from a surprisal cache row carrying
+    schema-verified local-run identity fields, or an omitted record carrying
+    the reason. Never raises, never advisory, never a gate input. Identity
+    check: a non-empty model name and snapshot id with snapshot_sha256
+    equal to sha256(snapshot_id) (consistency-checked, not origin-proven),
+    plus a finite positive base-two mean."""
     if cache is None:
         cache = load_surprisal_cache()
+        if not isinstance(cache, dict):
+            if _CACHE_LOAD_STATUS == "absent":
+                return _surprisal_omit(
+                    "no local-LM surprisal artifact at %s (run learn/voice_surprisal.py)"
+                    % surprisal_cache_label())
+            return _surprisal_omit(
+                "unreadable or corrupt local-LM surprisal artifact at %s"
+                % surprisal_cache_label())
     if not isinstance(cache, dict):
-        return _surprisal_omit(
-            "no local-LM surprisal artifact at %s (run learn/voice_surprisal.py)"
-            % surprisal_cache_label())
+        return _surprisal_omit("unusable surprisal cache container; diagnostic omitted")
     try:
         model = vs.model_name()
-        row = vs.find_cached(cache, model, vs.text_digest(text))
+        matches = vs.find_cached_matches(cache, model, vs.text_digest(text))
     except Exception:
         return _surprisal_omit("surprisal cache lookup failed; diagnostic omitted")
-    if not isinstance(row, dict):
+    if not matches:
         return _surprisal_omit(
             "no local-LM surprisal artifact for this text under model %s" % model)
-    row_model = row.get("model")
-    snapshot_id = row.get("snapshot_id")
-    snapshot_sha = row.get("snapshot_sha256")
-    if (not isinstance(row_model, str) or not row_model
-            or not isinstance(snapshot_id, str) or not snapshot_id
-            or not isinstance(snapshot_sha, str) or not snapshot_sha):
+    if len(matches) > 1:
         return _surprisal_omit(
-            "foreign surprisal artifact: missing model or snapshot identity "
-            "(local-LM records only, #267)")
-    expected_sha = hashlib.sha256(snapshot_id.encode("utf-8")).hexdigest()
-    if snapshot_sha != expected_sha:
+            "ambiguous local-LM surprisal artifact: multiple snapshots match "
+            "this text under model %s" % model)
+    try:
+        row = matches[0]
+        row_model = row.get("model")
+        snapshot_id = row.get("snapshot_id")
+        snapshot_sha = row.get("snapshot_sha256")
+        if (not isinstance(row_model, str) or not row_model
+                or not isinstance(snapshot_id, str) or not snapshot_id
+                or not isinstance(snapshot_sha, str) or not snapshot_sha):
+            return _surprisal_omit(
+                "foreign surprisal artifact: missing model or snapshot identity "
+                "(local-LM records only, #267)")
+        expected_sha = hashlib.sha256(snapshot_id.encode("utf-8")).hexdigest()
+        if snapshot_sha != expected_sha:
+            return _surprisal_omit(
+                "foreign surprisal artifact: snapshot digest does not match snapshot id "
+                "(local-LM records only, #267)")
+        rows = row.get("rows")
+        value = rows.get(SURPRISAL_ROW) if isinstance(rows, dict) else None
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0):
+            return _surprisal_omit(
+                "surprisal artifact carries no valid %s mean surprisal in positive bits"
+                % SURPRISAL_ROW)
+        rounded = round(float(value), 3)
+        if rounded == 0.0:
+            return _surprisal_omit(
+                "surprisal artifact %s mean is below three-decimal precision floor"
+                % SURPRISAL_ROW)
+        return {"signal": SURPRISAL_SIGNAL, "status": "ok",
+                "value": rounded, "unit": "bits", "model": row_model}
+    except Exception as exc:
+        try:
+            cause = "%s: %s" % (type(exc).__name__, exc)
+        except Exception:
+            cause = type(exc).__name__
         return _surprisal_omit(
-            "foreign surprisal artifact: snapshot digest does not match snapshot id "
-            "(local-LM records only, #267)")
-    rows = row.get("rows")
-    value = rows.get(SURPRISAL_ROW) if isinstance(rows, dict) else None
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value <= 0):
-        return _surprisal_omit(
-            "surprisal artifact carries no valid %s mean surprisal in positive bits"
-            % SURPRISAL_ROW)
-    return {"signal": SURPRISAL_SIGNAL, "status": "ok",
-            "value": round(float(value), 3), "unit": "bits", "model": row_model}
+            "unusable surprisal artifact row: %s" % cause[:120])
 
 
 def format_surprisal_diagnostic(diag):

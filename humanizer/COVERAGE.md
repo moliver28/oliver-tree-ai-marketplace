@@ -520,7 +520,7 @@ coupling into `gate.py` or any enforce path, and it adds no advisory row.
 
 | Signal | Reading | Evidence | Tier |
 |---|---|---|---|
-| Signal-B mean surprisal (L10-21) | Mean base-two surprisal in bits from a verified local-LM cache row | humanizer/learn/acceptance_check.py:321; humanizer/learn/voice_surprisal.py:78 | diagnostic-only (offline, report-only, fail-open) |
+| Signal-B mean surprisal (L10-21) | Mean base-two surprisal in bits from a schema-verified local-run identity cache row (consistency-checked, not origin-proven) | humanizer/learn/acceptance_check.py:336; humanizer/learn/voice_surprisal.py:78 | diagnostic-only (offline, report-only, fail-open) |
 
 Why mean surprisal over the other fixture rows: mean surprisal is the direct
 mean of the local causal LM's negated base-two log-probabilities (positive
@@ -530,11 +530,13 @@ a scale-dependent variance/mean ratio.
 
 Backend constraint (#267 local-LM posture, binding): the diagnostic is
 meaningful only when the artifacts came from a local LM run (the Claude API
-exposes no logprobs). A cache row counts as a verified local-LM record only
-when it carries a non-empty model name and snapshot id with
-`snapshot_sha256 == sha256(snapshot_id)` and a finite positive L10-21.
-Absent, unreadable, mismatched-model, ambiguous, or foreign artifacts are
-omitted with a reason string beside the row (`surprisal_diagnostic` status
-`omitted` in JSON; `mean_surprisal=omitted (...)` in plain output), never an
-error and never a seeded 0.0. The contract suite is
-`tests/humanizer/test_signal_b_diagnostic.py`.
+exposes no logprobs). A cache row is accepted only with schema-verified
+local-run identity fields: a non-empty model name and snapshot id with
+`snapshot_sha256 == sha256(snapshot_id)` (consistency-checked, not
+origin-proven) and a finite positive L10-21. Absent,
+unreadable-or-corrupt, mismatched-model, ambiguous, or foreign artifacts are
+omitted with distinct reason strings beside the row (`surprisal_diagnostic`
+status `omitted` in JSON; `mean_surprisal=omitted (...)` in plain output),
+never an error and never a seeded 0.0; unusable rows omit without raising
+and values below the three-decimal precision floor omit instead of reading
+0.0. The contract suite is `tests/humanizer/test_signal_b_diagnostic.py`.
