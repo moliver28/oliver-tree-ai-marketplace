@@ -76,9 +76,29 @@ Published assets in this repo must originate with us (moliver28 / Hermes Agent /
 | humanizer/learn/voice_deepsyntax.py (1.24.0) | Michael Oliver + ZCode agent (zcode), built here per issue #271 and the W3 brief: the opt-in deep-syntax rows L4-17 mean dependency distance, L4-18 dependency-tree depth, L4-19 clause-embedding depth, computed offline from a spaCy parse and stored in the user-local parse table; spaCy (MIT) and TextDescriptives (Apache-2.0) are user-side installs, never vendored; no TAASSC code or data (CC BY-NC-SA, excluded) | ours, published 2026-12-23 (1.24.0); report-only, never gates, hot path stdlib-only |
 | humanizer/learn/voice_cohesion.py (1.24.0) | Michael Oliver + ZCode agent (zcode), built here per issue #272 and the W3 brief: the opt-in cohesion rows L5-11 entity-grid coherence index, L5-12 adjacent-sentence shared-entity adjacency, L5-13 referential density, L5-14 ambiguous-pronoun rate, from published formulas only (Barzilay & Lapata 2008, Computational Linguistics 34(1):1-34; Centering Theory after Grosz, Joshi & Weinstein 1995 and Poesio et al. 2004); stdlib graph math, no networkx; no TAACO code or data (CC BY-NC-SA, excluded); no embedding cosine (LM tier, #270) | ours, published 2026-12-23 (1.24.0); report-only, never gates, hot path stdlib-only |
 | humanizer/data/causal-lexicon-derived.json + causal-lexicon-derived-LICENSE.txt (1.24.0) | Michael Oliver + ZCode agent (zcode), built here: 71 single words (10 causal connectives, 61 causative verb forms), our selection instantiating the causal categories of Halliday & Hasan 1976, Sanders, Spooren & Noordman 1992 (Discourse Processes 15(1):1-35), Kintsch 1998, Trabasso & Sperry 1985 (Journal of Memory and Language 24(5):595-611) and Wolff 2003 (Cognition 88(1):1-48); the sources publish no enumerated list, so the word membership is an OWNED SELECTION instantiating the cited categories, accepted by the owner's standing execution order of 2026-12-23 chat ("you do everything") plus the W2 RM precedent (the RM row's ruling D4 on issue #276); sense-ambiguity caveat: single-token matches include non-causal uses of since/so/lead/drive/force/result, so the row stays report-only and promotion to advisory stays reserved; no membership change this wave (issue #272) | ours, published 2026-12-23 (1.24.0) under that ruling; report-only battery row L5-15, never gates |
+| humanizer/learn/voice_surprisal.py (1.25.0) | Michael Oliver + ZCode agent (zcode), built here per issue #270 and the W4 brief: the opt-in surprisal rows L10-21 mean surprisal (bits), L10-22 variance, L10-23 UID deviation rate, L10-24 contour trend, L10-25 peak position, L10-26 burstiness, scored offline from a LOCAL causal LM through the MIT-licensed minicons wrapper (kanishkamisra/minicons); formulas recorded in the module docstring; UID after Jaeger 2010 (Cognitive Science 34(4):680-722) and Levy & Jaeger 2007 (NIPS 19), burstiness after Goh & Barabasi 2008 (EPL 81:48002); minicons (MIT), transformers and torch are user-side installs, never vendored; backend law: local direct only, zero cloud-LM scoring, zero network at run time (the hub runs offline before the model load); the digest-keyed cache stores keys and measures only, never text | ours, published 2026-12-23 (1.25.0); report-only, never gates, hot path stdlib-only |
 | ~~humanizer (35-pattern SKILL mirror)~~ | Siqi Chen / blader + Wikipedia AI-signs project (MIT) | REMOVED from mirror. The tell knowledge is enforced in our own voice-gate code; a from-scratch our-own writing-scan SKILL.md is the rewrite debt, tracked in issue #1. |
 | ~~engineering/plan, spike~~ | obra/superpowers, gsd-build/get-shit-done adaptations | REMOVED. Rewrite from our own methodology before publishing. |
 | ~~engineering/systematic-debugging, test-driven-development, requesting-code-review~~ | obra/superpowers adaptations | REMOVED. Same. |
+
+## W4 surprisal formulas (1.25.0, issue #270)
+
+Recorded with the tool row above, for the six report-only rows. With
+s_i = -log2 p(t_i | t_<i) over the scored tokens (the no-context first token
+dropped), mu the mean, sigma the sample SD (divide by n - 1):
+
+- L10-21 mean surprisal = mu (bits)
+- L10-22 surprisal variance = sigma^2
+- L10-23 UID deviation rate = mean(|s_i - mu|) / mu (0 = the uniform
+  allocation; UID after Jaeger 2010 and Levy & Jaeger 2007)
+- L10-24 contour trend = Pearson r between position 1..n and s (0.0 when
+  either side has no spread)
+- L10-25 contour peak position = argmax_j m_j / (n - 1), m_j the mean over
+  the centered 5-token window truncated at the edges (0.0 when n < 2)
+- L10-26 contour burstiness = (sigma - mu) / (sigma + mu) (Goh & Barabasi
+  2008: -1 perfectly regular, 1 bursty)
+
+Fewer than 3 scored tokens reads every row None, never a seeded 0.0.
 
 ## Rule
 

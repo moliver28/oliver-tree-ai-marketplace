@@ -55,3 +55,15 @@ line, build date, aggregate_only: true); no corpus text ships.
 | resume-bullet-stats.json | 210,250 CVs (3 excluded non-ASCII-majority); 910,113 bullets; length/quantification/first-person/opening rates; screened-composition basis note in-file | djinni-candidate-profiles, MIT (anonymized claim recorded, not row-audited - R3 condition) |
 | jd-requirement-stats.json | 141,897 JDs; length + phrasing rates + keyword density; learn-side reference target only (never a gate target) | djinni-job-descriptions, MIT (same anonymized-claim caveat) |
 | taxonomy-coverage.json | O*NET + SkillSpan + TechWolf vocabulary (17,877 words) vs 233,578 corpus unique words; coverage 0.0575 (full-corpus pass; wave-2 20% sample recorded beside it); capped top-50 word->count rows (Brysbaert-derived-table shape) | O*NET 31.1 CC BY 4.0; SkillSpan gold CC BY 4.0; TechWolf JobBERT MIT; corpus side djinni MIT; ESCO absent (deferred download, owner action) |
+
+## W4 surprisal wave: no new data table (1.25.0, issue #270)
+
+No data table lands with the 1.25.0 surprisal wave, so this ledger gains no
+row. The six battery rows (L10-21 to L10-26) are computed at run time from
+the user's own local causal LM by `learn/voice_surprisal.py`, and nothing
+from that computation ships: the model-output cache under the learned-state
+directory stores digest keys plus measures only (model name and snapshot
+sha256, never text). The MIT-licensed minicons wrapper is a user-side
+dependency, not vendored data, so it needs no LICENSE sidecar here; the
+root `PROVENANCE.md` carries the tool row with the source chain and the
+local-LM posture.

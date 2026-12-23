@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.25.0] - 2026-12-23
+
+### Added
+- Surprisal / UID contour opt-in tool (issue #270): `learn/voice_surprisal.py` scores per-token surprisal offline from a LOCAL causal LM through the MIT-licensed minicons wrapper (transformers + torch are user-side installs, never vendored; `VOICE_SURPRISAL_MODEL` names the model, default `gpt2`) and writes six report-only battery rows into the user-local parse table: L10-21 mean surprisal in bits, L10-22 surprisal variance, L10-23 UID deviation rate, L10-24 contour trend, L10-25 contour peak position, L10-26 contour burstiness. Formulas are recorded in the module docstring and `PROVENANCE.md`; UID after Jaeger 2010 (Cognitive Science 34(4):680-722) and Levy & Jaeger 2007 (NIPS 19), burstiness after Goh & Barabasi 2008 (EPL 81:48002). Backend law: local direct only, zero cloud-LM scoring, zero network at run time (the hub runs offline before the model load; an absent extra or local model prints one install hint and exits 0). `--pool` measures the stored reference pool too; the digest-keyed cache `learned/surprisal-cache.json` stores keys and measures only (model name and snapshot sha256 recorded, never text). New contract suite `tests/humanizer/test_surprisal_tool.py`, wired into `verify.py`.
+- The optional Signal-B family diagnostic of #270 item 3 is not built: it would widen the `acceptance_check.py` CLI contract, so it is recorded UNMET instead (the W4 delivery report carries it).
+
+### Changed
+- Battery spec 111 -> 117 per-text rows (123 total with the 3 corpus rows and 3 method rows); per-level L10 7 -> 13. Version pins move to 1.25.0 with the manifests (marketplace.json, plugin.json, SKILL.md frontmatter, plugin.yaml, the verify.py pin, the gate.py baked-in fallback) and the contract-suite pins that assert them (the ruleset_version goldens, the parity suites, the cross-OS VERSION, and the gate.py sha pins). The battery measure-set version does not move (1.3.0): the added rows are report-only, and #274 carries no rule for a BATTERY_VERSION bump (the same reading as W1, W2 and W3). `plugin.yaml` lists `learn/voice_surprisal.py` among the learn tools. Docs: `COVERAGE.md` gains the W4 section and the new totals; `data/PROVENANCE.md` records the no-new-table posture; the root `PROVENANCE.md` gains the tool row; `SKILL.md` and `commands/voice-fit.md` carry the corrected report counts.
+
 ## [1.24.0] - 2026-12-23
 
 ### Added
