@@ -315,3 +315,47 @@ and --check validates that CSV without writing. learn/lm-LICENSE.txt carries
 the academic-research terms and the Loughran & McDonald 2011 citation.
 Battery rows L9-17 to L9-20 read the derived table when it exists; absent,
 they read unavailable with the defined note, never an error.
+
+## W2 lexicon tables and rows (1.23.0, W2; issues #275 #276 #269)
+
+Four derived lexicon tables land under `data/` (owner rulings D3, D4, D2,
+2026-12-20), each with `_provenance` as its first key and a LICENSE sidecar.
+The battery rows are report-only (zero gate coupling, fail-open):
+
+- rm-marker-derived.json - 96 words in sensory-perceptual, spatial,
+  temporal, cognitive-operations. Our word selection instantiating the
+  published RM criteria (Johnson & Raye 1981; Sporer 1997; Vrij et al.
+  2000; reviewed by Gancedo et al. 2021, doi 10.5093/ejpalc2021a10).
+  Rows L2-19 to L2-22. Needs a measured FP bench and a separate ruling
+  before any advisory use; never gates. Sidecar rm-marker-derived-LICENSE.txt.
+- gamache-derived.json - the validated 52-word regulatory-focus list (27
+  promotion, 25 prevention) from Gamache, McNamara, Mannor & Johnson 2015
+  (AMJ 58(4):1261-1282, doi 10.5465/amj.2013.0377), read from the CC BY 4.0
+  S1 Table reprint of Marszalek et al. 2023 (PLOS ONE 18(7):e0288726).
+  Row L9-21 predominance. Sidecar gamache-derived-LICENSE.txt.
+- attribution-verb-derived.json - 16 head verbs (65 word entries with the
+  explicit inflected forms), grouped speech, mental, speech-act, manner,
+  from Li, Zhao & Lou 2023 (Frontiers in Psychology 14:1137382, doi
+  10.3389/fpsyg.2023.1137382), which adopts Xin & Gao 2019 and quotes
+  Yamashita 1998. Row L9-22. Sidecar attribution-verb-derived-LICENSE.txt.
+- lcm-derived.json - 7,477 verbs (2,794 DAV, 4,057 IAV, 626 SV) from the
+  LCM dictionary of ryanboyd/autoLIB (MIT; Collins & Boyd 2025, Journal of
+  Language and Social Psychology 44(3-4), doi 10.1177/0261927X251318887,
+  based on Seih et al. 2017 and the General Inquirer). Rows L2-23
+  propositional density (verb share) and L2-24 abstraction index
+  (state-verb share). Sidecar lcm-derived-LICENSE.txt.
+
+The eMFD word scores never ship (issue #269): the repository is GPL-3.0
+and non-commercial with no separate data grant, so learn/emfd_derive.py
+derives a user-local foundation table from a user-fetched emfd_scoring.csv
+(with --check and the full source sha256 printed in both modes), and
+learn/emfd-LICENSE.txt carries the terms plus the Hopp et al. 2020
+citation (Behavior Research Methods, doi 10.3758/s13428-020-01433-0).
+Rows L9-23 to L9-27 (the five foundation proportions) read that table
+when it exists; absent, they read unavailable with the defined note,
+never an error. The eMFDscore code stays excluded unconditionally.
+
+The contract suite tests/humanizer/test_norm_tables.py covers the six
+shipped tables (counts, parallel arrays, label vocabularies or value
+ranges, provenance shape, byte pins, sidecars) and the two never-shipped
+word lists.
