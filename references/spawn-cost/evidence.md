@@ -9,7 +9,7 @@ rollout files, 167 steps (90-day window).
 | Recipe | Evidence (in → out) |
 |---|---|
 | Zero-inference calibration | setup.py on 3 rollout files: 42,144 main / 26,217 subagent setup tokens, 881–947 tok/step, cache share 96.9% — written to `~/.spawn-cost/calibration.json` in one pass, no model in the loop |
-| The 30-word lesson | 29 words on the reference data: "A fresh agent starts at 43k tokens; each step adds about 909. Keep total context under 63k tokens; past that, spawn fresh workers or compact. decide.py has exact numbers." (limit = C\* = S + √(2S·B/c), the cost-optimal total context; assert ≤30 words in `lesson_line`) |
+| The 30-word lesson | 28 words, 5th-grade reading level, on the reference data: "A new agent starts with 43k tokens. Every step adds about 909 more. Stay under 63k tokens total, then start fresh or shrink. decide.py has exact numbers." (limit = C\* = S + √(2S·B/c), the cost-optimal total context; assert ≤30 words in `lesson_line`) |
 | decide.py tool-mix estimate | `--tools "Read:4,Bash:6"` → B=832/step, T=10 → KEEP INLINE (breakeven 27 steps = 22.5k tok of work); matches the personal build's independent implementation (same verdict shape; breakeven 31 steps at its own B=607) |
 | k* worker length | kstar 16.2 / 9.3 / 5.1 steps at 1k/3k/10k bloat (S=26.2k, c=0.2) — identical to the personal build's independent implementation (16.2 / 9.3 / 5.1) |
 | Model tiering | `--model-ratio 0.11` → SPAWN, 87.4% cheaper at T=6 (personal build: 87–90% at same ratio) |

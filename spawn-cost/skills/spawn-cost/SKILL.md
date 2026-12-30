@@ -64,5 +64,5 @@ k* = sqrt(2S/(c·B))     # worker length; breakeven = numeric scan in decide.py
 ## The 30-word lesson (template setup.py prints; keep under 30 words)
 
 ```
-A fresh agent starts at {S} tokens; each step adds about {B}. Keep total context under {C*} tokens (C* = S + sqrt(2S·B/c), ~30–60k on typical pricing); past that, spawn fresh workers or compact. decide.py has exact numbers.
+A new agent starts with {S} tokens. Every step adds about {B} more. Stay under {C*} tokens total (C* = S + sqrt(2S·B/c), ~30–60k on typical pricing), then start fresh or shrink. decide.py has exact numbers.
 ```

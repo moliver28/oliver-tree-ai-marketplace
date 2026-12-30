@@ -162,9 +162,8 @@ def lesson_line(S, B, be, c=0.19):
         return "Not enough local data yet. Use your agent a little, then run setup.py again."
     limit = round(S + (2 * S * B / c) ** 0.5)
     line = (
-        f"A fresh agent starts at {tok(S)} tokens; each step adds about {tok(B)}. "
-        f"Keep total context under {tok(limit)} tokens; past that, spawn fresh workers or compact. "
-        f"decide.py has exact numbers."
+        f"A new agent starts with {tok(S)} tokens. Every step adds about {tok(B)} more. "
+        f"Stay under {tok(limit)} tokens total, then start fresh or shrink. decide.py has exact numbers."
     )
     assert len(line.split()) <= 30
     return line
