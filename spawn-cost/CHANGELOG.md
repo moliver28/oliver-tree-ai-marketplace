@@ -12,5 +12,10 @@ Initial publication.
   disposable-noise test, tiering via `--model-ratio`).
 - `hooks/spawn-gate.mjs` + `hooks/hooks.json`: PreToolUse `Agent|Task` gate injecting live
   constants before any dispatch; advisory, fail-open.
+- `hooks/cost-gate.mjs` + `skills/spawn-cost/scripts/budget.py`: opt-in live budget —
+  `budget.py --set` arms a PreToolUse gate that exit-2 denies tool calls once
+  telemetry-appended tokens pass the limit; `--clause` prints a per-brief token cutoff from
+  verified prices + the model's measured mix; `--status` reports session spend.
+- Lesson and decide output speak tokens, not steps (breakeven/worker reported as tok of work).
 - Manifests: plugin.json, marketplace entry, README/catalog/PROVENANCE rows.
 - Origin: authored here (Michael Oliver + ZCode agent); constants from local telemetry only.

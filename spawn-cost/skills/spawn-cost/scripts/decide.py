@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""spawn-cost decide: spawn-vs-inline, worker length, tiering — closed-form, zero inference."""
+"""spawn-cost decide: spawn-vs-inline, worker length, tiering — closed-form, zero inference.
+All sizes in tokens (1 step = B tokens). Exit 0 = spawn, 1 = inline, 2 = config error."""
 from __future__ import annotations
 
 import argparse
@@ -63,9 +64,10 @@ def main() -> int:
         if not S:
             print("decide: no setup known — run setup.py first (exit 2)", file=sys.stderr)
             return 2
-        print(f"Setup S={fmt(S)} cache c={c} -> k* = sqrt(2S/(cB)):")
-        for name, B in BLOAT_CLASSES.items():
-            print(f"  {name:6s} B={fmt(B):>5s}/step -> k* = {kstar(S, B, c):5.1f} steps")
+        print(f"Setup S={fmt(S)} tok cache c={c} -> k* = sqrt(2S/(cB)):")
+        for name, b in BLOAT_CLASSES.items():
+            k = kstar(S, b, c)
+            print(f"  {name:6s} B={fmt(b):>5s} tok/step -> k* = {k:5.1f} steps = {fmt(b * k)} tok of work/worker")
         return 0
 
     if args.noise is not None:
@@ -127,14 +129,17 @@ def main() -> int:
             "singleCost": round(C1), "workersCost": round(CN),
             "N*": N_best, "k_per_worker": k_opt, "k*": round(ks, 1) if ks else None,
             "breakevenSteps": be,
+            "taskWorkTokens": round(B * T),
+            "breakevenTokens": round(B * be) if be else None,
+            "kstarTokens": round(B * ks) if ks else None,
         }, indent=2))
     else:
-        print(f"S={fmt(S)} B={fmt(B)}/step T={T} c={c} m={args.model_ratio}")
-        print(f"  single agent : {fmt(C1)} tok-units")
-        print(f"  N*={N_best} workers x {k_opt} steps (k*={ks:.0f}): {fmt(CN)} tok-units")
+        print(f"S={fmt(S)} tok setup | {fmt(B)} tok/step | task {T} steps = {fmt(B * T)} tok of work | c={c} m={args.model_ratio}")
+        print(f"  inline single agent : {fmt(C1)} tok-equiv")
+        print(f"  {N_best} workers x {k_opt} steps (k*={ks:.0f} steps = {fmt(B * ks)} tok/worker): {fmt(CN)} tok-equiv")
         if be:
-            print(f"  breakeven: workers win from T>={be} steps")
-        print(f"  VERDICT: {'SPAWN subagents' if spawn_wins else 'KEEP SINGLE AGENT'} ({pct}% vs worst plan)")
+            print(f"  breakeven: spawn wins past {be} steps = {fmt(B * be)} tok of work")
+        print(f"  VERDICT: {'SPAWN subagents' if spawn_wins else 'KEEP INLINE'} ({pct}% vs worst plan)")
     return 0 if spawn_wins else 1
 
 

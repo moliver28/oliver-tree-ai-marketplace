@@ -12,6 +12,18 @@
             "statusMessage": "Spawn cost gate"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "process",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/cost-gate.mjs"],
+            "timeoutMs": 10000,
+            "statusMessage": "Spawn cost budget"
+          }
+        ]
       }
     ]
   }

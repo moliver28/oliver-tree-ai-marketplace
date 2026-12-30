@@ -26,10 +26,13 @@ python "<plugin>/skills/spawn-cost/scripts/setup.py"
 
 ```bash
 python "<plugin>/skills/spawn-cost/scripts/decide.py" --tools "Read:4,Bash:6"
-python decide.py --kstar                      # worker length per bloat class
-python decide.py --noise 30000 --remaining 20 # disposable-noise test
+python "<plugin>/skills/spawn-cost/scripts/decide.py" --kstar                      # worker length
+python "<plugin>/skills/spawn-cost/scripts/decide.py" --noise 30000 --remaining 20 # disposable-noise test
+python "<plugin>/skills/spawn-cost/scripts/budget.py" --clause --usd 0.05          # Budget line for a subagent brief
+python "<plugin>/skills/spawn-cost/scripts/budget.py" --set --usd 0.50             # arm cost-gate hard stop
+python "<plugin>/skills/spawn-cost/scripts/budget.py" --status                     # spent this session (tok + USD)
 ```
-Exit 0 = spawn, 1 = inline, 2 = no data yet (run setup.py).
+Exit 0 = spawn, 1 = inline, 2 = no data yet (run setup.py). budget.py exit 2 = prices UNKNOWN.
 
 ## Math
 
@@ -40,6 +43,7 @@ C1(T)   = S + B·T + c·(T·S + B·T(T-1)/2)                       # single agen
 CN(T,N) = N·m·(S + B·k + c·(k·S + B·k(k-1)/2)) + H·N,  k=T/N   # workers, fresh context each
 k* = sqrt(2S/(c·B))     # worker length; breakeven = numeric scan in decide.py
 ```
+1 step = B tok → task ≈ B·T tok, breakeven ≈ B·T\* tok, worker ≈ B·k\* tok.
 
 ## Rules
 
@@ -48,9 +52,17 @@ k* = sqrt(2S/(c·B))     # worker length; breakeven = numeric scan in decide.py
 3. Prices >30d or money-moving verdicts: re-verify official pricing page; value + source stamp in same edit.
 4. Same-model: spawn only past breakeven, huge disposable noise, or independent parallel chunks.
 5. Model tiering beats step economics — verify prices before trusting tier verdicts.
+6. Live budget: briefs carry a `budget.py --clause` cutoff; `--set` arms the cost-gate (deny past limit); on deny, write findings and stop.
+
+## Live budget / hard stop
+
+- `budget.py --clause --usd <b>` = cutoff line for a brief (USD → tokens via verified prices + the model's measured mix).
+- `budget.py --set` arms the bundled cost-gate hook (PreToolUse Bash|Read|Edit|Write|MultiEdit, exit-2 deny past the limit; counts telemetry appended after arming; opt-in). `--clear` disarms.
+- USD display needs verified prices (`usdPerMTok` + `sources`); without them, tokens-only.
+- Compaction: no native auto-compact threshold setting — compact manually at ~k\*·B tok of accumulated context (UNKNOWN: no documented setting key as of 2026-12-29).
 
 ## The 30-word lesson (template setup.py prints; keep under 30 words)
 
 ```
-{S} tokens per spawn, {B} per step. Subagents win past {BE} steps. Run decide.py --tools before dispatching.
+A fresh agent starts at {S} tokens; each step adds about {B}. Past {BE} tokens of work, subagents are cheaper. decide.py has exact numbers.
 ```

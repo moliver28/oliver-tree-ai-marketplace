@@ -155,11 +155,14 @@ def kstar(S, B, c):
 
 
 def lesson_line(S, B, be):
-    """One <=30-word simple-English lesson from the user's own numbers."""
-    s = f"{round(S / 1000)}k" if S >= 1000 else str(round(S))
-    b = f"{round(B / 1000)}k" if B >= 1000 else str(round(B))
+    """One <=30-word simple-English lesson from the user's own numbers (tokens, not steps)."""
+    def tok(n):
+        return f"{round(n / 1000)}k" if n >= 1000 else str(round(n))
     if not (S and B and be):
         return "Not enough local data yet. Use your agent a little, then run setup.py again."
-    line = f"{s} tokens per spawn, {b} per step; subagents win past {be} steps. Run decide.py before dispatching."
+    line = (
+        f"A fresh agent starts at {tok(S)} tokens; each step adds about {tok(B)}. "
+        f"Past {tok(B * be)} tokens of work, subagents are cheaper. decide.py has exact numbers."
+    )
     assert len(line.split()) <= 30
     return line
