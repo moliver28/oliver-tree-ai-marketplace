@@ -94,7 +94,7 @@ def main() -> int:
     B = (step_costs.get("_perStep") or {}).get("p50")
     c = cal["cachePriceRatio"] or 0.19
     be = breakeven(S, B, c) if S and B else None
-    cal["lesson"] = lesson_line(S, B, be)
+    cal["lesson"] = lesson_line(S, B, be, c)
     save_json(cal_path, cal)
     print(cal["lesson"])
     return 0
