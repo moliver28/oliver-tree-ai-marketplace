@@ -17,6 +17,7 @@ Private index of reusable system assets for pointing ANY AI tool (Claude, Codex,
 | Literature review | `research/literature-review/` | FSM-based systematic review protocol: scoping through PRISMA-style reporting. |
 | Decision advisor plugin | `decision-advisor/` | `/decide` and the decision-advisor agent run the meta-decision pipeline on one-way doors; pairs with `engineering/meta-decision/`. |
 | UX research operations plugin | `uxr-plugin/` | Full UXR ops: study tickets, specs, recruitment, interview scripts, reports, decks; 16 `/uxr-*` commands, 3 skills, fail-open local analytics hooks. |
+| Spawn-cost gate plugin | `spawn-cost/` | Measures your own agent telemetry (setup per spawn, tokens per step by tool, cache share, models seen), then answers spawn-vs-inline, worker length, and model tiering with closed-form math; zero LLM inference; one 30-word lesson on first setup; opt-in live budget — `budget.py --set` arms a gate that stops the agent past a token limit, `--clause` prints a per-brief cutoff. |
 | Triage of everything else | `catalog.md` | Assessed: move-port / list / exclude, with reasons. |
 | Provenance ledger | `PROVENANCE.md` | Origin verification per published asset; removals and folds documented |
 
@@ -27,12 +28,14 @@ claude plugin marketplace add moliver28/oliver-tree-ai-marketplace
 claude plugin install humanizer-voice@oliver-tree-ai-marketplace
 claude plugin install decision-advisor@oliver-tree-ai-marketplace
 claude plugin install uxr-plugin@oliver-tree-ai-marketplace
+claude plugin install spawn-cost@oliver-tree-ai-marketplace
 
 Updates (run after any release note here):
 ```
 claude plugin update humanizer-voice@oliver-tree-ai-marketplace
 claude plugin update decision-advisor@oliver-tree-ai-marketplace
 claude plugin update uxr-plugin@oliver-tree-ai-marketplace
+claude plugin update spawn-cost@oliver-tree-ai-marketplace
 ```
 
 Then one onboarding pass (`humanizer/learn/VOICE_ONBOARDING.template.md`), after which `/voice <text>` works everywhere. Consumable from any other AI tool by pointing it at `CLAUDE.md` in this repo.

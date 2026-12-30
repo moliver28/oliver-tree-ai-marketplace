@@ -1,0 +1,10 @@
+{
+  "name": "spawn-cost",
+  "version": "0.1.0",
+  "description": "Spawn-cost gate: measures your agent telemetry and answers spawn-vs-inline, worker length, model tiering with closed-form math, zero LLM inference. Use when the user says: 'should I spawn a subagent', 'delegate this', 'how much is one agent step'.",
+  "author": {
+    "name": "moliver28"
+  },
+  "skills": "./skills",
+  "hooks": "./hooks"
+}

@@ -1285,7 +1285,7 @@ ck("PROVENANCE.md" in readme, "README links provenance ledger")
 # dir or a level-2 entry requires editing these whitelists -> reviewable code
 # change = explicit owner approval. Zero stubs / markers enforced below.
 TOP_GROUPS = {"business", "engineering", "hobby", "research"}
-TOP_PLUGINS = {"decision-advisor", "humanizer", "uxr-plugin"}
+TOP_PLUGINS = {"decision-advisor", "humanizer", "spawn-cost", "uxr-plugin"}
 TOP_WHITELIST = TOP_GROUPS | TOP_PLUGINS | {"scripts", "tests", "references"}
 LEVEL2_WHITELIST = {
     "business": ["side-business-gtm"],
